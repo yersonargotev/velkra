@@ -96,13 +96,53 @@ _Avoid_: Inventory count
 A reasoned correction to recorded Stock when the physical quantity and the recorded quantity differ.
 _Avoid_: Edit, overwrite
 
+**Transfer Account**:
+A Store-managed bank or digital-wallet account that receives or sends transfers, named by the Store rather than fixed to a specific bank.
+_Avoid_: Bank, Nequi, payment account
+
 **Cash Movement**:
-Money entering or leaving the business, including sales, expenses, and later corrections.
-_Avoid_: Accounting entry
+Money entering or leaving the Register in cash or through a Transfer Account for a reason other than a Sale, an Installment, or a Refund.
+_Avoid_: Accounting entry, transaction
+
+**Expense**:
+A Cash Movement paying for a routine Store cost, classified by a Store-managed category.
+_Avoid_: Purchase, Supplier Payment
+
+**Worker Payment**:
+A Cash Movement paying a person for work done for the Store.
+_Avoid_: Payroll, salary
+
+**Owner Withdrawal**:
+A Cash Movement in which the store owner takes money out of the business for herself.
+_Avoid_: Expense, Worker Payment
+
+**Owner Contribution**:
+A Cash Movement in which the store owner puts her own money into the business.
+_Avoid_: Sale, loan
+
+**Supplier Payment**:
+A Cash Movement paying a Supplier toward a Payable.
+_Avoid_: Expense, Purchase
+
+**Internal Transfer**:
+A Cash Movement moving money between cash and a Transfer Account, or between Transfer Accounts, without income or cost to the business.
+_Avoid_: Expense, deposit
+
+**Other Income**:
+A Cash Movement bringing money into the business from anything other than a Sale, an Installment, or an Owner Contribution, always with a description.
+_Avoid_: Sale
+
+**Opening Cash**:
+The cash in the Register when a close period begins: the cash counted at the previous Daily Close, or the Opening State cash on the first day.
+_Avoid_: Float, base
 
 **Daily Close**:
-The end-of-day reconciliation that explains the day's recorded sales, other cash movements, and resulting balance.
-_Avoid_: Financial statement, accounting close
+The reconciliation of everything the Register received since the previous Daily Close, possibly spanning several days: cash is counted, each Transfer Account is confirmed, and every difference is explained. A confirmed Daily Close never changes; records that arrive late appear in the next one marked with their original date.
+_Avoid_: Financial statement, accounting close, calendar-day report
+
+**Cash Discrepancy**:
+The explained shortage or surplus between the expected and the counted or confirmed amount for cash or a Transfer Account in a Daily Close. It never alters the counted amount, which becomes the next Opening Cash.
+_Avoid_: Adjustment, loss
 
 ### Suppliers
 
