@@ -22,6 +22,10 @@ _Avoid_: Final price
 The difference between a line's Reference Price and its agreed unit price; never a separate amount applied to a whole Sale.
 _Avoid_: Sale-level discount, coupon
 
+**Discount Limit**:
+The largest Discount, as a percentage of a line's Reference Price, that a Seller may give without an Authorization. The Administrator sets it; until then it is zero.
+_Avoid_: Approval threshold, max discount
+
 **Sales Receipt**:
 A non-fiscal document given to the Customer for a Sale, printable or shareable as a PDF.
 _Avoid_: Invoice, tax invoice
@@ -86,15 +90,43 @@ _Avoid_: Owner
 A user who records routine store operations but cannot perform restricted administrative actions.
 _Avoid_: Cashier, employee
 
+**User**:
+One person's identity in Velkra, holding exactly one role: Administrator or Seller. Several people may share a device, but never a User.
+_Avoid_: Shared login, account
+
+**Authorization**:
+An Administrator's in-person approval of one restricted action inside another User's session, recorded with her identity and a reason.
+_Avoid_: Remote approval, override
+
+**Activity History**:
+The Administrator's view of who recorded, corrected, or authorized each record, on which device, and when.
+_Avoid_: Log, audit table
+
+**Review List**:
+The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record.
+_Avoid_: Inbox, approvals queue
+
 ### Stock and money
 
 **Stock**:
 The quantity of a product the store currently has available to sell.
 _Avoid_: Inventory count
 
+**Product Cost**:
+What the Store paid for a product: the exact Purchase cost of a serialized unit, or the weighted average cost of a non-serialized product. It is fixed on the Sale Line when the Sale is made, and may be unknown for Stock with no recorded cost.
+_Avoid_: Price, landed cost
+
+**Estimated Margin**:
+The agreed unit price of a Sale Line minus its Product Cost. It excludes Expenses, freight, and every other cost, and is unknown when the Product Cost is unknown.
+_Avoid_: Profit, earnings, utility
+
 **Stock Adjustment**:
 A reasoned correction to recorded Stock when the physical quantity and the recorded quantity differ.
 _Avoid_: Edit, overwrite
+
+**Stock Count**:
+A physical count of products recorded by any User. Each difference from recorded Stock becomes a proposed Stock Adjustment that changes Stock only once the Administrator confirms it.
+_Avoid_: Inventory, Stock Adjustment
 
 **Transfer Account**:
 A Store-managed bank or digital-wallet account that receives or sends transfers, named by the Store rather than fixed to a specific bank.
@@ -121,7 +153,7 @@ A Cash Movement in which the store owner puts her own money into the business.
 _Avoid_: Sale, loan
 
 **Supplier Payment**:
-A Cash Movement paying a Supplier toward a Payable.
+A payment to a Supplier toward exactly one Payable or as a Supplier Advance, never exceeding the Payable's balance. It is a Cash Movement when made from the Register; when paid outside the Register it lowers the Payable, records who paid, and stays out of the Daily Close.
 _Avoid_: Expense, Purchase
 
 **Internal Transfer**:
@@ -131,6 +163,10 @@ _Avoid_: Expense, deposit
 **Other Income**:
 A Cash Movement bringing money into the business from anything other than a Sale, an Installment, or an Owner Contribution, always with a description.
 _Avoid_: Sale
+
+**Opening State**:
+The counted Stock, active Layaways, Opening Payables, open Supplier Advances, and cash with which the Store starts using Velkra. The Administrator confirms it once; afterwards it is corrected only through ordinary corrections.
+_Avoid_: Migration, historical data
 
 **Opening Cash**:
 The cash in the Register when a close period begins: the cash counted at the previous Daily Close, or the Opening State cash on the first day.
@@ -151,9 +187,21 @@ A person or business from which the Store acquires products.
 _Avoid_: Vendor
 
 **Payable**:
-An amount the Store owes to a Supplier for products it has acquired but not fully paid for.
-_Avoid_: Expense, loan
+The unpaid balance of one Purchase, or an Opening Payable, with at most one due date. A Supplier's debt is the sum of its open Payables.
+_Avoid_: Expense, loan, Supplier balance
+
+**Opening Payable**:
+A Payable brought into the Opening State with its Supplier, balance, and due date, without Purchase lines.
+_Avoid_: Historical Purchase
 
 **Purchase**:
-An acquisition of products from a Supplier that records product costs, payments, due date, and any remaining Payable.
-_Avoid_: Stock entry, expense
+Products received from a Supplier in one delivery, recorded when they physically arrive, adding to Stock at once and preserving each unit cost, payments, and any remaining Payable. A Seller may record the products and quantities alone, leaving the Purchase pending costs until the Administrator completes it.
+_Avoid_: Purchase order, Stock entry, expense
+
+**Supplier Advance**:
+A Supplier Payment made before the products arrive, held for that Supplier and applied as payment to the Purchase that later receives them.
+_Avoid_: Deposit, Supplier credit, Expense
+
+**Supplier Return**:
+Products from a Purchase sent back to the Supplier, removing them from Stock and reducing that Purchase's Payable. Money the Supplier hands back beyond the Payable enters only when received, as Other Income.
+_Avoid_: Refund, Sale Reversal, Supplier credit
