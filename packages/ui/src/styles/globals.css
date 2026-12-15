@@ -91,6 +91,22 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
+/* Variant A palette, from docs/prototypes/venta-cierre-ui.html. */
+@theme {
+  --color-paper: #f6f2ea;
+  --color-surface: #ffffff;
+  --color-sunk: #f1ede6;
+  --color-line: #e7e1d8;
+  --color-ink: #1c1917;
+  --color-quiet: #6b645d;
+  --color-faint: #a8a29e;
+  --color-brand: #0f3d3e;
+  --color-outflow: #c45c26;
+  --color-outflow-soft: #fbe9dd;
+  --color-bad: #b91c1c;
+  --color-bad-soft: #fee2e2;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

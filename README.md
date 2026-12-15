@@ -14,6 +14,8 @@ bun fmt              # format the repo
 bun run test:e2e     # Playwright against the production build (run `bunx playwright install chromium` in apps/web once)
 ```
 
+Agents prove each change in the real app with the `verify-velkra` skill (`.claude/skills/verify-velkra`), which drives the production build with `playwright-cli`.
+
 Environment variables are declared with defaults in each workspace's `.env.schema` ([varlock](https://varlock.dev)). Put local overrides, such as Turso Cloud credentials, in a git-ignored `.env` next to it.
 
 ## Layout
@@ -27,6 +29,12 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 | `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                   |
 | `packages/config` | Shared TypeScript configuration.                                                                                            |
 
+## Local database
+
+Each Device stores its Business Events in Turso's local database in the browser (OPFS), through `@tursodatabase/database-wasm`. Its WebAssembly runs threads, so every page must be cross-origin isolated: the dev and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and production hosting must send them too. The root `overrides` pin `@emnapi/core` and `@emnapi/runtime` to the 1.8.1 that Turso's runtime is built against; newer versions fail to start its thread pool.
+
+Tests of `core` commands live in `packages/db/test`, because they run against an in-memory Turso database through the real EventStore adapter, and `core` cannot import `db`.
+
 ## Formatting and linting
 
 Bun covers the toolchain: `bun fmt` formats (Prettier style, configured in [bunfig.toml](./bunfig.toml), with sorted imports and Tailwind classes), `bun check` type checks each workspace, and `bun test` runs the tests. Bun 1.4 has no linter yet, so `bun run lint` runs [Oxlint](https://oxc.rs) with the rules in [.oxlintrc.json](./.oxlintrc.json): React, React Compiler, jsx-a11y, TanStack Router and Query, and type-aware TypeScript rules. `bun lint` reads the same file once it ships in a stable Bun.
@@ -36,6 +44,6 @@ Bun covers the toolchain: `bun fmt` formats (Prettier style, configured in [bunf
 `bun run lint:boundaries` runs [dependency-cruiser](./.dependency-cruiser.cjs) and fails CI when a rule from [ADR 0003](./docs/adr/0003-domain-first-hexagonal-architecture.md) is broken. `tests/architecture.test.ts` proves every rule fails on a deliberate violation.
 
 - **Dependencies point inward**: apps → db → core, and apps → ui. `core` never imports React, Drizzle, Turso, `db`, `ui`, or an app. `ui` never imports `core` or `db`.
-- **Domains keep their internals private.** A `core` domain lives in `packages/core/src/<domain>/`, named as in GLOSSARY.md, and its `index.ts` is its public interface of commands and queries. Shared value types follow the same shape: `money` holds integer Colombian pesos for every domain. Everything else in the folder is private: other domains, apps, and tests import only the `index.ts` (`@velkra/core/<domain>` from other workspaces).
+- **Domains keep their internals private.** A `core` domain lives in `packages/core/src/<domain>/`, named as in GLOSSARY.md, and its `index.ts` is its public interface of commands and queries. Shared modules follow the same shape: `money` holds integer Colombian pesos for every domain, and `events` holds the Business Event and the three ports (EventStore, Clock, IdGenerator). Everything else in the folder is private: other domains, apps, and tests import only the `index.ts` (`@velkra/core/<domain>` from other workspaces).
 - **Web slices** live in `apps/web/src/features/<domain>/<use-case>/`; other domains and routes import a slice only through its `index.ts(x)`. Routes compose features; features never import routes. Device-side adapters live in `apps/web/src/adapters` and never import features or routes.
 - **Workspaces meet through package names**, never relative paths, and there are no dependency cycles.

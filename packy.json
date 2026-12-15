@@ -14,6 +14,29 @@
           "aliases": []
         }
       ]
+    },
+    {
+      "id": "pstack",
+      "surface_intents": [
+        {
+          "surface": "claude",
+          "version": "6.3.1",
+          "selection": {
+            "mode": "custom",
+            "roots": [
+              {
+                "kind": "skill",
+                "id": "create-verification-skill"
+              },
+              {
+                "kind": "skill",
+                "id": "maintain-verification-skill"
+              }
+            ]
+          },
+          "aliases": []
+        }
+      ]
     }
   ]
 }

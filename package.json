@@ -51,5 +51,9 @@
     "typescript": "catalog:",
     "varlock": "catalog:"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "overrides": {
+    "@emnapi/core": "1.8.1",
+    "@emnapi/runtime": "1.8.1"
+  }
 }

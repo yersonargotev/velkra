@@ -392,6 +392,67 @@
           "file_mode": 420
         }
       ]
+    },
+    {
+      "pack": {
+        "id": "pstack",
+        "version": "6.3.1",
+        "catalog_repository": "yersonargotev/packy-catalog",
+        "catalog_snapshot": "bb60a00a0d6580e6fc50ff19a04221428021c6c2"
+      },
+      "surface": "claude",
+      "readiness_obligations": [
+        "runtime-usability",
+        "surface-authorization"
+      ],
+      "external_requirements": [],
+      "selection": {
+        "mode": "custom",
+        "roots": [
+          {
+            "kind": "skill",
+            "id": "create-verification-skill"
+          },
+          {
+            "kind": "skill",
+            "id": "maintain-verification-skill"
+          }
+        ]
+      },
+      "resources": [
+        {
+          "kind": "notice",
+          "id": "pstack-mit"
+        },
+        {
+          "kind": "skill",
+          "id": "create-verification-skill"
+        },
+        {
+          "kind": "skill",
+          "id": "maintain-verification-skill"
+        }
+      ],
+      "projections": [
+        {
+          "id": "skill:create-verification-skill",
+          "target": ".claude/skills/create-verification-skill",
+          "digest": "f2ecc5ab6cf30397b25341fa67f8ecc2060a362358124f5b8c48917945b0d59a",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:maintain-verification-skill",
+          "target": ".claude/skills/maintain-verification-skill",
+          "digest": "9865f6679c75fd2689a28121c6ee3392299b0e928e18ac8d2af03ddc0c13655b",
+          "file_mode": 493
+        },
+        {
+          "id": "notice:pack-pstack-claude",
+          "target": "PACKY-NOTICES.md",
+          "digest": "4889972389015943739b17445c5b47cf275cf05c667efd13721e4d2d5493f0b3",
+          "file_mode": 420
+        }
+      ]
     }
   ]
 }

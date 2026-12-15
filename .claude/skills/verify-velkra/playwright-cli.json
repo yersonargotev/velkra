@@ -1,0 +1,8 @@
+{
+  "browser": {
+    "contextOptions": {
+      "timezoneId": "Asia/Tokyo",
+      "locale": "es-CO"
+    }
+  }
+}

@@ -13,7 +13,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 
 function RootComponent() {
   return (
-    <div className="min-h-svh">
+    <div className="min-h-svh bg-paper text-ink">
       <Outlet />
     </div>
   );

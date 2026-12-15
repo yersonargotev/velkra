@@ -1,0 +1,66 @@
+---
+name: verify-velkra
+description: Drive the Velkra phone PWA (apps/web) in a real browser with playwright-cli to prove a change works the way a User sees it, offline included. Use after every /implement or any change to apps/web, packages/core, packages/db, or packages/ui, and whenever asked to verify, demo, or screenshot Velkra.
+---
+
+# Verify Velkra
+
+Velkra is an offline-first phone PWA. Its data lives in Turso's local database in the browser (OPFS), so only a real browser on the production build proves a feature: the service worker, the WebAssembly database, and reloads offline. Unit and e2e tests are not a substitute for this run.
+
+The harness is `playwright-cli` (the `playwright-cli` skill documents every command). It was chosen over agent-browser because the repo already runs Playwright for its e2e tests, so the same engine, device profiles, and locators serve both, and it covers what this app needs: offline switching, service-worker console, time-zone emulation, ARIA snapshots, and screenshots. Scripted regressions stay in `apps/web/e2e/*.e2e.ts` (`bun run test:e2e`); this skill is for proving the change in hand, step by step, with evidence.
+
+All commands run from the repository root. One session name, `velkra-verify`, and one port, `4174`, belong to this skill. `bun run test:e2e` uses port 4173 and `bun run dev` uses 3001, so they do not collide.
+
+## Launch
+
+1. Build: `bun run --cwd apps/web build`. Rebuild after every source change; the preview serves `apps/web/dist` as built.
+2. Start the preview as a background task of your harness (never `nohup` or `&`), and keep its task id for cleanup:
+   `bun run --cwd apps/web serve --port 4174 --strictPort`
+   It is ready when `curl -fsS -o /dev/null http://localhost:4174/` succeeds. If the port is taken, run the doctor: never drive or stop a preview this run did not start.
+3. Open a fresh browser session, phone-sized, with the clock in a time zone other than Bogota so Bogota times are proven, not coincidental:
+   `playwright-cli -s=velkra-verify open --device "Pixel 7" --config .claude/skills/verify-velkra/playwright-cli.json http://localhost:4174/`
+   The session has an empty, in-memory profile: no Expenses, no service worker yet, a new Device id.
+4. Usable means the database started. Run
+   `playwright-cli -s=velkra-verify eval "() => [crossOriginIsolated, Intl.DateTimeFormat().resolvedOptions().timeZone]"`
+   and require `[true, "Asia/Tokyo"]`. Then the Home snapshot shows the heading `Inicio` and the region `Desde el último cierre`.
+
+## Doctor
+
+`.claude/skills/verify-velkra/scripts/doctor.sh 4174` is read-only. It checks that a `vite preview` from this checkout owns the port, that the page is served with the COOP and COEP headers Turso needs, and that `apps/web/dist` is newer than every source file. Run it first whenever anything looks off: a blank screen, an action that never completes, or old UI after a rebuild.
+
+## Drive
+
+Use accessible roles and names, never refs from an old snapshot or CSS classes. A locator string works as a target:
+
+```sh
+playwright-cli -s=velkra-verify click "getByRole('link', { name: 'Gasto' })"
+playwright-cli -s=velkra-verify fill "getByLabel('Monto del gasto')" 12000
+playwright-cli -s=velkra-verify snapshot
+```
+
+- **Offline:** load a page online first so the service worker installs, then confirm it controls the page with `eval "() => navigator.serviceWorker.controller !== null"` (must be `true`), then `network-state-set offline` and `reload`. Every recording flow must also be proven offline.
+- **Persistence:** `reload` re-reads Turso's OPFS database. A record that survives a reload is stored, not just rendered.
+- **Errors:** `playwright-cli -s=velkra-verify console` lists page and service-worker messages. A Turso start-up failure shows there.
+
+The feature map in [features/README.md](features/README.md) is the recipe for each user-facing feature. Drive every feature the change touches, through every entry point its file lists.
+
+## Evidence
+
+Write proof to `.verify-artifacts/<run-id>/<feature>/` (git-ignored), with `<run-id>` as `date +%Y%m%d-%H%M%S`:
+
+- `snapshot --filename=.verify-artifacts/<run-id>/<feature>/<step>.aria.yml` for the accessible state.
+- `screenshot --filename=.verify-artifacts/<run-id>/<feature>/<step>.png` for what the User sees.
+
+Proof standards:
+
+- Drive the real user path: taps, typing, navigation. No internal setters, no direct database writes.
+- Capture the action and its result: the screen before submitting and the screen after.
+- Prove the side effect with a second view: reload (offline when the feature is offline) and show the record is still there.
+- Compare new or changed screens with their prototype (`docs/prototypes/`, Variant A in `venta-cierre-ui.html`). To open a prototype, serve the folder in a background task (`python3 -m http.server 4190 --bind 127.0.0.1 --directory docs/prototypes`), set the network `online`, and open `http://127.0.0.1:4190/venta-cierre-ui.html` in a `tab-new`; the browser blocks `file:` URLs.
+- Report each feature as verified, failed (with the step, the expected and the observed result), or not reachable (with the unmet precondition). Never weaken a journey to make it pass.
+
+## Cleanup
+
+1. `playwright-cli -s=velkra-verify close`. This also discards the session's OPFS data and service worker.
+2. Stop the preview and any prototype server by the task ids this run started. Never kill by process name or port.
+3. Keep `.verify-artifacts/`. Cleanup never deletes evidence.

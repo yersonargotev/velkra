@@ -18,6 +18,10 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+  interface HistoryState {
+    /** A one-time confirmation shown on the screen navigated to. */
+    notice?: string;
+  }
 }
 
 // Development only: the production build drops this import entirely.
