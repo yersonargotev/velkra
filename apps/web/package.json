@@ -20,6 +20,8 @@
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-table": "^9.3.1",
     "@varlock/vite-integration": "1.5.6",
+    "@velkra/core": "workspace:*",
+    "@velkra/db": "workspace:*",
     "@velkra/ui": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",

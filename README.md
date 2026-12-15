@@ -14,6 +14,8 @@ bun fmt              # format the repo
 bun run test:e2e     # Playwright against the production build (run `bunx playwright install chromium` in apps/web once)
 ```
 
+Agents prove each change in the real app with the `verify-velkra` skill (`.claude/skills/verify-velkra`), which drives the production build with `playwright-cli`.
+
 Environment variables are declared with defaults in each workspace's `.env.schema` ([varlock](https://varlock.dev)). Put local overrides, such as Turso Cloud credentials, in a git-ignored `.env` next to it.
 
 ## Layout
@@ -26,6 +28,12 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 | `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                        |
 | `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                   |
 | `packages/config` | Shared TypeScript configuration.                                                                                            |
+
+## Local database
+
+Each Device stores its Business Events in Turso's local database in the browser (OPFS), through `@tursodatabase/database-wasm`. Its WebAssembly runs threads, so every page must be cross-origin isolated: the dev and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and production hosting must send them too. The root `overrides` pin `@emnapi/core` and `@emnapi/runtime` to the 1.8.1 that Turso's runtime is built against; newer versions fail to start its thread pool.
+
+Tests of `core` commands live in `packages/db/test`, because they run against an in-memory Turso database through the real EventStore adapter, and `core` cannot import `db`.
 
 ## Formatting and linting
 

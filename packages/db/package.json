@@ -15,11 +15,14 @@
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
+    "@tursodatabase/database-wasm": "0.8.4",
+    "@velkra/core": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "libsql": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@tursodatabase/database": "0.8.4",
     "@velkra/config": "workspace:*",
     "drizzle-kit": "1.0.0-rc.6",
     "typescript": "catalog:",

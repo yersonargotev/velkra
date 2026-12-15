@@ -1,0 +1,64 @@
+/**
+ * Business Events and the three ports through which core reaches the outside
+ * world: the EventStore, the Clock, and the IdGenerator (ADR 0003).
+ */
+
+export type Role = "administrator" | "seller";
+
+/** Who performs a command, and on which Device. */
+export type Actor = {
+  userId: string;
+  role: Role;
+  deviceId: string;
+};
+
+/** An Administrator's in-person approval of one restricted action. */
+export type Authorization = {
+  authorizedBy: string;
+  reason: string;
+};
+
+/** A Business Event as a command records it, before the EventStore numbers it. */
+export type NewBusinessEvent = {
+  /** A client-generated UUID. */
+  id: string;
+  type: string;
+  domain: string;
+  payload: unknown;
+  /** The event this one corrects, for reversals and voids. */
+  corrects: string | null;
+  userId: string;
+  deviceId: string;
+  /** When the Device recorded the event. */
+  deviceTime: Date;
+  authorization: Authorization | null;
+};
+
+/** An insert-only Business Event row (ADR 0002). */
+export type BusinessEvent = NewBusinessEvent & {
+  /** The Device's own sequence number: 1, 2, 3… per Device. */
+  deviceSeq: number;
+};
+
+export interface EventStore {
+  /** Inserts the event and numbers it with the next sequence of its Device. */
+  append(event: NewBusinessEvent): Promise<BusinessEvent>;
+  /** Every event of one type, oldest first. */
+  ofType(type: string): Promise<BusinessEvent[]>;
+}
+
+export interface Clock {
+  now(): Date;
+}
+
+export interface IdGenerator {
+  /** A new UUID. */
+  next(): string;
+}
+
+/** What a command needs from the outside world. */
+export type Ports = {
+  events: EventStore;
+  clock: Clock;
+  ids: IdGenerator;
+};
