@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTIPO · Venta, recibos y cierre (A pulida) — Velkra</title>
+  <style>
+    :root {
+      --ink: #1c1917; --muted: #6b645d; --faint: #a8a29e;
+      --paper: #f6f2ea; --surface: #ffffff; --sunk: #f1ede6; --line: #e7e1d8;
+      --brand: #0f3d3e; --brand-2: #145c5d; --brand-soft: #e5eeed;
+      --accent: #c45c26; --accent-soft: #fbe9dd;
+      --ok: #15803d; --ok-soft: #dcfce7; --warn: #a15c07; --warn-soft: #fef3c7; --bad: #b91c1c; --bad-soft: #fee2e2;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+      --r: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #e9e4da; color: var(--ink); -webkit-font-smoothing: antialiased; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    a { color: var(--brand); }
+
+    .proto-banner { background: #1c1917; color: #fafaf9; padding: 10px 16px; font-size: 12px; letter-spacing: 0.04em; }
+    .proto-banner strong { color: #fbbf24; }
+    .wrap { display: grid; grid-template-columns: 300px auto 280px; gap: 28px; padding: 24px 24px 48px; max-width: 1240px; margin: 0 auto; align-items: start; }
+    @media (max-width: 1100px) { .wrap { grid-template-columns: 1fr; justify-items: center; } }
+    .panel { background: #fffdf9; border: 1px solid var(--line); border-radius: 12px; padding: 16px; font-size: 13px; width: 100%; }
+    .panel h1 { font-size: 17px; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .panel h2 { font-size: 13px; margin: 0 0 8px; }
+    .lede { color: var(--muted); margin: 0 0 12px; line-height: 1.45; }
+    .chrome-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+    .chrome-row label { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+    .timer { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .timer.over { color: var(--bad); } .timer.ok { color: var(--ok); }
+    .tabs { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+    .tab { text-align: left; border: 0; background: none; border-radius: 8px; padding: 7px 10px; font-size: 13px; color: var(--muted); }
+    .tab.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+    .scenario-note { color: var(--muted); line-height: 1.45; margin: 12px 0 8px; }
+    .steps { display: flex; flex-direction: column; gap: 6px; }
+    .step-btn { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+    .step-btn.done { opacity: 0.5; }
+    .step-btn.next { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .changes summary { cursor: pointer; font-weight: 600; margin-top: 16px; }
+    .changes ul { padding-left: 18px; color: var(--muted); line-height: 1.5; margin: 8px 0 0; }
+    .state dl { margin: 0; } .state dt { color: var(--muted); margin-top: 8px; } .state dd { margin: 2px 0 0; }
+    .flash { background: var(--warn-soft); padding: 2px 4px; border-radius: 4px; }
+
+    .stage { display: flex; justify-content: center; }
+    .phone { width: 380px; height: 780px; background: #151413; border-radius: 42px; padding: 10px; box-shadow: 0 30px 60px -20px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.4); }
+    .screen { position: relative; height: 100%; border-radius: 32px; overflow: hidden; background: var(--paper); display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+    #app { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+    .view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .view.fwd { animation: inFwd 240ms var(--ease-out) both; }
+    .view.back { animation: inBack 240ms var(--ease-out) both; }
+    @keyframes inFwd { from { opacity: 0; transform: translateX(28px); } }
+    @keyframes inBack { from { opacity: 0; transform: translateX(-28px); } }
+    @keyframes fadeIn { from { opacity: 0; } }
+
+    .status { display: flex; justify-content: space-between; align-items: center; padding: 12px 22px 6px; font-size: 12px; font-weight: 600; }
+    .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 3px 9px; border-radius: 999px; transition: background-color 200ms ease, color 200ms ease; }
+    .sync.off { background: var(--warn-soft); color: var(--warn); }
+    .sync.on { background: var(--ok-soft); color: var(--ok); }
+    .sync i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .body { flex: 1; overflow-y: auto; padding: 4px 16px 20px; overscroll-behavior: contain; }
+    .muted { color: var(--muted); } .small { font-size: 12px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; border: 0; font-weight: 600; font-size: 15px; transition: transform 160ms var(--ease-out), background-color 150ms ease, opacity 150ms ease; }
+    .btn.primary { background: var(--brand); color: #fff; }
+    .btn.primary[aria-disabled="true"] { background: #a7bcbb; }
+    .btn.secondary { background: var(--surface); color: var(--brand); box-shadow: inset 0 0 0 1px var(--line); }
+    .btn.ghost { background: none; color: var(--brand); }
+    .btn.danger { background: var(--bad); color: #fff; }
+    .btn.block { width: 100%; }
+    .btn.xl { min-height: 64px; font-size: 17px; border-radius: 16px; width: 100%; }
+    .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); transition: transform 160ms var(--ease-out); }
+    .icon-btn.sm { width: 36px; height: 36px; color: var(--muted); }
+    .btn:active, .tile:active, .chip:active, .seg button:active, .key:active, .icon-btn:active, .row-btn:active, .price-btn:active, .check:active, .photo:active, .hit:active:not([disabled]), .stepper button:active { transform: scale(0.97); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn.secondary:hover, .tile:hover, .row-btn:hover, .hit:hover:not([disabled]) { background: #fcfbf8; }
+      .btn.primary:hover:not([aria-disabled="true"]) { background: var(--brand-2); }
+    }
+
+    .home-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 20px 12px; }
+    .eyebrow { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .home-head h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.02em; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; }
+    .card { background: var(--surface); border-radius: var(--r); box-shadow: 0 1px 0 rgba(28,25,23,0.04), 0 0 0 1px var(--line); }
+    .today { display: grid; grid-template-columns: 1fr 1fr; padding: 14px; margin-bottom: 14px; }
+    .kpi span { font-size: 12px; color: var(--muted); }
+    .kpi strong { display: block; font-size: 20px; margin-top: 2px; letter-spacing: -0.01em; }
+    .kpi small { color: var(--faint); font-size: 12px; }
+    .kpi + .kpi { border-left: 1px solid var(--line); padding-left: 14px; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 20px; }
+    .tile { background: var(--surface); border: 0; box-shadow: 0 0 0 1px var(--line); border-radius: 14px; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+    .tile svg { color: var(--brand); }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+    .row-btn { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 12px; background: var(--surface); border: 0; border-radius: 12px; margin-bottom: 6px; text-align: left; box-shadow: 0 0 0 1px var(--line); transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+    div.row-btn { cursor: default; }
+    .dot-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+    .dot-ico.in { background: var(--ok-soft); color: var(--ok); }
+    .dot-ico.out { background: var(--accent-soft); color: var(--accent); }
+    .row-main { flex: 1; min-width: 0; }
+    .row-main strong { display: block; font-size: 14px; }
+    .row-main span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .amt { font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .amt.out { color: var(--accent); }
+    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 12px; line-height: 1.45; }
+    .nav { display: flex; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 8px 12px; }
+    .nav button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--faint); padding: 6px 0; border-radius: 10px; }
+    .nav button.on { color: var(--brand); }
+
+    .flow-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: 2px 8px 8px; }
+    .flow-title { text-align: center; }
+    .flow-title strong { display: block; font-size: 16px; }
+    .flow-title span { font-size: 12px; color: var(--muted); }
+    .progress { display: flex; gap: 4px; padding: 0 16px 12px; }
+    .progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+    .progress i.on { background: var(--brand); }
+    .search { margin: 0 16px 10px; display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 0 4px 0 12px; box-shadow: 0 0 0 1px var(--line); min-height: 48px; transition: box-shadow 150ms ease; }
+    .search:focus-within { box-shadow: 0 0 0 2px var(--brand); }
+    .search input { flex: 1; border: 0; outline: 0; background: none; font-size: 15px; min-width: 0; height: 46px; }
+    .search > svg { color: var(--faint); flex: none; }
+    .hits { box-shadow: 0 0 0 1px var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; background: var(--surface); }
+    .hit { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; background: var(--surface); border: 0; border-bottom: 1px solid var(--line); text-align: left; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+    .hit:last-child { border-bottom: 0; }
+    .hit strong { font-size: 14px; display: block; }
+    .hit small { font-size: 12px; color: var(--muted); }
+    .hit .add { color: var(--brand); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--brand-soft); flex: none; }
+    .hit[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+    .line { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); padding: 12px; margin-bottom: 10px; }
+    .line.fresh { animation: fresh 600ms var(--ease-out); }
+    @keyframes fresh { from { background: var(--warn-soft); transform: translateY(-6px); } }
+    .line-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .line-top strong { font-size: 15px; display: block; padding-top: 6px; }
+    .line-mid { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; gap: 8px; }
+    .serial { font-size: 11px; font-family: ui-monospace, Menlo, monospace; background: var(--sunk); padding: 3px 6px; border-radius: 6px; color: var(--muted); }
+    .stepper { display: inline-flex; align-items: center; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+    .stepper button { width: 38px; height: 38px; border: 0; background: none; display: grid; place-items: center; transition: transform 120ms var(--ease-out); }
+    .stepper span { min-width: 22px; text-align: center; font-weight: 600; }
+    .price-btn { border: 0; background: none; text-align: right; padding: 4px 6px; border-radius: 8px; transition: transform 160ms var(--ease-out); }
+    .price-btn s { display: block; font-size: 12px; color: var(--faint); }
+    .price-btn strong { font-size: 17px; }
+    .price-btn em { display: block; font-style: normal; font-size: 11px; color: var(--brand); font-weight: 600; }
+    .price-edit { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+    .line-badges { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .badge.neutral { background: var(--sunk); color: var(--muted); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.bad { background: var(--bad-soft); color: var(--bad); }
+    .line-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); gap: 8px; }
+    .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); border: 0; background: none; padding: 6px 0; min-height: 36px; transition: transform 160ms var(--ease-out); }
+    .check .box { width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--faint); display: grid; place-items: center; color: #fff; transition: background-color 150ms ease, box-shadow 150ms ease; }
+    .check.on { color: var(--ink); }
+    .check.on .box { background: var(--brand); box-shadow: none; }
+
+    .foot { padding: 12px 16px 16px; background: var(--surface); border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+    .foot-sum { flex: 1; min-width: 0; }
+    .foot-sum span { display: block; font-size: 12px; color: var(--muted); }
+    .foot-sum strong { font-size: 21px; letter-spacing: -0.01em; }
+    .foot .btn { min-width: 140px; }
+    .foot.stack { flex-direction: column; align-items: stretch; gap: 4px; }
+
+    .due { text-align: center; padding: 6px 0 16px; }
+    .due span { font-size: 13px; color: var(--muted); }
+    .due strong { display: block; font-size: 34px; letter-spacing: -0.02em; margin: 2px 0; }
+    .due small { font-size: 12px; color: var(--faint); }
+    .pay-row { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); padding: 8px; margin-bottom: 10px; }
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--sunk); border-radius: 11px; padding: 3px; }
+    .seg button { border: 0; background: none; min-height: 40px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+    .seg button.on { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .seg button[disabled] { opacity: 0.35; cursor: not-allowed; }
+    .amount-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+    .money-input { flex: 1; display: flex; align-items: center; gap: 4px; background: var(--sunk); border-radius: 10px; padding: 0 12px; min-height: 44px; transition: box-shadow 150ms ease, background-color 150ms ease; }
+    .money-input:focus-within { box-shadow: 0 0 0 2px var(--brand); background: var(--surface); }
+    .money-input span { color: var(--faint); font-weight: 600; }
+    .money-input input { flex: 1; border: 0; outline: 0; background: none; font-size: 16px; font-weight: 600; min-width: 0; height: 42px; }
+    .money-input.lg { min-height: 60px; }
+    .money-input.lg span { font-size: 22px; }
+    .money-input.lg input { font-size: 26px; height: 58px; letter-spacing: -0.01em; }
+    .money-input input:disabled { color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { border: 0; background: var(--surface); box-shadow: 0 0 0 1px var(--line); border-radius: 999px; padding: 0 13px; min-height: 36px; font-size: 13px; font-weight: 600; transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease; }
+    .chip.on { background: var(--brand); color: #fff; box-shadow: none; }
+    .cash-card { padding: 14px; margin-top: 4px; }
+    .change { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); color: #14532d; font-weight: 600; }
+    .change strong { font-size: 20px; }
+    .note { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 8px 2px 0; }
+    .banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; margin-bottom: 12px; }
+    .banner svg { flex: none; margin-top: 1px; }
+    .banner.ok { background: var(--ok-soft); color: #14532d; }
+    .banner.warn { background: var(--warn-soft); color: #713f12; }
+    .banner.bad { background: var(--bad-soft); color: #7f1d1d; }
+    .banner.info { background: var(--brand-soft); color: var(--brand); }
+    .field-label { display: block; font-size: 13px; font-weight: 600; margin: 18px 0 6px; }
+    .text-input { width: 100%; min-height: 46px; border: 0; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); padding: 0 12px; font-size: 15px; outline: 0; transition: box-shadow 150ms ease; }
+    .text-input:focus { box-shadow: 0 0 0 2px var(--brand); }
+    textarea.text-input { padding: 10px 12px; min-height: 76px; resize: none; line-height: 1.4; }
+    .split-sum { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); padding: 0 4px 10px; }
+    .photo { width: 100%; margin-top: 16px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; border: 0; background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); font-size: 14px; text-align: left; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+    .photo.on { box-shadow: none; background: var(--ok-soft); color: #14532d; }
+
+    .success { text-align: center; padding: 20px 0 14px; }
+    .success .ring { width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; }
+    .success path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 300ms var(--ease-out) 60ms forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    .success h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+    .success p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+
+    .backdrop { position: absolute; inset: 0; background: rgba(28,25,23,0.45); display: flex; align-items: flex-end; z-index: 10; }
+    .backdrop.enter { animation: fadeIn 200ms ease both; }
+    .backdrop.enter .sheet { animation: sheetIn 360ms var(--ease-drawer) both; }
+    @keyframes sheetIn { from { transform: translateY(100%); } }
+    .sheet { width: 100%; background: var(--surface); border-radius: 24px 24px 0 0; padding: 8px 18px 18px; max-height: 94%; overflow-y: auto; }
+    .handle { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+    .sheet h3 { margin: 4px 0 10px; font-size: 19px; letter-spacing: -0.01em; }
+    .sheet p { margin: 0 0 12px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .disc-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: var(--sunk); border-radius: 12px; margin-bottom: 8px; font-size: 14px; }
+    .pin-dots { display: flex; justify-content: center; gap: 16px; margin: 8px 0 6px; }
+    .pin-dots i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--faint); transition: background-color 120ms ease, box-shadow 120ms ease; }
+    .pin-dots i.on { background: var(--brand); box-shadow: none; }
+    .pin-dots.shake { animation: shake 340ms var(--ease-out); }
+    @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; transition: opacity 150ms ease; }
+    .keypad.locked { opacity: 0.4; }
+    .key { min-height: 52px; border: 0; border-radius: 12px; background: var(--sunk); font-size: 20px; font-weight: 600; display: grid; place-items: center; transition: transform 120ms var(--ease-out); }
+    .key.blank { visibility: hidden; }
+    .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 5px 0; }
+    .kv.total { font-weight: 700; font-size: 16px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
+    .kv.big strong { font-size: 22px; letter-spacing: -0.01em; }
+
+    .thermal { width: 236px; margin: 6px auto 18px; background: #fff; font-family: ui-monospace, "Courier New", monospace; font-size: 11px; line-height: 1.55; padding: 16px 14px 18px; box-shadow: 0 2px 12px rgba(0,0,0,0.14); position: relative; color: #111; }
+    .thermal::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px; background: linear-gradient(135deg, #fff 50%, transparent 50%) 0 0 / 8px 6px, linear-gradient(225deg, #fff 50%, transparent 50%) 0 0 / 8px 6px; }
+    .thermal .c { text-align: center; } .thermal .r { display: flex; justify-content: space-between; gap: 8px; }
+    .thermal hr { border: 0; border-top: 1px dashed #888; margin: 7px 0; }
+    .pdf { background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,0.14); border-radius: 4px; padding: 18px; margin: 6px 0 16px; font-size: 12px; color: #222; }
+    .pdf-head { display: flex; justify-content: space-between; gap: 8px; border-bottom: 2px solid var(--brand); padding-bottom: 10px; margin-bottom: 10px; }
+    .pdf-head strong { font-size: 16px; color: var(--brand); display: block; }
+    .pdf-head span { display: block; color: var(--muted); font-size: 11px; }
+    .pdf-id { text-align: right; font-weight: 700; }
+    .pdf table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+    .pdf th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 0; }
+    .pdf td { padding: 6px 0; border-bottom: 1px solid #f0ece6; vertical-align: top; }
+    .pdf td:last-child, .pdf th:last-child { text-align: right; }
+    .fine { font-size: 10px; color: var(--muted); margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+
+    .close-card { padding: 14px; margin-bottom: 12px; }
+    .close-card h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    details.more summary { list-style: none; cursor: pointer; font-size: 13px; color: var(--brand); font-weight: 600; padding: 6px 0; }
+    details.more summary::-webkit-details-marker { display: none; }
+    .diff-line { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+    .diff-line.ok { background: var(--ok-soft); color: #14532d; }
+    .diff-line.bad { background: var(--bad-soft); color: #7f1d1d; }
+    .diff-line.warn { background: var(--warn-soft); color: #713f12; }
+    .acct { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; gap: 10px; }
+    .acct + .acct { border-top: 1px solid var(--line); }
+    .acct strong { display: block; font-size: 14px; }
+    .acct span { display: block; font-size: 12px; color: var(--muted); }
+    .switch { width: 48px; height: 28px; border-radius: 999px; border: 0; background: var(--line); position: relative; flex: none; transition: background-color 180ms ease; }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: transform 180ms var(--ease-out); }
+    .switch.on { background: var(--ok); }
+    .switch.on::after { transform: translateX(20px); }
+    .switch:disabled { opacity: 0.6; }
+    .hold { position: relative; overflow: hidden; width: 100%; min-height: 56px; border: 0; border-radius: 14px; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 15px; transition: transform 160ms var(--ease-out); user-select: none; -webkit-user-select: none; touch-action: none; }
+    .hold:active { transform: scale(0.98); }
+    .hold-fill { position: absolute; inset: 0; display: grid; place-items: center; background: var(--brand); color: #fff; clip-path: inset(0 100% 0 0); transition: clip-path 200ms var(--ease-out); pointer-events: none; }
+    .hold.holding .hold-fill { clip-path: inset(0 0 0 0); transition: clip-path 1200ms linear; }
+    .hold[aria-disabled="true"] { background: var(--sunk); color: var(--faint); }
+
+    .lay-card { padding: 16px; }
+    .lay-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .lay-top strong { display: block; font-size: 16px; }
+    .lay-top span.who { display: block; font-size: 13px; color: var(--muted); }
+    .bar { height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; margin: 14px 0 8px; }
+    .bar i { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
+
+    #toaster { position: absolute; left: 14px; right: 14px; top: 44px; z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; }
+    .toast { background: #1c1917; color: #fff; font-size: 13px; font-weight: 500; padding: 11px 14px; border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.25); display: flex; gap: 9px; align-items: center; max-width: 100%; line-height: 1.35; }
+    .toast i { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; flex: none; }
+    .toast.bad i { background: #f87171; } .toast.info i { background: #93c5fd; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .view.fwd, .view.back, .backdrop.enter .sheet { animation: fadeIn 150ms ease both; }
+      .line.fresh, .pin-dots.shake { animation: none; }
+      .btn:active, .tile:active, .chip:active, .seg button:active, .key:active, .icon-btn:active, .row-btn:active, .price-btn:active, .check:active, .photo:active, .hit:active, .stepper button:active, .hold:active { transform: none; }
+      .switch::after { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-banner"><strong>PROTOTIPO TIRABLE</strong> · Variante A con mejoras de UX/UI · no es Velkra de producción · no es factura electrónica</div>
+  <div class="wrap">
+    <aside class="panel" id="left"></aside>
+    <div class="stage"><div class="phone"><div class="screen"><div id="app"></div><div id="toaster" aria-live="polite"></div></div></div></div>
+    <aside class="panel state" id="right"></aside>
+  </div>
+  <script>
+    // One polished take on the approved Variant A (step-by-step assistant):
+    // same flow, refined interaction and visual design. Throwaway.
+    const ADMIN_PIN = "1234";
+    const DISCOUNT_LIMIT = 10;
+    const CATALOG = [
+      { id: "nevera", name: "Nevera LG 300 L", ref: 1850000, serials: ["LG300-4412", "LG300-4415"] },
+      { id: "colchon", name: "Colchón doble Romance", ref: 890000, stock: 4 },
+      { id: "licuadora", name: "Licuadora Oster 10 vel.", ref: 180000, stock: 6 },
+      { id: "comedor", name: "Comedor 4 puestos", ref: 1290000, stock: 1 },
+      { id: "tv", name: "Televisor Samsung 50 pulg.", ref: 1650000, serials: [] }
+    ];
+    CATALOG.forEach((p) => { if (p.serials) p.stock = p.serials.length; });
+    const METHODS = [
+      { id: "cash", name: "Efectivo", short: "Efectivo" },
+      { id: "nequi", name: "Nequi de la tienda", short: "Nequi" },
+      { id: "banco", name: "Bancolombia", short: "Bancolombia" }
+    ];
+    const ACCOUNTS = ["nequi", "banco"];
+    const EXPENSE_CATS = ["Servicios", "Transporte", "Aseo", "Arriendo", "Otro"];
+    const AUTH_REASONS = ["Cliente frecuente", "Producto con detalle", "Pago de contado", "Igualar precio"];
+    const ORDER = { home: 0, close: 1, expense: 1, layaway: 1, sale: 1, pay: 2, receipt: 3 };
+    const TODAY = new Date().toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+
+    const ICONS = {
+      plus: "M12 5v14M5 12h14", minus: "M5 12h14", back: "M15 18l-6-6 6-6", chev: "M9 6l6 6-6 6",
+      x: "M18 6L6 18M6 6l12 12", trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+      wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+      lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4", printer: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
+      share: "M4 12v8h16v-8M12 3v12M7 8l5-5 5 5", camera: "M4 7h4l2-3h4l2 3h4v13H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+      check: "M5 13l4 4L19 7", home: "M3 11l9-8 9 8M5 9v12h14V9", cart: "M3 4h2l3 12h11l2-8H7M9 20h.01M18 20h.01",
+      search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5", backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
+      truck: "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+      alert: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+      shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"
+    };
+    function icon(n, size) {
+      size = size || 20;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+    }
+
+    function cop(n) { return new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n || 0); }
+    function digits(v) { return String(v == null ? "" : v).replace(/\D/g, ""); }
+    function num(v) { return Number(digits(v) || 0); }
+    function fmtNum(v) { const d = digits(v); return d ? Number(d).toLocaleString("es-CO") : ""; }
+    function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+    function pctOff(ref, agreed) { return ref ? ((ref - agreed) / ref) * 100 : 0; }
+    function needsAuth(l) { return pctOff(l.ref, l.agreed) > DISCOUNT_LIMIT + 1e-9; }
+    function clock() { return new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" }); }
+    function methodName(id) { return METHODS.find((m) => m.id === id).short; }
+    function product(id) { return CATALOG.find((p) => p.id === id); }
+
+    function emptyDraft() { return { lines: [], query: "", payments: [], received: "", auth: null, fresh: -1 }; }
+    function freshExpense() { return { category: "Servicios", amount: "", method: "cash", note: "", photo: false }; }
+    function freshClose() { return { counted: "", ok: { nequi: false, banco: false }, reason: "", confirmed: false, diff: 0, time: "" }; }
+    function seedBase() {
+      return {
+        role: "seller", offline: true, unsynced: 0, screen: "home", overlay: null, draft: emptyDraft(),
+        expense: freshExpense(), inst: { amount: "", method: "cash" }, close: freshClose(),
+        sales: [], expenses: [], installments: [], pendingRefunds: [], layawayConversions: 0,
+        layaway: { customer: "Carlos Ruiz", product: "Colchón doble Romance", total: 890000, paid: 300000, hold: "20 dic 2026" },
+        openingCash: 350000, lastCloseLabel: "ayer, 7:05 p. m.",
+        lastChange: "Inicio del prototipo", toast: null, toastSeq: 0, focus: null,
+        timer: { running: false, started: 0, elapsed: 0, target: 30, label: "" },
+        scenario: "sale", step: 0, pin: "", pinError: false, authReason: "", lastChangeDue: 0, seq: 0
+      };
+    }
+    function rec(s, list, item) { s.seq += 1; item.seq = s.seq; list.unshift(item); return item; }
+    function nextSaleId(s) { return "V-" + (1041 + s.sales.length); }
+    function seedHistory(s) {
+      rec(s, s.sales, { id: "V-1041", time: "9:12 a. m.", total: 180000, discounts: 0, payments: [{ method: "cash", amount: 180000 }], lines: [{ name: "Licuadora Oster 10 vel.", qty: 1, agreed: 180000, ref: 180000, serial: null, later: false }], auth: null });
+      return s;
+    }
+    function seedClose(s) {
+      rec(s, s.sales, { id: "V-1041", time: "10:20 a. m.", total: 1850000, discounts: 0, payments: [{ method: "cash", amount: 850000 }, { method: "nequi", amount: 1000000 }], lines: [{ name: "Nevera LG 300 L", qty: 1, agreed: 1850000, ref: 1850000, serial: "LG300-4412", later: false }], auth: null });
+      rec(s, s.expenses, { category: "Servicios", amount: 45000, method: "cash", note: "Recibo de luz", photo: true, time: "11:02 a. m." });
+      rec(s, s.installments, { amount: 150000, method: "cash", totalPaid: 450000, remaining: 440000, hold: "20 dic 2026", customer: "Carlos Ruiz", product: "Colchón doble Romance", time: "3:40 p. m." });
+      s.pendingRefunds = [{ label: "Cambio de producto, por entregar", amount: 80000 }];
+      s.layawayConversions = 1;
+      s.layaway.paid = 450000;
+      return s;
+    }
+    function seedReceipts(s) {
+      seedHistory(s);
+      return s;
+    }
+
+    function totals(d) {
+      return {
+        total: d.lines.reduce((a, l) => a + l.agreed * l.qty, 0),
+        discounts: d.lines.reduce((a, l) => a + Math.max(0, (l.ref - l.agreed) * l.qty), 0),
+        count: d.lines.reduce((a, l) => a + l.qty, 0)
+      };
+    }
+    function byMethod(s, m) {
+      const sales = s.sales.reduce((a, v) => a + v.payments.filter((p) => p.method === m).reduce((x, p) => x + p.amount, 0), 0);
+      const inst = s.installments.filter((i) => i.method === m).reduce((a, i) => a + i.amount, 0);
+      const exp = s.expenses.filter((e) => e.method === m).reduce((a, e) => a + e.amount, 0);
+      return { sales, inst, exp, net: sales + inst - exp };
+    }
+    function expected(s) {
+      const cash = byMethod(s, "cash");
+      return {
+        cash, cashExpected: s.openingCash + cash.net,
+        nequi: byMethod(s, "nequi"), banco: byMethod(s, "banco"),
+        saleMoney: s.sales.reduce((a, v) => a + v.total, 0), saleCount: s.sales.length,
+        discountTotal: s.sales.reduce((a, v) => a + v.discounts, 0),
+        expenseMoney: s.expenses.reduce((a, e) => a + e.amount, 0),
+        installmentMoney: s.installments.reduce((a, i) => a + i.amount, 0)
+      };
+    }
+    function payCheck(d) {
+      const t = totals(d).total;
+      const sum = d.payments.reduce((a, p) => a + p.amount, 0);
+      if (d.payments.some((p) => !p.amount)) return { ok: false, why: "Cada forma de pago necesita un monto." };
+      if (sum !== t) return { ok: false, why: sum < t ? "Faltan " + cop(t - sum) + " por asignar." : "Sobran " + cop(sum - t) + "." };
+      const cash = d.payments.find((p) => p.method === "cash");
+      if (cash && d.received !== "" && num(d.received) < cash.amount) return { ok: false, why: "El efectivo recibido no alcanza." };
+      return { ok: true };
+    }
+    function closeCheck(s) {
+      const e = expected(s);
+      if (s.close.counted === "") return { ok: false, why: "Primero cuenta el efectivo." };
+      const off = ACCOUNTS.filter((id) => !s.close.ok[id]);
+      if (off.length) return { ok: false, why: "Confirma " + off.map(methodName).join(" y ") + "." };
+      const diff = num(s.close.counted) - e.cashExpected;
+      if (diff !== 0 && !s.close.reason.trim()) return { ok: false, why: "Explica la diferencia de efectivo." };
+      return { ok: true, diff };
+    }
+    function startTimer(s, label, target) { s.timer = { running: true, started: Date.now(), elapsed: 0, target, label }; }
+    function stopTimer(s) { if (!s.timer.running) return; s.timer.running = false; s.timer.elapsed = Date.now() - s.timer.started; }
+    function goPay(s) {
+      s.screen = "pay"; s.overlay = null;
+      s.draft.payments = [{ method: "cash", amount: totals(s.draft).total }];
+      s.draft.received = ""; s.draft.query = "";
+    }
+
+    function reduce(prev, a) {
+      const s = structuredClone(prev);
+      s.toast = null; s.pinError = false; s.draft.fresh = -1;
+      const d = s.draft;
+      const mark = (m) => { s.lastChange = m; };
+      const toast = (msg, kind) => { s.toastSeq += 1; s.toast = { msg, kind: kind || "ok", id: s.toastSeq }; };
+      switch (a.type) {
+        case "TOGGLE_OFFLINE":
+          s.offline = !s.offline;
+          if (!s.offline && s.unsynced) { toast(s.unsynced + (s.unsynced === 1 ? " registro sincronizado" : " registros sincronizados")); s.unsynced = 0; }
+          mark(s.offline ? "Sin internet" : "Con internet");
+          break;
+        case "SET_ROLE": s.role = a.value; mark("Usuario: " + (a.value === "seller" ? "Vendedor" : "Administradora")); break;
+        case "GO_HOME": s.screen = "home"; s.overlay = null; mark("Inicio"); break;
+        case "OPEN_SALE": s.screen = "sale"; s.overlay = null; s.draft = emptyDraft(); s.focus = "q"; startTimer(s, "Venta", 30); mark("Nueva venta"); break;
+        case "SET_QUERY": d.query = a.value || ""; if (!a.value) s.focus = "q"; break;
+        case "ADD_PRODUCT": {
+          const p = product(a.id);
+          const used = d.lines.filter((l) => l.id === p.id).reduce((x, l) => x + l.qty, 0);
+          if (used >= p.stock) { toast(p.stock ? "Solo hay " + p.stock + " en Stock." : "Sin Stock: " + p.name, "bad"); break; }
+          const same = p.serials ? -1 : d.lines.findIndex((l) => l.id === p.id);
+          if (same >= 0) { d.lines[same].qty += 1; d.fresh = same; }
+          else {
+            d.lines.push({ id: p.id, name: p.name, ref: p.ref, agreed: p.ref, qty: 1, serial: p.serials ? p.serials[used] : null, later: false, editing: false });
+            d.fresh = d.lines.length - 1;
+          }
+          d.query = "";
+          mark("Añadido: " + p.name);
+          break;
+        }
+        case "INC": {
+          const l = d.lines[a.index]; const p = product(l.id);
+          if (l.qty >= p.stock) { toast("Solo hay " + p.stock + " en Stock.", "bad"); break; }
+          l.qty += 1; break;
+        }
+        case "DEC": if (d.lines[a.index].qty > 1) d.lines[a.index].qty -= 1; break;
+        case "EDIT_PRICE": {
+          const l = d.lines[a.index];
+          l.editing = !l.editing;
+          if (l.editing) s.focus = "price-" + a.index;
+          else if (!l.agreed) l.agreed = l.ref;
+          break;
+        }
+        case "SET_LINE_PRICE": {
+          const l = d.lines[a.index];
+          l.agreed = num(a.value);
+          d.auth = null;
+          mark("Precio acordado: " + cop(l.agreed));
+          break;
+        }
+        case "TOGGLE_LATER": d.lines[a.index].later = !d.lines[a.index].later; mark(d.lines[a.index].later ? "Se entrega después" : "Se entrega ahora"); break;
+        case "REMOVE_LINE": { const [l] = d.lines.splice(a.index, 1); toast("Quitado: " + l.name, "info"); mark("Quitado del borrador: " + l.name); break; }
+        case "ASK_DISCARD":
+          if (!d.lines.length) { stopTimer(s); s.draft = emptyDraft(); s.screen = "home"; mark("Venta vacía cerrada"); }
+          else { s.overlay = { kind: "discard" }; }
+          break;
+        case "CANCEL_DRAFT":
+          stopTimer(s); s.draft = emptyDraft(); s.screen = "home"; s.overlay = null;
+          toast("Venta descartada. No se registró nada.", "info"); mark("Borrador descartado");
+          break;
+        case "BACK": if (s.screen === "pay") s.screen = "sale"; break;
+        case "GO_PAY":
+          if (!d.lines.length) { toast("Añade al menos un producto.", "bad"); break; }
+          if (d.lines.some((l) => !l.agreed)) { toast("Hay un precio en cero.", "bad"); break; }
+          d.lines.forEach((l) => { l.editing = false; });
+          if (d.lines.some(needsAuth) && !d.auth) { s.overlay = { kind: "auth" }; s.pin = ""; s.authReason = ""; mark("Descuento sobre el tope: pide Autorización"); break; }
+          goPay(s); mark("Cobro");
+          break;
+        case "AUTH_REASON": s.authReason = a.value; break;
+        case "AUTH_DIGIT":
+          if (!s.authReason.trim()) { toast("Primero elige el motivo.", "bad"); break; }
+          if (s.pin.length >= 4) break;
+          s.pin += a.value;
+          if (s.pin.length === 4) {
+            if (s.pin === ADMIN_PIN) {
+              d.auth = { by: "Administradora", how: "PIN en el teléfono del Vendedor", reason: s.authReason };
+              s.pin = ""; goPay(s); toast("Autorizado por la Administradora"); mark("Autorización presencial registrada");
+            } else {
+              s.pin = ""; s.pinError = true; toast("PIN incorrecto. En el prototipo es 1234.", "bad"); mark("Autorización rechazada");
+            }
+          }
+          break;
+        case "AUTH_BACKSPACE": s.pin = s.pin.slice(0, -1); break;
+        case "AUTH_ADMIN":
+          if (!s.authReason.trim()) { toast("Primero elige el motivo.", "bad"); break; }
+          d.auth = { by: "Administradora", how: "en su sesión", reason: s.authReason };
+          goPay(s); toast("Descuento autorizado"); mark("Autorizado en la sesión de la Administradora");
+          break;
+        case "AUTH_CANCEL": s.overlay = null; s.pin = ""; mark("Autorización cancelada; la venta sigue abierta"); break;
+        case "SET_PAY_METHOD": d.payments[a.index].method = a.value; if (!d.payments.some((p) => p.method === "cash")) d.received = ""; break;
+        case "SET_PAY_AMOUNT": {
+          const t = totals(d).total;
+          d.payments[a.index].amount = num(a.value);
+          if (d.payments.length > 1) {
+            const j = a.index === 0 ? 1 : 0;
+            const others = d.payments.reduce((x, p, k) => (k === j ? x : x + p.amount), 0);
+            d.payments[j].amount = Math.max(0, t - others);
+          }
+          break;
+        }
+        case "SPLIT_PAY": {
+          if (d.payments.length >= METHODS.length) break;
+          const used = d.payments.map((p) => p.method);
+          d.payments.push({ method: METHODS.find((m) => !used.includes(m.id)).id, amount: 0 });
+          s.focus = "pay-" + (d.payments.length - 1);
+          mark("Pago dividido");
+          break;
+        }
+        case "REMOVE_PAY":
+          d.payments.splice(a.index, 1);
+          if (d.payments.length === 1) d.payments[0].amount = totals(d).total;
+          if (!d.payments.some((p) => p.method === "cash")) d.received = "";
+          break;
+        case "SET_RECEIVED": d.received = digits(a.value); break;
+        case "CONFIRM_SALE": {
+          if (d.lines.some(needsAuth) && !d.auth) { s.overlay = { kind: "auth" }; break; }
+          const chk = payCheck(d);
+          if (!chk.ok) { toast(chk.why, "bad"); break; }
+          const t = totals(d);
+          const cash = d.payments.find((p) => p.method === "cash");
+          const sale = rec(s, s.sales, {
+            id: nextSaleId(s), time: clock(), total: t.total, discounts: t.discounts,
+            payments: d.payments.map((p) => ({ method: p.method, amount: p.amount })),
+            lines: d.lines.map((l) => ({ name: l.name, qty: l.qty, agreed: l.agreed, ref: l.ref, serial: l.serial, later: l.later })),
+            auth: d.auth
+          });
+          s.lastChangeDue = cash && d.received !== "" ? num(d.received) - cash.amount : 0;
+          if (s.offline) s.unsynced += 1;
+          stopTimer(s); s.screen = "receipt"; s.overlay = null; s.draft = emptyDraft();
+          mark("Venta " + sale.id + " confirmada");
+          break;
+        }
+        case "SHOW_RECEIPT": s.overlay = { kind: "receipt", which: a.which, format: a.format, id: a.id || null }; mark((a.which === "sale" ? "Recibo de venta" : "Recibo de abono") + " · " + (a.format === "pdf" ? "PDF" : "58 mm")); break;
+        case "CLOSE_OVERLAY": s.overlay = null; break;
+        case "PRINT": toast("Enviado a la impresora térmica (prototipo)", "info"); break;
+        case "SHARE": toast("PDF listo para WhatsApp o correo (prototipo)", "info"); break;
+        case "OPEN_SALE_DETAIL": s.overlay = { kind: "sale", id: a.id, reverse: false }; break;
+        case "TRY_REVERSE":
+          if (s.overlay && s.overlay.kind === "sale") s.overlay.reverse = true;
+          mark(s.role === "seller" ? "Reversión bloqueada para el Vendedor" : "Reversión: fuera de este prototipo");
+          break;
+        case "OPEN_EXPENSE": s.screen = "expense"; s.overlay = null; s.expense = freshExpense(); s.focus = "exp-amount"; startTimer(s, "Gasto", 15); mark("Gasto"); break;
+        case "SET_EXPENSE": s.expense[a.field] = a.field === "amount" ? digits(a.value) : a.value; break;
+        case "ATTACH_PHOTO": s.expense.photo = !s.expense.photo; mark(s.expense.photo ? "Foto adjunta (prototipo)" : "Foto quitada"); break;
+        case "CONFIRM_EXPENSE": {
+          const amount = num(s.expense.amount);
+          if (!amount) { toast("Falta el monto.", "bad"); break; }
+          if (!s.expense.note.trim()) { toast("Falta la descripción.", "bad"); break; }
+          rec(s, s.expenses, { ...s.expense, amount, time: clock() });
+          if (s.offline) s.unsynced += 1;
+          stopTimer(s); s.screen = "home";
+          toast("Gasto registrado · " + cop(amount)); mark("Gasto registrado");
+          break;
+        }
+        case "OPEN_LAYAWAY": s.screen = "layaway"; s.overlay = null; s.inst = { amount: "", method: "cash" }; mark("Abono a separado"); break;
+        case "SET_INST": s.inst[a.field] = a.field === "amount" ? digits(a.value) : a.value; break;
+        case "PAY_INSTALLMENT": {
+          const L = s.layaway; const bal = L.total - L.paid; const amount = num(s.inst.amount);
+          if (!amount) { toast("Falta el valor del abono.", "bad"); break; }
+          if (amount > bal) { toast("El abono supera el saldo (" + cop(bal) + ").", "bad"); break; }
+          L.paid += amount;
+          rec(s, s.installments, { amount, method: s.inst.method, totalPaid: L.paid, remaining: L.total - L.paid, hold: L.hold, customer: L.customer, product: L.product, time: clock() });
+          if (s.offline) s.unsynced += 1;
+          s.inst = { amount: "", method: "cash" };
+          s.overlay = { kind: "receipt", which: "installment", format: "thermal" };
+          mark("Abono registrado. Recibo de abono listo.");
+          break;
+        }
+        case "OPEN_CLOSE": s.screen = "close"; s.overlay = null; mark("Cierre del día"); break;
+        case "SET_COUNTED": s.close.counted = digits(a.value); break;
+        case "TOGGLE_ACCOUNT": s.close.ok[a.id] = !s.close.ok[a.id]; break;
+        case "SET_CLOSE_REASON": s.close.reason = a.value; break;
+        case "CLOSE_BLOCKED": { const c = closeCheck(s); if (!c.ok) toast(c.why, "bad"); break; }
+        case "CONFIRM_CLOSE": {
+          const c = closeCheck(s);
+          if (!c.ok) { toast(c.why, "bad"); break; }
+          s.close.confirmed = true; s.close.diff = c.diff; s.close.time = clock();
+          if (s.offline) s.unsynced += 1;
+          toast(c.diff ? "Cierre confirmado · marcado para revisión" : "Cierre confirmado · cuadra exacto");
+          mark(c.diff ? "Cierre confirmado con diferencia; bandera de revisión" : "Cierre confirmado. Ya no cambia.");
+          break;
+        }
+        default: break;
+      }
+      return s;
+    }
+
+    const SCENARIOS = {
+      sale: { title: "1. Venta común", note: "Un producto a precio de referencia, efectivo con vuelto, recibo. Meta: menos de 30 s.", seed: () => seedHistory(seedBase()), steps: [
+        ["Abrir Nueva venta", () => dispatch({ type: "OPEN_SALE" })],
+        ["Buscar «nev» y añadir la nevera", () => { dispatch({ type: "SET_QUERY", value: "nev" }); dispatch({ type: "ADD_PRODUCT", id: "nevera" }); }],
+        ["Cobrar", () => dispatch({ type: "GO_PAY" })],
+        ["Paga con $2.000.000 en efectivo", () => dispatch({ type: "SET_RECEIVED", value: "2000000" })],
+        ["Confirmar venta", () => dispatch({ type: "CONFIRM_SALE" })],
+        ["Imprimir recibo (58 mm)", () => dispatch({ type: "SHOW_RECEIPT", which: "sale", format: "thermal" })],
+        ["Ver el PDF", () => dispatch({ type: "SHOW_RECEIPT", which: "sale", format: "pdf" })]
+      ] },
+      auth: { title: "2. Descuento con Autorización", note: "La línea supera el tope (10 %). Ella autoriza en este teléfono, sin internet.", seed: () => seedHistory(seedBase()), steps: [
+        ["Abrir Nueva venta", () => dispatch({ type: "OPEN_SALE" })],
+        ["Añadir la licuadora", () => dispatch({ type: "ADD_PRODUCT", id: "licuadora" })],
+        ["Bajar el precio a $120.000", () => { dispatch({ type: "EDIT_PRICE", index: 0 }); dispatch({ type: "SET_LINE_PRICE", index: 0, value: "120000" }); dispatch({ type: "EDIT_PRICE", index: 0 }); }],
+        ["Cobrar: pide Autorización", () => dispatch({ type: "GO_PAY" })],
+        ["Elegir el motivo", () => dispatch({ type: "AUTH_REASON", value: "Cliente frecuente" })],
+        ["Ella escribe el PIN 1234", () => "1234".split("").forEach((k) => dispatch({ type: "AUTH_DIGIT", value: k }))],
+        ["Confirmar venta", () => dispatch({ type: "CONFIRM_SALE" })]
+      ] },
+      split: { title: "3. Pago dividido, entrega después", note: "Colchón que se entrega mañana, pagado entre Efectivo y Nequi.", seed: () => seedHistory(seedBase()), steps: [
+        ["Abrir Nueva venta", () => dispatch({ type: "OPEN_SALE" })],
+        ["Añadir el colchón", () => dispatch({ type: "ADD_PRODUCT", id: "colchon" })],
+        ["Marcar «Se entrega después»", () => dispatch({ type: "TOGGLE_LATER", index: 0 })],
+        ["Cobrar", () => dispatch({ type: "GO_PAY" })],
+        ["Dividir el pago", () => dispatch({ type: "SPLIT_PAY" })],
+        ["Nequi $500.000 (el efectivo se ajusta solo)", () => dispatch({ type: "SET_PAY_AMOUNT", index: 1, value: "500000" })],
+        ["Confirmar venta", () => dispatch({ type: "CONFIRM_SALE" })]
+      ] },
+      mistake: { title: "4. Error a tiempo", note: "Antes de confirmar se quita o se descarta. Después, el Vendedor no deshace la Venta.", seed: () => seedHistory(seedBase()), steps: [
+        ["Abrir Nueva venta", () => dispatch({ type: "OPEN_SALE" })],
+        ["Añadir nevera y colchón", () => { dispatch({ type: "ADD_PRODUCT", id: "nevera" }); dispatch({ type: "ADD_PRODUCT", id: "colchon" }); }],
+        ["Quitar el colchón", () => dispatch({ type: "REMOVE_LINE", index: 1 })],
+        ["Descartar la venta", () => dispatch({ type: "ASK_DISCARD" })],
+        ["Confirmar el descarte", () => dispatch({ type: "CANCEL_DRAFT" })],
+        ["Abrir la venta V-1041 ya hecha", () => dispatch({ type: "OPEN_SALE_DETAIL", id: "V-1041" })],
+        ["Intentar revertirla", () => dispatch({ type: "TRY_REVERSE" })]
+      ] },
+      expense: { title: "5. Gasto", note: "Monto, categoría, una forma de pago, descripción, foto opcional. Meta: menos de 15 s.", seed: () => seedHistory(seedBase()), steps: [
+        ["Abrir Gasto", () => dispatch({ type: "OPEN_EXPENSE" })],
+        ["Escribir $45.000", () => dispatch({ type: "SET_EXPENSE", field: "amount", value: "45000" })],
+        ["Descripción: recibo de luz", () => dispatch({ type: "SET_EXPENSE", field: "note", value: "Recibo de luz" })],
+        ["Adjuntar foto", () => dispatch({ type: "ATTACH_PHOTO" })],
+        ["Registrar gasto", () => dispatch({ type: "CONFIRM_EXPENSE" })]
+      ] },
+      receipts: { title: "6. Abono y recibos", note: "Abono a un separado y sus recibos. 58 mm y PDF. No son factura.", seed: () => seedReceipts(seedBase()), steps: [
+        ["Abrir abono de separado", () => dispatch({ type: "OPEN_LAYAWAY" })],
+        ["Elegir $150.000", () => dispatch({ type: "SET_INST", field: "amount", value: "150000" })],
+        ["Registrar abono", () => dispatch({ type: "PAY_INSTALLMENT" })],
+        ["Ver el PDF del abono", () => dispatch({ type: "SHOW_RECEIPT", which: "installment", format: "pdf" })],
+        ["Recibo de la venta V-1041 (58 mm)", () => dispatch({ type: "SHOW_RECEIPT", which: "sale", format: "thermal", id: "V-1041" })]
+      ] },
+      close: { title: "7. Cierre del día", note: "Esperado, conteo con diferencia en vivo, transferencias, explicación y confirmación que no se deshace.", seed: () => seedClose(seedBase()), steps: [
+        ["Abrir Cierre del día", () => dispatch({ type: "OPEN_CLOSE" })],
+        ["Contar $1.255.000 (faltan 50 mil)", () => dispatch({ type: "SET_COUNTED", value: "1255000" })],
+        ["Confirmar Nequi y Bancolombia", () => { dispatch({ type: "TOGGLE_ACCOUNT", id: "nequi" }); dispatch({ type: "TOGGLE_ACCOUNT", id: "banco" }); }],
+        ["Explicar la diferencia", () => dispatch({ type: "SET_CLOSE_REASON", value: "Un billete de 50 mil mal contado al mediodía." })],
+        ["Mantener presionado para cerrar", () => dispatch({ type: "CONFIRM_CLOSE" })]
+      ] }
+    };
+
+    let state = SCENARIOS.sale.seed();
+
+    function statusBar(s) {
+      const label = s.offline ? (s.unsynced ? s.unsynced + " sin sincronizar" : "Sin internet") : "Sincronizado";
+      return `<div class="status"><span>9:41</span><span class="sync ${s.offline ? "off" : "on"}"><i></i>${label}</span></div>`;
+    }
+    function flowHead(title, sub, left) {
+      return `<header class="flow-head">${left || "<span></span>"}<div class="flow-title"><strong>${title}</strong><span>${sub}</span></div><span></span></header>`;
+    }
+    function backBtn(act, label) { return `<button type="button" class="icon-btn" data-act="${act}" aria-label="${label || "Volver"}">${icon("back")}</button>`; }
+    function progress(n) { return `<div class="progress">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`; }
+    function moneyInput(attrs, value, lg, placeholder) {
+      return `<div class="money-input${lg ? " lg" : ""}"><span>$</span><input ${attrs} data-money="1" inputmode="numeric" autocomplete="off" placeholder="${placeholder ? fmtNum(placeholder) : "0"}" value="${fmtNum(value)}" /></div>`;
+    }
+    function nav(active) {
+      const b = (id, act, ic, label) => `<button type="button" class="${active === id ? "on" : ""}" data-act="${act}">${icon(ic, 22)}${label}</button>`;
+      return `<nav class="nav">${b("home", "GO_HOME", "home", "Inicio")}${b("sale", "OPEN_SALE", "cart", "Vender")}${b("close", "OPEN_CLOSE", "lock", "Caja")}</nav>`;
+    }
+
+    function activity(s) {
+      const items = [];
+      s.sales.forEach((v) => items.push({ seq: v.seq, kind: "in", sale: v.id, title: "Venta " + v.id, sub: v.time + " · " + v.payments.map((p) => methodName(p.method)).join(" + "), amount: cop(v.total), icon: "cart" }));
+      s.installments.forEach((i) => items.push({ seq: i.seq, kind: "in", title: "Abono · " + i.customer, sub: i.time + " · " + methodName(i.method), amount: cop(i.amount), icon: "receipt" }));
+      s.expenses.forEach((e) => items.push({ seq: e.seq, kind: "out", title: "Gasto · " + e.category, sub: e.time + " · " + e.note, amount: "− " + cop(e.amount), icon: "wallet" }));
+      return items.sort((x, y) => y.seq - x.seq);
+    }
+
+    function homeView(s) {
+      const e = expected(s);
+      const items = activity(s);
+      const row = (i) => {
+        const inner = `<span class="dot-ico ${i.kind}">${icon(i.icon, 18)}</span><span class="row-main"><strong>${esc(i.title)}</strong><span>${esc(i.sub)}</span></span><span class="amt ${i.kind}">${i.amount}</span>`;
+        return i.sale ? `<button type="button" class="row-btn" data-act="OPEN_SALE_DETAIL" data-id="${i.sale}">${inner}</button>` : `<div class="row-btn">${inner}</div>`;
+      };
+      return `<div class="view" data-screen="home">
+        <header class="home-head"><div><div class="eyebrow">${s.role === "seller" ? "Vendedor" : "Administradora"} · Mostrador</div><h1>Hoy</h1></div><div class="avatar">${s.role === "seller" ? "V" : "A"}</div></header>
+        <div class="body">
+          <section class="card today">
+            <div class="kpi"><span>Ventas</span><strong>${cop(e.saleMoney)}</strong><small>${e.saleCount} ${e.saleCount === 1 ? "venta" : "ventas"}</small></div>
+            <div class="kpi"><span>Efectivo esperado</span><strong>${cop(e.cashExpected)}</strong><small>en caja</small></div>
+          </section>
+          <button type="button" class="btn primary xl" data-act="OPEN_SALE">${icon("plus", 22)} Nueva venta</button>
+          <div class="tiles">
+            <button type="button" class="tile" data-act="OPEN_EXPENSE">${icon("wallet", 22)}Gasto</button>
+            <button type="button" class="tile" data-act="OPEN_LAYAWAY">${icon("receipt", 22)}Abono</button>
+            <button type="button" class="tile" data-act="OPEN_CLOSE">${icon("lock", 22)}Cierre</button>
+          </div>
+          <h2 class="section-title">Desde el último cierre</h2>
+          ${items.length ? items.map(row).join("") : `<p class="empty">Aún no hay movimientos.<br>La primera venta aparece aquí.</p>`}
+        </div>${nav("home")}</div>`;
+    }
+
+    function hitHTML(p, d) {
+      const used = d.lines.filter((l) => l.id === p.id).reduce((x, l) => x + l.qty, 0);
+      const left = p.stock - used;
+      return `<button type="button" class="hit" data-act="ADD_PRODUCT" data-id="${p.id}" ${left > 0 ? "" : "disabled"}><span><strong>${esc(p.name)}</strong><small>${cop(p.ref)} · ${p.stock ? left + (left === 1 ? " disponible" : " disponibles") : "Agotado"}</small></span>${left > 0 ? `<span class="add">${icon("plus", 18)}</span>` : ""}</button>`;
+    }
+    function lineHTML(l, i, d) {
+      const off = Math.round(pctOff(l.ref, l.agreed));
+      const badges = [];
+      if (l.agreed && l.agreed < l.ref) {
+        if (needsAuth(l)) badges.push(d.auth ? `<span class="badge ok">${icon("shield", 14)} −${off}&nbsp;% autorizado</span>` : `<span class="badge warn">${icon("shield", 14)} −${off}&nbsp;% · pide Autorización</span>`);
+        else badges.push(`<span class="badge neutral">−${off}&nbsp;% de descuento</span>`);
+      }
+      const qty = l.serial
+        ? `<span class="serial">${esc(l.serial)}</span>`
+        : `<span class="stepper"><button type="button" data-act="DEC" data-index="${i}" aria-label="Menos">${icon("minus", 16)}</button><span>${l.qty}</span><button type="button" data-act="INC" data-index="${i}" aria-label="Más">${icon("plus", 16)}</button></span>`;
+      const price = `<button type="button" class="price-btn" data-act="EDIT_PRICE" data-index="${i}">${l.agreed !== l.ref ? `<s>${cop(l.ref)}</s>` : ""}<strong>${cop(l.agreed)}</strong>${l.qty > 1 ? `<span class="small muted"> c/u</span>` : ""}<em>Cambiar precio</em></button>`;
+      const edit = `<div class="price-edit">${moneyInput(`data-in="SET_LINE_PRICE" data-index="${i}" data-focus="price-${i}" aria-label="Precio acordado"`, l.agreed)}<button type="button" class="btn secondary" style="min-height:44px;padding:0 14px" data-act="EDIT_PRICE" data-index="${i}">Listo</button></div>`;
+      return `<div class="line ${d.fresh === i ? "fresh" : ""}">
+        <div class="line-top"><strong>${esc(l.name)}</strong><button type="button" class="icon-btn sm" data-act="REMOVE_LINE" data-index="${i}" aria-label="Quitar ${esc(l.name)}">${icon("trash", 18)}</button></div>
+        <div class="line-mid">${qty}${l.editing ? "" : price}</div>
+        ${l.editing ? edit + `<p class="note">Precio de referencia ${cop(l.ref)}. Tope sin Autorización: ${DISCOUNT_LIMIT}&nbsp;%.</p>` : ""}
+        ${badges.length ? `<div class="line-badges">${badges.join("")}</div>` : ""}
+        <div class="line-foot"><button type="button" class="check ${l.later ? "on" : ""}" data-act="TOGGLE_LATER" data-index="${i}"><span class="box">${l.later ? icon("check", 14) : ""}</span>Se entrega después</button>${l.later ? `<span class="badge neutral">${icon("truck", 14)} Pendiente</span>` : ""}</div>
+      </div>`;
+    }
+    function saleView(s) {
+      const d = s.draft, t = totals(d), q = d.query.trim().toLowerCase();
+      const list = q ? CATALOG.filter((p) => p.name.toLowerCase().includes(q) || p.id.includes(q)) : (d.lines.length ? [] : CATALOG);
+      const hits = list.length
+        ? `${q ? "" : `<h2 class="section-title">Más vendidos</h2>`}<div class="hits">${list.map((p) => hitHTML(p, d)).join("")}</div>`
+        : (q ? `<p class="empty">Nada con «${esc(d.query)}».</p>` : "");
+      return `<div class="view" data-screen="sale">
+        ${flowHead("Nueva venta", "Paso 1 de 3 · Productos", `<button type="button" class="icon-btn" data-act="ASK_DISCARD" aria-label="Descartar venta">${icon("x")}</button>`)}
+        ${progress(1)}
+        <div class="search">${icon("search", 18)}<input data-in="SET_QUERY" data-focus="q" placeholder="Buscar producto o referencia" aria-label="Buscar producto" autocomplete="off" value="${esc(d.query)}" />${d.query ? `<button type="button" class="icon-btn sm" data-act="SET_QUERY" data-value="" aria-label="Limpiar búsqueda">${icon("x", 16)}</button>` : ""}</div>
+        <div class="body">${hits}${d.lines.map((l, i) => lineHTML(l, i, d)).join("")}</div>
+        <footer class="foot"><div class="foot-sum"><span>${t.count} ${t.count === 1 ? "producto" : "productos"}${t.discounts ? " · desc. " + cop(t.discounts) : ""}</span><strong>${cop(t.total)}</strong></div><button type="button" class="btn primary" data-act="GO_PAY" ${d.lines.length ? "" : 'aria-disabled="true"'}>Cobrar ${icon("chev", 18)}</button></footer>
+      </div>`;
+    }
+    function quickCash(amt) {
+      const c = [amt, 10000, 50000, 100000, 500000].map((step, k) => (k === 0 ? amt : Math.ceil(amt / step) * step));
+      return [...new Set(c)].sort((x, y) => x - y).slice(0, 4);
+    }
+    function payView(s) {
+      const d = s.draft, t = totals(d), chk = payCheck(d);
+      const cashRow = d.payments.find((p) => p.method === "cash");
+      const sum = d.payments.reduce((a, p) => a + p.amount, 0);
+      const multi = d.payments.length > 1;
+      const rows = d.payments.map((p, i) => `<div class="pay-row"><div class="seg">${METHODS.map((m) => {
+          const taken = d.payments.some((q, k) => k !== i && q.method === m.id);
+          return `<button type="button" class="${p.method === m.id ? "on" : ""}" data-act="SET_PAY_METHOD" data-index="${i}" data-value="${m.id}" ${taken ? "disabled" : ""}>${m.short}</button>`;
+        }).join("")}</div>${multi ? `<div class="amount-row">${moneyInput(`data-in="SET_PAY_AMOUNT" data-index="${i}" data-focus="pay-${i}" aria-label="Monto en ${methodName(p.method)}"`, p.amount)}<button type="button" class="icon-btn sm" data-act="REMOVE_PAY" data-index="${i}" aria-label="Quitar ${methodName(p.method)}">${icon("x", 16)}</button></div>` : ""}</div>`).join("");
+      const left = t.total - sum;
+      const splitState = multi ? `<div class="split-sum"><span>Asignado ${cop(sum)}</span>${left === 0 ? `<span class="badge ok">Completo</span>` : left > 0 ? `<span class="badge warn">Faltan ${cop(left)}</span>` : `<span class="badge bad">Sobran ${cop(-left)}</span>`}</div>` : "";
+      const recv = num(d.received);
+      const cashBlock = cashRow ? `<div class="card cash-card">
+          <div class="field-label" style="margin-top:0">¿Con cuánto paga en efectivo?</div>
+          ${moneyInput(`data-in="SET_RECEIVED" data-focus="received" aria-label="Efectivo recibido"`, d.received, true, cashRow.amount)}
+          <div class="chips">${quickCash(cashRow.amount).map((v) => `<button type="button" class="chip ${d.received !== "" && recv === v ? "on" : ""}" data-act="SET_RECEIVED" data-value="${v}">${v === cashRow.amount ? "Exacto" : cop(v)}</button>`).join("")}</div>
+          ${d.received === "" ? "" : recv >= cashRow.amount ? `<div class="change"><span>Vuelto</span><strong>${cop(recv - cashRow.amount)}</strong></div>` : `<div class="banner bad" style="margin:10px 0 0">Faltan ${cop(cashRow.amount - recv)} en efectivo.</div>`}
+          <p class="note">El vuelto se muestra para entregarlo; no queda como movimiento de caja.</p>
+        </div>` : "";
+      const later = d.lines.filter((l) => l.later);
+      return `<div class="view" data-screen="pay">
+        ${flowHead("Cobro", "Paso 2 de 3 · Forma de pago", backBtn("BACK", "Volver a productos"))}
+        ${progress(2)}
+        <div class="body">
+          ${d.auth ? `<div class="banner ok">${icon("shield", 18)}<div>Descuento autorizado por la Administradora · ${esc(d.auth.reason)}</div></div>` : ""}
+          <div class="due"><span>Total a cobrar</span><strong>${cop(t.total)}</strong><small>${t.count} ${t.count === 1 ? "producto" : "productos"}${t.discounts ? " · descuentos " + cop(t.discounts) : ""}</small></div>
+          ${rows}${splitState}
+          ${d.payments.length < METHODS.length ? `<button type="button" class="btn ghost block" data-act="SPLIT_PAY">${icon("plus", 18)} Dividir el pago</button>` : ""}
+          ${cashBlock}
+          ${later.length ? `<div class="banner info" style="margin-top:12px">${icon("truck", 18)}<div>Se entrega después: ${later.map((l) => esc(l.name)).join(", ")}.</div></div>` : ""}
+        </div>
+        <footer class="foot"><button type="button" class="btn primary block" data-act="CONFIRM_SALE" ${chk.ok ? "" : 'aria-disabled="true"'}>Confirmar venta · ${cop(t.total)}</button></footer>
+      </div>`;
+    }
+    function receiptView(s) {
+      const v = s.sales[0];
+      const later = v.lines.filter((l) => l.later);
+      return `<div class="view" data-screen="receipt">
+        ${flowHead("Venta confirmada", "Paso 3 de 3 · Recibo")}
+        ${progress(3)}
+        <div class="body">
+          <div class="success"><div class="ring"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></div>
+            <h2>${v.id}</h2><p>${cop(v.total)} · ${v.payments.map((p) => methodName(p.method)).join(" + ")}</p></div>
+          ${s.lastChangeDue > 0 ? `<div class="change" style="margin-bottom:12px"><span>Entregar vuelto</span><strong>${cop(s.lastChangeDue)}</strong></div>` : ""}
+          ${later.length ? `<div class="banner info">${icon("truck", 18)}<div>Pendiente de entrega: ${later.map((l) => esc(l.name)).join(", ")}.</div></div>` : ""}
+          ${s.offline ? `<div class="banner warn">${icon("alert", 18)}<div>Guardada en este teléfono. Se sincroniza sola cuando vuelva internet.</div></div>` : ""}
+          <div class="duo">
+            <button type="button" class="btn secondary" data-act="SHOW_RECEIPT" data-which="sale" data-format="thermal">${icon("printer", 18)} Imprimir</button>
+            <button type="button" class="btn secondary" data-act="SHOW_RECEIPT" data-which="sale" data-format="pdf">${icon("share", 18)} PDF</button>
+          </div>
+        </div>
+        <footer class="foot stack"><button type="button" class="btn primary block" data-act="OPEN_SALE">${icon("plus", 18)} Nueva venta</button><button type="button" class="btn ghost block" data-act="GO_HOME">Ir al inicio</button></footer>
+      </div>`;
+    }
+    function expenseView(s) {
+      const x = s.expense, amount = num(x.amount);
+      const ready = amount && x.note.trim();
+      return `<div class="view" data-screen="expense">
+        ${flowHead("Gasto", "Una sola forma de pago", backBtn("GO_HOME"))}
+        <div class="body">
+          <div class="field-label" style="margin-top:4px">Monto</div>
+          ${moneyInput(`data-in="SET_EXPENSE" data-field="amount" data-focus="exp-amount" aria-label="Monto del gasto"`, x.amount, true)}
+          <div class="field-label">Categoría</div>
+          <div class="chips">${EXPENSE_CATS.map((c) => `<button type="button" class="chip ${x.category === c ? "on" : ""}" data-act="SET_EXPENSE" data-field="category" data-value="${c}">${c}</button>`).join("")}</div>
+          <div class="field-label">Pagado con</div>
+          <div class="seg">${METHODS.map((m) => `<button type="button" class="${x.method === m.id ? "on" : ""}" data-act="SET_EXPENSE" data-field="method" data-value="${m.id}">${m.short}</button>`).join("")}</div>
+          <div class="field-label">Descripción</div>
+          <input class="text-input" data-in="SET_EXPENSE" data-field="note" data-focus="exp-note" placeholder="Ej.: recibo de luz" value="${esc(x.note)}" />
+          <button type="button" class="photo ${x.photo ? "on" : ""}" data-act="ATTACH_PHOTO">${icon(x.photo ? "check" : "camera", 20)}<span>${x.photo ? "Foto del soporte adjunta · tocar para quitar" : "Adjuntar foto del soporte (opcional)"}</span></button>
+        </div>
+        <footer class="foot"><button type="button" class="btn primary block" data-act="CONFIRM_EXPENSE" ${ready ? "" : 'aria-disabled="true"'}>Registrar gasto${amount ? " · " + cop(amount) : ""}</button></footer>
+      </div>`;
+    }
+    function layawayView(s) {
+      const L = s.layaway, bal = L.total - L.paid, amount = num(s.inst.amount);
+      const pct = Math.round((L.paid / L.total) * 100);
+      const chips = [...new Set([50000, 100000, 150000, bal].filter((v) => v > 0 && v <= bal))];
+      return `<div class="view" data-screen="layaway">
+        ${flowHead("Abono a separado", esc(L.customer), backBtn("GO_HOME"))}
+        <div class="body">
+          <section class="card lay-card">
+            <div class="lay-top"><div><strong>${esc(L.product)}</strong><span class="who">${esc(L.customer)}</span></div><span class="badge neutral">Hasta ${esc(L.hold)}</span></div>
+            <div class="bar"><i style="width:${pct}%"></i></div>
+            <div class="kv"><span class="muted">Abonado</span><span>${cop(L.paid)} de ${cop(L.total)}</span></div>
+            <div class="kv"><span class="muted">Saldo</span><strong>${cop(bal)}</strong></div>
+            <p class="note">El separado guarda el precio; no aparta mercancía del Stock.</p>
+          </section>
+          ${bal > 0 ? `
+          <div class="field-label">Valor del abono</div>
+          ${moneyInput(`data-in="SET_INST" data-field="amount" data-focus="inst-amount" aria-label="Valor del abono"`, s.inst.amount, true)}
+          <div class="chips">${chips.map((v) => `<button type="button" class="chip ${amount === v ? "on" : ""}" data-act="SET_INST" data-field="amount" data-value="${v}">${v === bal ? "Todo el saldo" : cop(v)}</button>`).join("")}</div>
+          ${amount && amount === bal ? `<div class="banner info" style="margin-top:12px">${icon("check", 18)}<div>Con este abono queda pagado: pasa a Venta y se entrega.</div></div>` : ""}
+          ${amount > bal ? `<div class="banner bad" style="margin-top:12px">El abono supera el saldo.</div>` : ""}
+          <div class="field-label">Forma de pago</div>
+          <div class="seg">${METHODS.map((m) => `<button type="button" class="${s.inst.method === m.id ? "on" : ""}" data-act="SET_INST" data-field="method" data-value="${m.id}">${m.short}</button>`).join("")}</div>
+          ` : `<div class="banner ok" style="margin-top:12px">Separado pagado por completo.</div>`}
+        </div>
+        ${bal > 0 ? `<footer class="foot"><button type="button" class="btn primary block" data-act="PAY_INSTALLMENT" ${amount && amount <= bal ? "" : 'aria-disabled="true"'}>Registrar abono${amount ? " · " + cop(amount) : ""}</button></footer>` : ""}
+      </div>`;
+    }
+    function closeView(s) {
+      const e = expected(s), c = s.close, chk = closeCheck(s);
+      const counted = c.counted === "" ? null : num(c.counted);
+      const diff = counted === null ? null : counted - e.cashExpected;
+      const diffLine = diff === null ? "" : diff === 0
+        ? `<div class="diff-line ok"><span>Cuadra exacto</span>${icon("check", 18)}</div>`
+        : diff < 0 ? `<div class="diff-line bad"><span>Faltan</span><span>${cop(-diff)}</span></div>`
+        : `<div class="diff-line warn"><span>Sobran</span><span>${cop(diff)}</span></div>`;
+      const acct = (id) => {
+        const m = e[id];
+        const parts = [m.sales ? "Ventas " + cop(m.sales) : "", m.inst ? "Abonos " + cop(m.inst) : "", m.exp ? "Gastos − " + cop(m.exp) : ""].filter(Boolean).join(" · ") || "Sin movimientos";
+        return `<div class="acct"><div><strong>${METHODS.find((x) => x.id === id).name}</strong><span>${parts}</span><span>Esperado <b>${cop(m.net)}</b></span></div><button type="button" class="switch ${c.ok[id] ? "on" : ""}" role="switch" aria-checked="${c.ok[id]}" aria-label="Confirmo ${methodName(id)}" data-act="TOGGLE_ACCOUNT" data-id="${id}" ${c.confirmed ? "disabled" : ""}></button></div>`;
+      };
+      return `<div class="view" data-screen="close">
+        ${flowHead("Cierre del día", "Desde el cierre de " + esc(s.lastCloseLabel), backBtn("GO_HOME"))}
+        <div class="body">
+          ${c.confirmed ? `<div class="banner ok">${icon("lock", 18)}<div><b>Cierre confirmado a las ${esc(c.time)}.</b> Ya no cambia.${c.diff ? " La diferencia quedó explicada y marcada para la Lista de revisión de la Administradora." : ""} Apertura del próximo periodo: ${cop(counted)}.</div></div>` : ""}
+          ${s.offline && !c.confirmed ? `<div class="banner warn">${icon("alert", 18)}<div>Este teléfono no está sincronizado. Lo que llegue tarde entra en el próximo cierre con su fecha original.</div></div>` : ""}
+          <section class="card close-card">
+            <h4>1 · Efectivo en caja</h4>
+            <div class="kv big"><span>Esperado</span><strong>${cop(e.cashExpected)}</strong></div>
+            <details class="more"><summary>Ver cómo se calcula</summary>
+              <div class="kv"><span class="muted">Apertura</span><span>${cop(s.openingCash)}</span></div>
+              <div class="kv"><span class="muted">+ Ventas en efectivo</span><span>${cop(e.cash.sales)}</span></div>
+              <div class="kv"><span class="muted">+ Abonos en efectivo</span><span>${cop(e.cash.inst)}</span></div>
+              <div class="kv"><span class="muted">− Gastos en efectivo</span><span>${cop(e.cash.exp)}</span></div>
+            </details>
+            <div class="field-label">¿Cuánto contaste?</div>
+            ${moneyInput(`data-in="SET_COUNTED" data-focus="counted" aria-label="Efectivo contado" ${c.confirmed ? "disabled" : ""}`, c.counted, true)}
+            ${diffLine}
+          </section>
+          <section class="card close-card">
+            <h4>2 · Transferencias</h4>
+            ${ACCOUNTS.map(acct).join("")}
+            <p class="note">Revisa la app de cada cuenta y confirma que llegó lo esperado.</p>
+          </section>
+          ${diff ? `<section class="card close-card">
+            <h4>3 · Explica la diferencia</h4>
+            <textarea class="text-input" data-in="SET_CLOSE_REASON" data-focus="reason" placeholder="Ej.: un billete mal contado" ${c.confirmed ? "disabled" : ""}>${esc(c.reason)}</textarea>
+            <p class="note">El cierre queda marcado para revisión. El efectivo contado es la apertura del próximo periodo.</p>
+          </section>` : ""}
+          <details class="card close-card more"><summary>Para tener en cuenta (informativo)</summary>
+            <div class="kv"><span class="muted">Ventas</span><span>${e.saleCount} · ${cop(e.saleMoney)}</span></div>
+            <div class="kv"><span class="muted">Descuentos dados</span><span>${cop(e.discountTotal)}</span></div>
+            <div class="kv"><span class="muted">Reembolsos pendientes</span><span>${s.pendingRefunds.length ? s.pendingRefunds.map((p) => cop(p.amount)).join(", ") : "Ninguno"}</span></div>
+            <div class="kv"><span class="muted">Separados pasados a Venta</span><span>${s.layawayConversions} (no entra plata)</span></div>
+          </details>
+        </div>
+        <footer class="foot">${c.confirmed
+          ? `<button type="button" class="btn primary block" data-act="GO_HOME">Volver al inicio</button>`
+          : `<button type="button" class="hold" data-hold="close" ${chk.ok ? "" : 'aria-disabled="true"'}><span>Mantén presionado para cerrar</span><span class="hold-fill" aria-hidden="true">Cerrando…</span></button>`}</footer>
+      </div>`;
+    }
+    function viewFor(s) {
+      switch (s.screen) {
+        case "sale": return saleView(s);
+        case "pay": return payView(s);
+        case "receipt": return receiptView(s);
+        case "expense": return expenseView(s);
+        case "layaway": return layawayView(s);
+        case "close": return closeView(s);
+        default: return homeView(s);
+      }
+    }
+
+    function sheet(inner, label) {
+      return `<div class="backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="${label}"><div class="handle"></div>${inner}</div></div>`;
+    }
+    function thermalSale(v) {
+      return `<div class="thermal"><div class="c"><b>VELKRA</b><br>Comprobante interno<br>NO ES FACTURA ELECTRÓNICA</div><hr>
+        <div class="r"><span>Recibo de venta</span><span>${v.id}</span></div><div class="r"><span>${TODAY}</span><span>${v.time}</span></div><hr>
+        ${v.lines.map((l) => `<div>${esc(l.name)}</div><div class="r"><span>${l.qty} x ${cop(l.agreed)}</span><span>${cop(l.qty * l.agreed)}</span></div>${l.serial ? `<div>Serie ${esc(l.serial)}</div>` : ""}${l.later ? `<div>* Pendiente de entrega</div>` : ""}`).join("")}<hr>
+        <div class="r"><b>TOTAL</b><b>${cop(v.total)}</b></div>
+        ${v.payments.map((p) => `<div class="r"><span>${methodName(p.method)}</span><span>${cop(p.amount)}</span></div>`).join("")}
+        ${v.discounts ? `<div class="r"><span>Descuentos</span><span>${cop(v.discounts)}</span></div>` : ""}<hr><div class="c">Gracias por su compra</div></div>`;
+    }
+    function pdfSale(v) {
+      return `<div class="pdf"><div class="pdf-head"><div><strong>Velkra</strong><span>Comprobante interno de venta</span></div><div class="pdf-id">${v.id}<span>${TODAY} · ${v.time}</span></div></div>
+        <table><thead><tr><th>Producto</th><th>Cant.</th><th>Valor</th></tr></thead><tbody>${v.lines.map((l) => `<tr><td>${esc(l.name)}${l.serial ? `<br><span class="muted">Serie ${esc(l.serial)}</span>` : ""}${l.later ? `<br><span class="muted">Pendiente de entrega</span>` : ""}</td><td>${l.qty}</td><td>${cop(l.qty * l.agreed)}</td></tr>`).join("")}</tbody></table>
+        <div class="kv total"><span>Total</span><span>${cop(v.total)}</span></div>
+        ${v.payments.map((p) => `<div class="kv"><span class="muted">${methodName(p.method)}</span><span>${cop(p.amount)}</span></div>`).join("")}
+        <p class="fine">Este documento no es factura electrónica ni soporte tributario.</p></div>`;
+    }
+    function thermalInst(i) {
+      return `<div class="thermal"><div class="c"><b>VELKRA</b><br>Comprobante interno<br>NO ES FACTURA ELECTRÓNICA</div><hr>
+        <div class="r"><span>Recibo de abono</span><span>${i.time}</span></div><div>${esc(i.customer)}</div><div>${esc(i.product)}</div><hr>
+        <div class="r"><span>Pagó</span><b>${cop(i.amount)}</b></div><div class="r"><span>Total abonado</span><span>${cop(i.totalPaid)}</span></div><div class="r"><span>Saldo</span><span>${cop(i.remaining)}</span></div><hr>
+        <div>${i.remaining ? "Precio guardado hasta " + esc(i.hold) : "Separado pagado: pasa a Venta"}</div><div>No aparta mercancía.</div></div>`;
+    }
+    function pdfInst(i) {
+      return `<div class="pdf"><div class="pdf-head"><div><strong>Velkra</strong><span>Recibo de abono a separado</span></div><div class="pdf-id">${TODAY}<span>${i.time}</span></div></div>
+        <div class="kv"><span class="muted">Cliente</span><span>${esc(i.customer)}</span></div><div class="kv"><span class="muted">Producto</span><span>${esc(i.product)}</span></div>
+        <div class="kv total"><span>Pagó</span><span>${cop(i.amount)}</span></div>
+        <div class="kv"><span class="muted">Total abonado</span><span>${cop(i.totalPaid)}</span></div><div class="kv"><span class="muted">Saldo</span><span>${cop(i.remaining)}</span></div>
+        <div class="kv"><span class="muted">${i.remaining ? "Precio guardado hasta" : "Estado"}</span><span>${i.remaining ? esc(i.hold) : "Pagado, pasa a Venta"}</span></div>
+        <p class="fine">No es recibo de venta ni factura electrónica. El separado no aparta mercancía.</p></div>`;
+    }
+    function overlayHTML(s) {
+      const o = s.overlay;
+      if (!o) return "";
+      if (o.kind === "auth") {
+        const blocked = s.draft.lines.filter(needsAuth);
+        const reason = `<div class="field-label">Motivo</div><div class="chips">${AUTH_REASONS.map((r) => `<button type="button" class="chip ${s.authReason === r ? "on" : ""}" data-act="AUTH_REASON" data-value="${r}">${r}</button>`).join("")}</div>`;
+        const pad = s.role === "admin"
+          ? `<button type="button" class="btn primary block" style="margin-top:16px" data-act="AUTH_ADMIN">Autorizar como Administradora</button>`
+          : `<p style="margin:16px 0 0">Pásale el teléfono a la Administradora: escribe su PIN aquí. No cambia el usuario.</p>
+             <div class="pin-dots ${s.pinError ? "shake" : ""}" aria-label="PIN, ${s.pin.length} de 4">${[0, 1, 2, 3].map((k) => `<i class="${k < s.pin.length ? "on" : ""}"></i>`).join("")}</div>
+             <div class="keypad ${s.authReason ? "" : "locked"}">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"].map((k) => k === "" ? `<span class="key blank"></span>` : k === "del" ? `<button type="button" class="key" data-act="AUTH_BACKSPACE" aria-label="Borrar">${icon("backspace", 22)}</button>` : `<button type="button" class="key" data-act="AUTH_DIGIT" data-value="${k}">${k}</button>`).join("")}</div>`;
+        return sheet(`<div class="eyebrow">Autorización presencial · funciona sin internet</div>
+          <h3>Este descuento supera el tope del ${DISCOUNT_LIMIT}&nbsp;%</h3>
+          ${blocked.map((l) => `<div class="disc-line"><div><strong>${esc(l.name)}</strong><div class="small muted"><s>${cop(l.ref)}</s> → ${cop(l.agreed)}</div></div><span class="badge warn">−${Math.round(pctOff(l.ref, l.agreed))}&nbsp;%</span></div>`).join("")}
+          ${reason}${pad}
+          <button type="button" class="btn ghost block" style="margin-top:8px" data-act="AUTH_CANCEL">Volver a la venta</button>`, "Autorización");
+      }
+      if (o.kind === "discard") {
+        const n = totals(s.draft).count;
+        return sheet(`<h3>¿Descartar esta venta?</h3><p>Se quitan ${n} ${n === 1 ? "producto" : "productos"}. No queda nada registrado.</p>
+          <button type="button" class="btn danger block" data-act="CANCEL_DRAFT">Descartar venta</button>
+          <button type="button" class="btn ghost block" style="margin-top:6px" data-act="CLOSE_OVERLAY">Seguir vendiendo</button>`, "Descartar venta");
+      }
+      if (o.kind === "sale") {
+        const v = s.sales.find((x) => x.id === o.id);
+        const rev = o.reverse
+          ? (s.role === "seller"
+            ? `<div class="banner warn">${icon("lock", 18)}<div>Una venta confirmada no se deshace desde aquí. La Administradora registra una reversión con motivo, junto a la venta original; nada se borra.</div></div>`
+            : `<div class="banner info">${icon("shield", 18)}<div>La reversión con motivo la registra la Administradora. Este prototipo no la ejecuta.</div></div>`)
+          : `<button type="button" class="btn ghost block" data-act="TRY_REVERSE">${s.role === "seller" ? icon("lock", 18) + " " : ""}Revertir venta</button>`;
+        return sheet(`<div class="eyebrow">${esc(v.time)} · confirmada</div><h3>Venta ${v.id}</h3>
+          ${v.lines.map((l) => `<div class="kv"><span>${l.qty} × ${esc(l.name)}</span><span>${cop(l.qty * l.agreed)}</span></div>`).join("")}
+          <div class="kv total"><span>Total</span><span>${cop(v.total)}</span></div>
+          ${v.payments.map((p) => `<div class="kv"><span class="muted">${methodName(p.method)}</span><span>${cop(p.amount)}</span></div>`).join("")}
+          <div class="duo"><button type="button" class="btn secondary" data-act="SHOW_RECEIPT" data-which="sale" data-format="thermal" data-id="${v.id}">${icon("printer", 18)} Imprimir</button><button type="button" class="btn secondary" data-act="SHOW_RECEIPT" data-which="sale" data-format="pdf" data-id="${v.id}">${icon("share", 18)} PDF</button></div>
+          ${rev}
+          <button type="button" class="btn ghost block" style="margin-top:6px" data-act="CLOSE_OVERLAY">Cerrar</button>`, "Detalle de venta");
+      }
+      if (o.kind === "receipt") {
+        const thermal = o.format === "thermal";
+        let inner;
+        if (o.which === "sale") {
+          const v = o.id ? s.sales.find((x) => x.id === o.id) : s.sales[0];
+          inner = v ? (thermal ? thermalSale(v) : pdfSale(v)) : `<p>Aún no hay ventas.</p>`;
+        } else {
+          const i = s.installments[0];
+          inner = i ? (thermal ? thermalInst(i) : pdfInst(i)) : `<p>Aún no hay abonos.</p>`;
+        }
+        const fmt = (f, label) => `<button type="button" class="${o.format === f ? "on" : ""}" data-act="SHOW_RECEIPT" data-which="${o.which}" data-format="${f}" ${o.id ? `data-id="${o.id}"` : ""}>${label}</button>`;
+        return sheet(`<div class="eyebrow">${o.which === "sale" ? "Recibo de venta" : "Recibo de abono"} · no es factura</div>
+          <div class="seg" style="grid-template-columns:1fr 1fr;margin:8px 0 6px">${fmt("thermal", "Térmica 58 mm")}${fmt("pdf", "PDF")}</div>
+          ${inner}
+          <button type="button" class="btn primary block" data-act="${thermal ? "PRINT" : "SHARE"}">${thermal ? icon("printer", 18) + " Imprimir" : icon("share", 18) + " Compartir PDF"}</button>
+          <button type="button" class="btn ghost block" style="margin-top:6px" data-act="CLOSE_OVERLAY">Cerrar</button>`, "Recibo");
+      }
+      return "";
+    }
+
+    function timerLabel(s) {
+      const ms = s.timer.running ? Date.now() - s.timer.started : s.timer.elapsed;
+      const sec = Math.floor(ms / 1000);
+      const cls = !ms ? "" : sec <= s.timer.target ? "ok" : "over";
+      return `<span class="timer ${cls}">${s.timer.label ? `${s.timer.label} ${sec} s / ${s.timer.target} s` : "Cronómetro parado"}</span>`;
+    }
+    function scenarioHTML() {
+      const sc = SCENARIOS[state.scenario];
+      return `<h1>Venta, recibos y cierre</h1>
+        <p class="lede">Variante A con mejoras de UX/UI: el flujo aprobado, con otra presentación.</p>
+        <div class="chrome-row">
+          <label><input type="checkbox" id="offline" ${state.offline ? "checked" : ""} /> Sin internet</label>
+          <label>Usuario <select id="role"><option value="seller" ${state.role === "seller" ? "selected" : ""}>Vendedor</option><option value="admin" ${state.role === "admin" ? "selected" : ""}>Administradora</option></select></label>
+          ${timerLabel(state)}
+        </div>
+        <div class="tabs">${Object.entries(SCENARIOS).map(([id, x]) => `<button type="button" class="tab ${state.scenario === id ? "active" : ""}" data-scenario="${id}">${esc(x.title)}</button>`).join("")}</div>
+        <p class="scenario-note">${esc(sc.note)}</p>
+        <div class="steps">${sc.steps.map(([label], i) => `<button type="button" class="step-btn ${i < state.step ? "done" : ""} ${i === state.step ? "next" : ""}" data-step="${i}">${i + 1}. ${esc(label)}</button>`).join("")}</div>
+        <details class="changes"><summary>Qué cambia frente a la variante A</summary><ul>
+          <li>Inicio con el resumen del día y los movimientos desde el último cierre; tocar una venta abre su detalle y su recibo.</li>
+          <li>La venta ocupa toda la pantalla: sin barra inferior, con la X para descartar y el paso 1/2/3 arriba.</li>
+          <li>Total y «Cobrar» siempre visibles abajo; si falta algo, el botón explica qué.</li>
+          <li>Buscador con el teclado ya abierto; sin texto muestra los más vendidos con su Stock.</li>
+          <li>Precio acordado con un toque; el descuento se ve en % y avisa antes de cobrar si pide Autorización.</li>
+          <li>Cantidad con − y +; los productos con serie muestran la serie de la unidad.</li>
+          <li>«Se entrega después» en cada línea.</li>
+          <li>Cobro con pago dividido (el otro monto se ajusta solo), «¿con cuánto paga?» con montos rápidos y vuelto.</li>
+          <li>Autorización en una hoja que sube desde abajo: motivo con un toque y PIN que se valida solo al cuarto dígito.</li>
+          <li>Tras confirmar, «Nueva venta» es la acción principal, para encadenar ventas.</li>
+          <li>Montos con puntos de miles mientras se escriben.</li>
+          <li>Gasto: el monto primero y la categoría con un toque.</li>
+          <li>Cierre: diferencia en vivo, explicación solo cuando hace falta, interruptor por cuenta y confirmación manteniendo presionado, porque no se puede deshacer.</li>
+          <li>Botones que responden al toque, hojas que suben desde abajo y avisos breves arriba; con «reducir movimiento» solo hay fundidos.</li>
+        </ul></details>`;
+    }
+    function statePanel(s) {
+      const d = s.draft, t = totals(d), e = expected(s);
+      return `<h2>Estado (cambia con cada acción)</h2><dl>
+        <dt>Usuario</dt><dd>${s.role === "seller" ? "Vendedor" : "Administradora"}</dd>
+        <dt>Internet</dt><dd>${s.offline ? "Sin internet · " + s.unsynced + " por sincronizar" : "En línea"}</dd>
+        <dt>Pantalla</dt><dd>${s.screen}${s.overlay ? " + hoja " + s.overlay.kind : ""}</dd>
+        <dt>Borrador</dt><dd>${d.lines.length ? d.lines.map((l) => `${l.qty} × ${esc(l.name)} @ ${cop(l.agreed)}${l.later ? " (después)" : ""}`).join("; ") + " · total " + cop(t.total) : "vacío"}</dd>
+        <dt>Pagos del borrador</dt><dd>${d.payments.length ? d.payments.map((p) => methodName(p.method) + " " + cop(p.amount)).join(" + ") + (d.received ? " · recibe " + cop(num(d.received)) : "") : "—"}</dd>
+        <dt>Autorización</dt><dd>${d.auth ? esc(d.auth.by + " · " + d.auth.how + " · " + d.auth.reason) : "ninguna"}</dd>
+        <dt>Ventas</dt><dd>${s.sales.length} · ${cop(e.saleMoney)}</dd>
+        <dt>Gastos</dt><dd>${s.expenses.length} · ${cop(e.expenseMoney)}</dd>
+        <dt>Abonos</dt><dd>${s.installments.length} · ${cop(e.installmentMoney)}</dd>
+        <dt>Efectivo esperado</dt><dd>${cop(e.cashExpected)}</dd>
+        <dt>Cierre</dt><dd>${s.close.confirmed ? "confirmado (no cambia)" + (s.close.diff ? " · diferencia " + cop(s.close.diff) : "") : "abierto"}</dd>
+        <dt>Último cambio</dt><dd class="flash">${esc(s.lastChange)}</dd>
+      </dl>`;
+    }
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const last = { screen: null, overlayKey: null, toastId: 0 };
+    function overlayKeyOf(o) { return o ? o.kind + ":" + (o.which || "") + ":" + (o.id || "") : null; }
+    function dirOf(from, to) {
+      if (from === "receipt" && to === "sale") return "fwd";
+      return (ORDER[to] || 0) >= (ORDER[from] || 0) ? "fwd" : "back";
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const active = document.activeElement;
+      let focusKey = null, caret = null, caretDigits = null;
+      if (active && active.dataset && active.dataset.focus && app.contains(active)) {
+        focusKey = active.dataset.focus;
+        caret = active.selectionStart;
+        if (active.hasAttribute("data-money") && caret != null) caretDigits = active.value.slice(0, caret).replace(/\D/g, "").length;
+      }
+      if (state.focus) { focusKey = state.focus; caret = null; caretDigits = null; state.focus = null; }
+      const prevBody = app.querySelector(".view .body");
+      const prevScroll = prevBody ? prevBody.scrollTop : 0;
+      const prevSheet = app.querySelector(".sheet");
+      const prevSheetScroll = prevSheet ? prevSheet.scrollTop : 0;
+      const openDetails = [...app.querySelectorAll("details[open] summary")].map((x) => x.textContent);
+
+      app.innerHTML = statusBar(state) + viewFor(state) + overlayHTML(state);
+      document.getElementById("left").innerHTML = scenarioHTML();
+      document.getElementById("right").innerHTML = statePanel(state);
+
+      app.querySelectorAll("details summary").forEach((x) => { if (openDetails.includes(x.textContent)) x.parentElement.open = true; });
+      const view = app.querySelector(".view");
+      if (state.screen !== last.screen) {
+        if (last.screen !== null) view.classList.add(dirOf(last.screen, state.screen));
+      } else {
+        const b = view.querySelector(".body");
+        if (b) b.scrollTop = prevScroll;
+      }
+      const ok = overlayKeyOf(state.overlay);
+      const bd = app.querySelector(".backdrop");
+      if (bd && ok !== last.overlayKey) bd.classList.add("enter");
+      else if (bd && prevSheet) bd.querySelector(".sheet").scrollTop = prevSheetScroll;
+      last.screen = state.screen;
+      last.overlayKey = ok;
+
+      const el = focusKey && app.querySelector(`[data-focus="${focusKey}"]`);
+      if (el && !el.disabled) {
+        el.focus({ preventScroll: true });
+        let pos = el.value.length;
+        if (caretDigits != null) {
+          pos = 0; let seen = 0;
+          while (pos < el.value.length && seen < caretDigits) { if (/\d/.test(el.value[pos])) seen++; pos++; }
+        } else if (caret != null) pos = caret;
+        try { el.setSelectionRange(pos, pos); } catch (err) {}
+      }
+      if (state.toast && state.toast.id !== last.toastId) { last.toastId = state.toast.id; showToast(state.toast); }
+    }
+
+    function showToast(t) {
+      const host = document.getElementById("toaster");
+      [...host.children].forEach((old) => {
+        old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease", fill: "forwards" }).finished.then(() => old.remove());
+      });
+      const el = document.createElement("div");
+      el.className = "toast " + t.kind;
+      el.innerHTML = `<i></i><span>${esc(t.msg)}</span>`;
+      host.appendChild(el);
+      const from = reduceMotion.matches ? { opacity: 0 } : { opacity: 0, transform: "translateY(-12px) scale(0.98)" };
+      el.animate([from, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+      setTimeout(() => {
+        if (!el.isConnected) return;
+        const to = reduceMotion.matches ? { opacity: 0 } : { opacity: 0, transform: "translateY(-8px)" };
+        el.animate([{ opacity: 1, transform: "none" }, to], { duration: 200, easing: "ease", fill: "forwards" }).finished.then(() => el.remove());
+      }, t.kind === "bad" ? 3200 : 2400);
+    }
+
+    function dispatch(a) { state = reduce(state, a); render(); }
+
+    let closing = false;
+    function closeSheetThen(type) {
+      const bd = document.querySelector(".backdrop");
+      if (!bd || closing || reduceMotion.matches) { dispatch({ type }); return; }
+      closing = true;
+      const sh = bd.querySelector(".sheet");
+      bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease", fill: "forwards" });
+      sh.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 220, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" })
+        .finished.then(() => { closing = false; dispatch({ type }); });
+    }
+
+    function loadScenario(id) {
+      state = SCENARIOS[id].seed();
+      state.scenario = id; state.step = 0;
+      last.screen = null; last.overlayKey = null;
+      render();
+    }
+    function runStep(i) {
+      const sc = SCENARIOS[state.scenario];
+      if (i !== state.step) return;
+      sc.steps[i][1]();
+      state.step = Math.min(i + 1, sc.steps.length);
+      render();
+    }
+
+    document.addEventListener("click", (ev) => {
+      const sc = ev.target.closest("[data-scenario]");
+      if (sc) { loadScenario(sc.dataset.scenario); return; }
+      const st = ev.target.closest("[data-step]");
+      if (st) { runStep(Number(st.dataset.step)); return; }
+      if (ev.target.classList && ev.target.classList.contains("backdrop")) {
+        closeSheetThen(state.overlay && state.overlay.kind === "auth" ? "AUTH_CANCEL" : "CLOSE_OVERLAY");
+        return;
+      }
+      const el = ev.target.closest("[data-act]");
+      if (!el || el.disabled) return;
+      const type = el.dataset.act;
+      if (type === "CLOSE_OVERLAY" || type === "AUTH_CANCEL") { closeSheetThen(type); return; }
+      const a = { type, value: el.dataset.value, id: el.dataset.id, which: el.dataset.which, format: el.dataset.format, field: el.dataset.field };
+      if (el.dataset.index != null) a.index = Number(el.dataset.index);
+      dispatch(a);
+    });
+    document.addEventListener("input", (ev) => {
+      const el = ev.target.closest("[data-in]");
+      if (!el) return;
+      const a = { type: el.dataset.in, value: el.value, field: el.dataset.field };
+      if (el.dataset.index != null) a.index = Number(el.dataset.index);
+      dispatch(a);
+    });
+    document.addEventListener("change", (ev) => {
+      if (ev.target.id === "offline") dispatch({ type: "TOGGLE_OFFLINE" });
+      if (ev.target.id === "role") dispatch({ type: "SET_ROLE", value: ev.target.value });
+    });
+
+    let holdTimer = null;
+    function startHold(h) {
+      if (holdTimer) return;
+      if (!closeCheck(state).ok) { dispatch({ type: "CLOSE_BLOCKED" }); return; }
+      h.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = null; dispatch({ type: "CONFIRM_CLOSE" }); }, 1200);
+    }
+    function cancelHold() {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      document.querySelectorAll(".hold.holding").forEach((h) => h.classList.remove("holding"));
+    }
+    document.addEventListener("pointerdown", (ev) => { const h = ev.target.closest("[data-hold]"); if (h) startHold(h); });
+    document.addEventListener("pointerup", cancelHold);
+    document.addEventListener("pointercancel", cancelHold);
+    document.addEventListener("keydown", (ev) => {
+      const h = ev.target.closest && ev.target.closest("[data-hold]");
+      if (h && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (!ev.repeat) startHold(h); }
+    });
+    document.addEventListener("keyup", (ev) => { if (ev.key === "Enter" || ev.key === " ") cancelHold(); });
+
+    setInterval(() => {
+      if (!state.timer.running) return;
+      const lab = document.querySelector("#left .timer");
+      if (lab) lab.outerHTML = timerLabel(state);
+    }, 250);
+
+    render();
+  </script>
+</body>
+</html>
