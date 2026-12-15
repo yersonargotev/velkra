@@ -91,7 +91,10 @@ export function RecordExpense({
                   className="h-[58px] min-w-0 flex-1 bg-transparent text-[26px] font-semibold tracking-[-0.01em] outline-0"
                   value={formatDigits(field.state.value)}
                   onChange={(event) => {
-                    field.handleChange(event.target.value.replace(/\D/g, ""));
+                    // Twelve digits, up to $ 999.999.999.999, stay exact as integer pesos.
+                    field.handleChange(
+                      event.target.value.replace(/\D/g, "").slice(0, 12),
+                    );
                     setError(null);
                   }}
                 />

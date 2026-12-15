@@ -1,6 +1,5 @@
 const PATHS = {
   back: "M15 18l-6-6 6-6",
-  plus: "M12 5v14M5 12h14",
   wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2",
 } as const;
 

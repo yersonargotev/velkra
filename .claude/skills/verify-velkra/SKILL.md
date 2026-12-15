@@ -7,7 +7,7 @@ description: Drive the Velkra phone PWA (apps/web) in a real browser with playwr
 
 Velkra is an offline-first phone PWA. Its data lives in Turso's local database in the browser (OPFS), so only a real browser on the production build proves a feature: the service worker, the WebAssembly database, and reloads offline. Unit and e2e tests are not a substitute for this run.
 
-The harness is `playwright-cli` (the `playwright-cli` skill documents every command). Scripted regressions stay in `apps/web/e2e/*.e2e.ts` (`bun run test:e2e`); this skill is for proving the change in hand, step by step, with evidence.
+The harness is `playwright-cli` (the `playwright-cli` skill documents every command). It was chosen over agent-browser because the repo already runs Playwright for its e2e tests, so the same engine, device profiles, and locators serve both, and it covers what this app needs: offline switching, service-worker console, time-zone emulation, ARIA snapshots, and screenshots. Scripted regressions stay in `apps/web/e2e/*.e2e.ts` (`bun run test:e2e`); this skill is for proving the change in hand, step by step, with evidence.
 
 All commands run from the repository root. One session name, `velkra-verify`, and one port, `4174`, belong to this skill. `bun run test:e2e` uses port 4173 and `bun run dev` uses 3001, so they do not collide.
 

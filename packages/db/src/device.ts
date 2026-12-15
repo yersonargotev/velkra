@@ -23,8 +23,8 @@ const migrations = Object.fromEntries(
 );
 
 /** Opens (or creates) the Device database in OPFS and brings its schema up to date. */
-export async function openDeviceDatabase(path = "velkra.db") {
-  const db = drizzle({ client: await connect(path) });
+export async function openDeviceDatabase() {
+  const db = drizzle({ client: await connect("velkra.db") });
   await migrate(db, { migrations });
   return db;
 }
