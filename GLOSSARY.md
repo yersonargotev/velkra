@@ -27,8 +27,12 @@ The largest Discount, as a percentage of a line's Reference Price, that a Seller
 _Avoid_: Approval threshold, max discount
 
 **Sales Receipt**:
-A non-fiscal document given to the Customer for a Sale, printable or shareable as a PDF.
+A non-fiscal document given to the Customer for a Sale, printable or shareable as a PDF, numbered with its Device's prefix and that Device's own sequence.
 _Avoid_: Invoice, tax invoice
+
+**Fiscal Document Reference**:
+An optional note on a Sale naming the fiscal document, such as an electronic invoice, that another system issued for it. Velkra never issues fiscal documents itself.
+_Avoid_: Invoice number, CUFE
 
 **Pending Delivery**:
 A paid Sale Line whose specific unit has already left available Stock but remains physically at the Store until handed to the Customer.
@@ -61,7 +65,7 @@ A partial payment made toward a Layaway's outstanding balance.
 _Avoid_: Deposit, Sale
 
 **Installment Receipt**:
-A non-fiscal document given to the Customer for an Installment, showing the amount paid, total paid, remaining balance, and hold date.
+A non-fiscal document given to the Customer for an Installment, showing the amount paid, total paid, remaining balance, and hold date, numbered like a Sales Receipt.
 _Avoid_: Invoice, Sales Receipt
 
 **Layaway Renewal**:
@@ -71,8 +75,12 @@ _Avoid_: New Layaway, extension
 ### People and places
 
 **Customer**:
-A person who buys products or holds a Layaway. The first release records their name, address, phone number, and identity document; the only money the Store holds for a Customer is what they have paid on active Layaways.
+A person who buys products or holds a Layaway. The first release requires their name, phone number, and Data Consent, and optionally records their address and identity document, which a Layaway requires; the only money the Store holds for a Customer is what they have paid on active Layaways.
 _Avoid_: Account, buyer, store credit
+
+**Data Consent**:
+A Customer's recorded permission for the Store to keep their personal data, captured when the Customer is first recorded, with who captured it and when. A Customer who later asks for removal has their personal data anonymized while their Sales are kept.
+_Avoid_: Authorization, privacy approval
 
 **Store**:
 The single business location covered by the first Velkra release.
@@ -93,6 +101,14 @@ _Avoid_: Cashier, employee
 **User**:
 One person's identity in Velkra, holding exactly one role: Administrator or Seller. Several people may share a device, but never a User.
 _Avoid_: Shared login, account
+
+**Device**:
+A phone or other device an Administrator has enrolled for the Store, on which Users unlock their own sessions with a personal PIN. Removing a User or revoking a Device takes effect on each Device when it next synchronizes.
+_Avoid_: Terminal, account
+
+**Register Device**:
+The single Device, designated by the Administrator, on which Daily Closes are confirmed.
+_Avoid_: Main phone, POS terminal
 
 **Authorization**:
 An Administrator's in-person approval of one restricted action inside another User's session, recorded with her identity and a reason.
@@ -189,7 +205,7 @@ The cash in the Register when a close period begins: the cash counted at the pre
 _Avoid_: Float, base
 
 **Daily Close**:
-The reconciliation of everything the Register received since the previous Daily Close, possibly spanning several days: cash is counted, each Transfer Account is confirmed, and every difference is explained. A confirmed Daily Close never changes; records that arrive late appear in the next one marked with their original date.
+The reconciliation, confirmed on the Register Device, of everything the Register received since the previous Daily Close, possibly spanning several days: cash is counted, each Transfer Account is confirmed, and every difference is explained. A confirmed Daily Close never changes; records that arrive late appear in the next one marked with their original date.
 _Avoid_: Financial statement, accounting close, calendar-day report
 
 **Cash Discrepancy**:
