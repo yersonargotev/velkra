@@ -108,9 +108,25 @@ _Avoid_: Inbox, approvals queue
 
 ### Stock and money
 
+**Product**:
+A sellable model, such as one appliance or furniture model in one color and size, with its own Stock and Reference Price. The same model in another color or size is another Product.
+_Avoid_: Variant, item, SKU
+
+**Category**:
+A Store-managed grouping of Products that suggests the descriptive attributes they record, beyond brand, reference, and color, and whether they are Serialized by default.
+_Avoid_: Department, product type
+
+**Serialized Product**:
+A Product whose every unit is identified by its manufacturer serial. A unit's serial may stay pending when it is received or counted, but is required before the unit is sold.
+_Avoid_: Tracked item
+
 **Stock**:
-The quantity of a product the store currently has available to sell.
+The quantity of a Product the store currently has available to sell.
 _Avoid_: Inventory count
+
+**Uncounted Product**:
+A Product whose Stock is unknown because it has been neither counted nor first received in a Purchase. Unknown is not zero: an Uncounted Product can still be sold, and its first confirmed Stock Count establishes its Stock.
+_Avoid_: Zero Stock, out of stock
 
 **Product Cost**:
 What the Store paid for a product: the exact Purchase cost of a serialized unit, or the weighted average cost of a non-serialized product. It is fixed on the Sale Line when the Sale is made, and may be unknown for Stock with no recorded cost.
@@ -125,7 +141,7 @@ A reasoned correction to recorded Stock when the physical quantity and the recor
 _Avoid_: Edit, overwrite
 
 **Stock Count**:
-A physical count of products recorded by any User. Each difference from recorded Stock becomes a proposed Stock Adjustment that changes Stock only once the Administrator confirms it.
+A physical count of any subset of Products, recorded by any User. Each difference from recorded Stock becomes a proposed Stock Adjustment that changes Stock only once the Administrator confirms it.
 _Avoid_: Inventory, Stock Adjustment
 
 **Transfer Account**:
@@ -165,7 +181,7 @@ A Cash Movement bringing money into the business from anything other than a Sale
 _Avoid_: Sale
 
 **Opening State**:
-The counted Stock, active Layaways, Opening Payables, open Supplier Advances, and cash with which the Store starts using Velkra. The Administrator confirms it once; afterwards it is corrected only through ordinary corrections.
+The Stock counted so far, active Layaways, Opening Payables, open Supplier Advances, and cash with which the Store starts using Velkra. Products not counted by then stay Uncounted Products. The Administrator confirms it once; afterwards it is corrected only through ordinary corrections.
 _Avoid_: Migration, historical data
 
 **Opening Cash**:
