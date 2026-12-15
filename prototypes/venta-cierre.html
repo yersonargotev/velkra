@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PROTOTIPO · Venta, recibos y cierre del día — Velkra</title>
+  <style>
+    :root {
+      --ink: #1c1917;
+      --muted: #57534e;
+      --paper: #f5f0e8;
+      --accent: #0f3d3e;
+      --accent-2: #c45c26;
+      --ok: #166534;
+      --bad: #9b1c1c;
+      --warn: #b45309;
+      --line: #d6d3d1;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    button, input, select, textarea {
+      font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    }
+    button { cursor: pointer; }
+    .proto-banner {
+      background: #1c1917;
+      color: #fafaf9;
+      padding: 10px 16px;
+      font-family: "Source Sans 3", sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    .proto-banner strong { color: #fbbf24; }
+    .wrap {
+      display: grid;
+      grid-template-columns: 320px 1fr 300px;
+      gap: 20px;
+      padding: 20px 20px 96px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1100px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    .lede { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+    .glossary {
+      font-family: "Source Sans 3", sans-serif;
+      font-size: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      margin-bottom: 16px;
+    }
+    .tabs { display: flex; flex-direction: column; gap: 6px; }
+    .tab, .step-btn {
+      text-align: left;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .tab.active { border-color: var(--accent); background: #ecf3f3; }
+    .step-btn { width: 100%; margin-top: 6px; }
+    .step-btn.done { opacity: 0.55; }
+    .step-btn.next { border-color: var(--accent-2); box-shadow: 0 0 0 2px #f4d3c2; }
+    .scenario-note { font-size: 13px; color: var(--muted); margin: 8px 0; }
+    .stage { display: flex; justify-content: center; }
+    .phone {
+      width: 360px;
+      height: 740px;
+      background: #111;
+      border-radius: 32px;
+      padding: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.18);
+    }
+    .screen {
+      height: 100%;
+      border-radius: 22px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+    }
+    .status {
+      font-family: "Source Sans 3", sans-serif;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 12px 4px;
+      color: #444;
+    }
+    .chip { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
+    .chip.off { color: var(--warn); }
+    .chip.on { color: var(--ok); }
+    .overlay {
+      position: absolute; inset: 0;
+      background: rgba(28,25,23,0.55);
+      display: flex; align-items: flex-end;
+      z-index: 5;
+    }
+    .sheet {
+      background: #fff;
+      width: 100%;
+      border-radius: 16px 16px 0 0;
+      padding: 16px;
+      max-height: 92%;
+      overflow: auto;
+    }
+    .state-panel {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 12px;
+      font-family: "Source Sans 3", sans-serif;
+      font-size: 12px;
+    }
+    .state-panel h2 { font-size: 13px; margin: 0 0 8px; font-family: Georgia, serif; }
+    .state-panel dl { margin: 0; }
+    .state-panel dt { color: var(--muted); margin-top: 8px; }
+    .state-panel dd { margin: 2px 0 0; }
+    .flash { background: #fef3c7; padding: 2px 4px; }
+    .switcher {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      background: #111;
+      color: #fff;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px 8px 8px;
+      z-index: 20;
+      font-family: "Source Sans 3", sans-serif;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .switcher button {
+      background: #333;
+      color: #fff;
+      border: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 18px;
+    }
+    .switcher .lab { min-width: 210px; text-align: center; font-size: 12px; }
+    .chrome-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      font-family: "Source Sans 3", sans-serif;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .chrome-row label { display: flex; gap: 6px; align-items: center; background: #fff; border: 1px solid var(--line); padding: 6px 8px; }
+    .timer { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .timer.over { color: var(--bad); }
+    .timer.ok { color: var(--ok); }
+
+    /* A: wizard + bottom nav */
+    .a-body { flex: 1; overflow: auto; background: #faf7f2; }
+    .a-hero { padding: 20px 16px 8px; }
+    .a-hero h2 { margin: 0 0 4px; font-size: 26px; }
+    .a-cta {
+      display: block; width: calc(100% - 32px); margin: 10px 16px;
+      background: var(--accent); color: #fff; border: 0; padding: 16px; font-size: 16px; border-radius: 12px;
+    }
+    .a-cta.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+    .a-steps { display: flex; gap: 4px; padding: 8px 12px; }
+    .a-steps span { flex: 1; text-align: center; font-size: 10px; padding: 6px 0; border-bottom: 2px solid #ddd; font-family: sans-serif; }
+    .a-steps span.on { border-color: var(--accent); font-weight: 700; }
+    .a-nav { display: flex; border-top: 1px solid var(--line); background: #fff; }
+    .a-nav button { flex: 1; border: 0; background: none; padding: 12px 0; font-size: 11px; }
+    .a-nav button.on { color: var(--accent); font-weight: 700; }
+
+    /* B: cart is home */
+    .b-top { background: #0b1f20; color: #fff; padding: 12px 14px 10px; }
+    .b-top h2 { margin: 0; font-size: 16px; font-weight: 600; font-family: sans-serif; }
+    .b-search { width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 8px; }
+    .b-body { flex: 1; overflow: auto; background: #f4f4f5; }
+    .b-line { background: #fff; margin: 8px; padding: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .b-pay {
+      background: #15803d; color: #fff; border: 0; padding: 16px; font-size: 16px; width: 100%;
+    }
+    .b-empty { padding: 32px 16px; color: var(--muted); text-align: center; }
+
+    /* C: day feed + FAB */
+    .c-head { padding: 14px 16px 8px; background: #fff7ed; border-bottom: 1px solid #fed7aa; }
+    .c-head h2 { margin: 0; font-size: 20px; }
+    .c-feed { flex: 1; overflow: auto; padding: 8px; background: #fff; }
+    .c-item { border-left: 3px solid var(--accent); padding: 8px 10px; margin: 8px; background: #fafafa; font-family: sans-serif; font-size: 13px; }
+    .c-item.out { border-color: var(--accent-2); }
+    .fab-wrap { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+    .fab { border: 0; border-radius: 999px; padding: 12px 16px; background: var(--accent-2); color: #fff; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,0.2); }
+
+    .list-btn { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; background: #fff; }
+    .row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; font-family: sans-serif; font-size: 14px; }
+    .field { display: block; margin: 8px 12px; font-family: sans-serif; font-size: 13px; }
+    .field input, .field select, .field textarea { width: 100%; margin-top: 4px; padding: 8px; }
+    .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+    .pay-grid button { padding: 12px; border: 1px solid var(--line); background: #fff; }
+    .pay-grid button.on { border-color: var(--accent); background: #ecf3f3; }
+    .warn-box { margin: 8px 12px; padding: 8px; background: #fef3c7; font-size: 12px; font-family: sans-serif; }
+    .bad-box { margin: 8px 12px; padding: 8px; background: #fee2e2; font-size: 12px; font-family: sans-serif; }
+    .ok-box { margin: 8px 12px; padding: 8px; background: #dcfce7; font-size: 12px; font-family: sans-serif; }
+    .tiny { font-size: 11px; color: var(--muted); font-family: sans-serif; }
+    .thermal {
+      width: 220px; margin: 0 auto; background: #fff; color: #111;
+      font-family: "Courier New", monospace; font-size: 11px; padding: 12px; border: 1px dashed #999;
+    }
+    .pdf {
+      background: #fff; padding: 16px; font-family: Georgia, serif; border: 1px solid #ccc;
+    }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+    .keypad button { padding: 14px; font-size: 18px; border: 1px solid var(--line); background: #fafafa; }
+    .pin { letter-spacing: 8px; text-align: center; font-size: 22px; font-family: sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="proto-banner">PROTOTIPO TIRABLE · no es Velkra de producción · no es factura electrónica</div>
+  <div id="app"></div>
+  <script>
+    // Three variants of the Android Sale / Expense / Daily Close interaction,
+    // switchable via ?variant=, in this throwaway HTML file.
+    const VARIANTS = [
+      { key: "A", name: "Asistente por pasos" },
+      { key: "B", name: "El teléfono es el carrito" },
+      { key: "C", name: "El día como lista" }
+    ];
+    const ADMIN_PIN = "1234";
+    const DISCOUNT_LIMIT = 10;
+
+    const CATALOG = [
+      { id: "nevera", name: "Nevera LG 300L", ref: 1850000, stock: 2, serial: "LG300-4412" },
+      { id: "colchon", name: "Colchón doble", ref: 890000, stock: 4, serial: null },
+      { id: "licuadora", name: "Licuadora Oster", ref: 180000, stock: 6, serial: null }
+    ];
+
+    const METHODS = [
+      { id: "cash", name: "Efectivo" },
+      { id: "nequi", name: "Nequi de la tienda" },
+      { id: "banco", name: "Bancolombia" }
+    ];
+
+    function cop(n) {
+      return new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n || 0);
+    }
+    function pctOff(ref, agreed) {
+      if (!ref) return 0;
+      return ((ref - agreed) / ref) * 100;
+    }
+    function needsAuth(line) {
+      return pctOff(line.ref, line.agreed) > DISCOUNT_LIMIT + 1e-9;
+    }
+    function variantFromUrl() {
+      const v = new URLSearchParams(location.search).get("variant") || "A";
+      return VARIANTS.some((x) => x.key === v) ? v : "A";
+    }
+    function setVariantUrl(key) {
+      const u = new URL(location.href);
+      u.searchParams.set("variant", key);
+      history.replaceState({}, "", u);
+    }
+
+    function emptyDraft() {
+      return {
+        lines: [],
+        payments: [],
+        method: "cash",
+        amount: 0,
+        auth: null,
+        query: ""
+      };
+    }
+
+    function seedBase() {
+      return {
+        role: "seller",
+        offline: true,
+        screen: "home",
+        overlay: null,
+        draft: emptyDraft(),
+        expense: { category: "Servicios", amount: "", method: "cash", note: "", photo: false },
+        close: { counted: "", nequiOk: false, bancoOk: false, reason: "", confirmed: false },
+        sales: [],
+        expenses: [],
+        installments: [],
+        pendingRefunds: [],
+        layawayConversions: 0,
+        layaway: {
+          id: "sep-1",
+          customer: "Carlos Ruiz",
+          product: "Colchón doble",
+          total: 890000,
+          paid: 300000,
+          hold: "20 dic 2026"
+        },
+        openingCash: 350000,
+        lastCloseDaysAgo: 1,
+        lastChange: "Inicio del prototipo",
+        toast: "",
+        timer: { running: false, started: 0, elapsed: 0, target: 30, label: "" },
+        scenario: "sale",
+        step: 0,
+        pin: "",
+        authReason: "Cliente frecuente"
+      };
+    }
+
+    function seedCloseDay(s) {
+      s.sales = [{
+        id: "v-1",
+        total: 1850000,
+        discounts: 0,
+        payments: [{ method: "cash", amount: 850000 }, { method: "nequi", amount: 1000000 }],
+        lines: [{ name: "Nevera LG 300L", agreed: 1850000, ref: 1850000 }]
+      }];
+      s.expenses = [{ category: "Servicios", amount: 45000, method: "cash", note: "Recibo de luz" }];
+      s.installments = [{ amount: 150000, method: "cash", totalPaid: 450000, remaining: 440000, hold: "20 dic 2026", customer: "Carlos Ruiz" }];
+      s.pendingRefunds = [{ label: "Cambio de producto, por entregar", amount: 80000 }];
+      s.layawayConversions = 1;
+      s.layaway.paid = 450000;
+      return s;
+    }
+
+    function seedReceipts(s) {
+      s.sales = [{
+        id: "v-9",
+        total: 180000,
+        discounts: 0,
+        payments: [{ method: "cash", amount: 180000 }],
+        lines: [{ name: "Licuadora Oster", agreed: 180000, ref: 180000 }]
+      }];
+      s.installments = [{ amount: 150000, method: "nequi", totalPaid: 450000, remaining: 440000, hold: "20 dic 2026", customer: "Carlos Ruiz" }];
+      s.layaway.paid = 450000;
+      return s;
+    }
+
+    function seedMistake(s) {
+      s.sales = [{ id: "v-prev", total: 180000, discounts: 0, payments: [{ method: "cash", amount: 180000 }], lines: [{ name: "Licuadora Oster", agreed: 180000, ref: 180000 }] }];
+      return s;
+    }
+
+    const SCENARIOS = {
+      sale: {
+        title: "1. Venta común",
+        note: "Un producto al precio de referencia, un pago, recibo. Meta: menos de 30 s.",
+        seed: seedBase,
+        steps: [
+          { label: "Abrir Nueva venta", act: () => dispatch({ type: "OPEN_SALE", timer: true }) },
+          { label: "Añadir Nevera LG", act: () => { dispatch({ type: "SET_QUERY", q: "nevera" }); dispatch({ type: "ADD_PRODUCT", id: "nevera" }); } },
+          { label: "Cobrar en efectivo", act: () => dispatch({ type: "GO_PAY" }) },
+          { label: "Confirmar Venta", act: () => dispatch({ type: "CONFIRM_SALE" }) },
+          { label: "Ver recibo térmico", act: () => dispatch({ type: "SHOW_RECEIPT", kind: "sale", format: "thermal" }) },
+          { label: "Ver PDF", act: () => dispatch({ type: "SHOW_RECEIPT", kind: "sale", format: "pdf" }) }
+        ]
+      },
+      auth: {
+        title: "2. Descuento con Autorización",
+        note: "La línea supera el tope (10%). Ella autoriza en este teléfono, sin internet.",
+        seed: seedBase,
+        steps: [
+          { label: "Abrir Nueva venta", act: () => dispatch({ type: "OPEN_SALE", timer: true }) },
+          { label: "Añadir Licuadora", act: () => dispatch({ type: "ADD_PRODUCT", id: "licuadora" }) },
+          { label: "Bajar a $120.000", act: () => dispatch({ type: "SET_LINE_PRICE", index: 0, agreed: 120000 }) },
+          { label: "Ir a cobrar", act: () => dispatch({ type: "GO_PAY" }) },
+          { label: "Autorizar (PIN 1234)", act: () => { dispatch({ type: "AUTH_SET_PIN", pin: ADMIN_PIN }); dispatch({ type: "AUTH_SUBMIT" }); } },
+          { label: "Confirmar Venta", act: () => dispatch({ type: "CONFIRM_SALE" }) }
+        ]
+      },
+      mistake: {
+        title: "3. Error a tiempo",
+        note: "Antes de confirmar se puede quitar o cancelar. Después, el Vendedor no deshace la Venta.",
+        seed: () => seedMistake(seedBase()),
+        steps: [
+          { label: "Abrir Nueva venta", act: () => dispatch({ type: "OPEN_SALE", timer: true }) },
+          { label: "Añadir nevera y colchón", act: () => { dispatch({ type: "ADD_PRODUCT", id: "nevera" }); dispatch({ type: "ADD_PRODUCT", id: "colchon" }); } },
+          { label: "Quitar el colchón", act: () => dispatch({ type: "REMOVE_LINE", index: 1 }) },
+          { label: "Cancelar el borrador", act: () => dispatch({ type: "CANCEL_DRAFT" }) },
+          { label: "Intentar deshacer una Venta ya hecha", act: () => dispatch({ type: "TRY_REVERSE" }) }
+        ]
+      },
+      expense: {
+        title: "4. Gasto",
+        note: "Una forma de pago, categoría, descripción, foto opcional. Meta: menos de 15 s.",
+        seed: seedBase,
+        steps: [
+          { label: "Abrir Gasto", act: () => dispatch({ type: "OPEN_EXPENSE", timer: true }) },
+          { label: "Servicios $45.000 efectivo", act: () => dispatch({ type: "FILL_EXPENSE" }) },
+          { label: "Adjuntar foto", act: () => dispatch({ type: "ATTACH_PHOTO" }) },
+          { label: "Confirmar gasto", act: () => dispatch({ type: "CONFIRM_EXPENSE" }) }
+        ]
+      },
+      receipts: {
+        title: "5. Recibos",
+        note: "Recibo de Venta y recibo de abono del separado. PDF y vista térmica 58 mm. No es factura.",
+        seed: () => seedReceipts(seedBase()),
+        steps: [
+          { label: "Recibo de Venta (térmico)", act: () => dispatch({ type: "SHOW_RECEIPT", kind: "sale", format: "thermal" }) },
+          { label: "Recibo de Venta (PDF)", act: () => dispatch({ type: "SHOW_RECEIPT", kind: "sale", format: "pdf" }) },
+          { label: "Recibo de abono (térmico)", act: () => dispatch({ type: "SHOW_RECEIPT", kind: "installment", format: "thermal" }) },
+          { label: "Recibo de abono (PDF)", act: () => dispatch({ type: "SHOW_RECEIPT", kind: "installment", format: "pdf" }) }
+        ]
+      },
+      close: {
+        title: "6. Cierre del día",
+        note: "Periodo, avisos, efectivo de apertura, por forma de pago, conteo, diferencia, bandera de revisión.",
+        seed: () => seedCloseDay(seedBase()),
+        steps: [
+          { label: "Abrir Cierre del día", act: () => dispatch({ type: "OPEN_CLOSE" }) },
+          { label: "Contar $1.255.000 (faltan 50 mil)", act: () => dispatch({ type: "SET_COUNTED", value: "1255000" }) },
+          { label: "Confirmar cuentas de transferencia", act: () => dispatch({ type: "CONFIRM_TRANSFERS" }) },
+          { label: "Explicar diferencia y confirmar", act: () => { dispatch({ type: "SET_CLOSE_REASON", reason: "Faltó un billete de 50 mil en el conteo físico." }); dispatch({ type: "CONFIRM_CLOSE" }); } }
+        ]
+      }
+    };
+
+    let state = SCENARIOS.sale.seed();
+    let variant = variantFromUrl();
+
+    function totals(draft) {
+      const total = draft.lines.reduce((a, l) => a + l.agreed * l.qty, 0);
+      const discounts = draft.lines.reduce((a, l) => a + Math.max(0, (l.ref - l.agreed) * l.qty), 0);
+      return { total, discounts };
+    }
+
+    function expected(s) {
+      const cashIn = s.sales.reduce((a, v) => a + v.payments.filter((p) => p.method === "cash").reduce((x, p) => x + p.amount, 0), 0)
+        + s.installments.filter((i) => i.method === "cash").reduce((a, i) => a + i.amount, 0);
+      const cashOut = s.expenses.filter((e) => e.method === "cash").reduce((a, e) => a + e.amount, 0);
+      const nequi = s.sales.reduce((a, v) => a + v.payments.filter((p) => p.method === "nequi").reduce((x, p) => x + p.amount, 0), 0)
+        + s.installments.filter((i) => i.method === "nequi").reduce((a, i) => a + i.amount, 0);
+      const banco = s.sales.reduce((a, v) => a + v.payments.filter((p) => p.method === "banco").reduce((x, p) => x + p.amount, 0), 0);
+      return {
+        cashExpected: s.openingCash + cashIn - cashOut,
+        nequi,
+        banco,
+        saleMoney: s.sales.reduce((a, v) => a + v.total, 0),
+        installmentMoney: s.installments.reduce((a, i) => a + i.amount, 0),
+        expenseMoney: s.expenses.reduce((a, e) => a + e.amount, 0),
+        saleCount: s.sales.length,
+        discountTotal: s.sales.reduce((a, v) => a + v.discounts, 0)
+      };
+    }
+
+    function startTimer(s, label, target) {
+      s.timer = { running: true, started: Date.now(), elapsed: 0, target, label };
+    }
+    function stopTimer(s) {
+      if (!s.timer.running) return;
+      s.timer.running = false;
+      s.timer.elapsed = Date.now() - s.timer.started;
+    }
+
+    function reduce(s, action) {
+      s = structuredClone(s);
+      s.toast = "";
+      const mark = (msg) => { s.lastChange = msg; };
+
+      switch (action.type) {
+        case "TOGGLE_OFFLINE":
+          s.offline = !s.offline;
+          mark(s.offline ? "Sin internet" : "Con internet (solo indicador)");
+          break;
+        case "SET_ROLE":
+          s.role = action.role;
+          mark(s.role === "seller" ? "Usuario: Vendedor" : "Usuario: Administradora");
+          break;
+        case "OPEN_SALE":
+          s.screen = "sale";
+          s.draft = emptyDraft();
+          s.overlay = null;
+          if (action.timer) startTimer(s, "Venta", 30);
+          mark("Borrador de Venta abierto");
+          break;
+        case "SET_QUERY":
+          s.draft.query = action.q;
+          break;
+        case "ADD_PRODUCT": {
+          const p = CATALOG.find((x) => x.id === action.id);
+          s.draft.lines.push({ id: p.id, name: p.name, ref: p.ref, agreed: p.ref, qty: 1, serial: p.serial });
+          s.draft.query = "";
+          mark("Línea añadida: " + p.name);
+          break;
+        }
+        case "SET_LINE_PRICE":
+          s.draft.lines[action.index].agreed = Number(action.agreed);
+          mark("Precio acordado cambiado");
+          break;
+        case "REMOVE_LINE":
+          s.draft.lines.splice(action.index, 1);
+          mark("Línea quitada del borrador");
+          break;
+        case "CANCEL_DRAFT":
+          stopTimer(s);
+          s.draft = emptyDraft();
+          s.screen = "home";
+          s.overlay = null;
+          mark("Borrador cancelado. Nada se confirmó.");
+          break;
+        case "GO_PAY": {
+          if (!s.draft.lines.length) { s.toast = "Añada un producto."; break; }
+          const blocked = s.draft.lines.filter(needsAuth);
+          if (blocked.length && !s.draft.auth) {
+            s.overlay = "auth";
+            s.pin = "";
+            mark("Tope de descuento superado: hace falta Autorización");
+            break;
+          }
+          s.screen = "pay";
+          s.draft.method = "cash";
+          s.draft.amount = totals(s.draft).total;
+          mark("Pantalla de cobro");
+          break;
+        }
+        case "AUTH_DIGIT":
+          if (s.pin.length < 4) s.pin += action.d;
+          break;
+        case "AUTH_CLEAR":
+          s.pin = "";
+          break;
+        case "AUTH_SET_PIN":
+          s.pin = action.pin;
+          break;
+        case "AUTH_REASON":
+          s.authReason = action.reason;
+          break;
+        case "AUTH_SUBMIT":
+          if (s.role === "admin") {
+            s.draft.auth = { by: "Administradora", reason: s.authReason || "Autorizada en su sesión" };
+            s.overlay = null;
+            s.screen = "pay";
+            s.draft.amount = totals(s.draft).total;
+            mark("Autorizada en la sesión de la Administradora");
+            break;
+          }
+          if (s.pin !== ADMIN_PIN) {
+            s.toast = "PIN incorrecto. En el prototipo es 1234.";
+            mark("Autorización rechazada");
+            break;
+          }
+          if (!s.authReason.trim()) {
+            s.toast = "La Autorización pide un motivo.";
+            break;
+          }
+          s.draft.auth = { by: "Administradora (en el teléfono del Vendedor)", reason: s.authReason };
+          s.overlay = null;
+          s.screen = "pay";
+          s.draft.amount = totals(s.draft).total;
+          mark("Autorización presencial registrada");
+          break;
+        case "AUTH_CANCEL":
+          s.overlay = null;
+          mark("Autorización cancelada");
+          break;
+        case "SET_METHOD":
+          s.draft.method = action.method;
+          break;
+        case "CONFIRM_SALE": {
+          const t = totals(s.draft);
+          if (s.draft.lines.some(needsAuth) && !s.draft.auth) {
+            s.overlay = "auth";
+            mark("No se confirma sin Autorización");
+            break;
+          }
+          if (!s.draft.lines.length) break;
+          const sale = {
+            id: "v-" + (s.sales.length + 1),
+            total: t.total,
+            discounts: t.discounts,
+            payments: [{ method: s.draft.method, amount: t.total }],
+            lines: s.draft.lines.map((l) => ({ ...l })),
+            auth: s.draft.auth
+          };
+          s.sales.unshift(sale);
+          stopTimer(s);
+          s.screen = "receipt";
+          s.overlay = null;
+          s.draft = emptyDraft();
+          mark("Venta confirmada " + sale.id + ". Recibo de venta listo.");
+          break;
+        }
+        case "OPEN_EXPENSE":
+          s.screen = "expense";
+          s.expense = { category: "Servicios", amount: "", method: "cash", note: "", photo: false };
+          if (action.timer) startTimer(s, "Gasto", 15);
+          mark("Registro de Gasto");
+          break;
+        case "FILL_EXPENSE":
+          s.expense = { category: "Servicios", amount: "45000", method: "cash", note: "Recibo de luz", photo: s.expense.photo };
+          mark("Datos del gasto rellenados");
+          break;
+        case "SET_EXPENSE":
+          s.expense[action.field] = action.value;
+          break;
+        case "ATTACH_PHOTO":
+          s.expense.photo = true;
+          mark("Foto de evidencia adjunta (prototipo)");
+          break;
+        case "CONFIRM_EXPENSE": {
+          const amount = Number(s.expense.amount);
+          if (!amount || !s.expense.note.trim()) {
+            s.toast = "El gasto pide monto y descripción.";
+            break;
+          }
+          s.expenses.unshift({ ...s.expense, amount });
+          stopTimer(s);
+          s.screen = "home";
+          mark("Gasto registrado. Una sola forma de pago.");
+          break;
+        }
+        case "OPEN_LAYAWAY":
+          s.screen = "layaway";
+          mark("Separado de " + s.layaway.customer);
+          break;
+        case "PAY_INSTALLMENT": {
+          const amount = 150000;
+          s.layaway.paid += amount;
+          s.installments.unshift({
+            amount,
+            method: "cash",
+            totalPaid: s.layaway.paid,
+            remaining: s.layaway.total - s.layaway.paid,
+            hold: s.layaway.hold,
+            customer: s.layaway.customer
+          });
+          s.overlay = { kind: "receipt", which: "installment", format: "thermal" };
+          mark("Abono registrado. Recibo de abono listo.");
+          break;
+        }
+        case "SHOW_RECEIPT":
+          s.overlay = { kind: "receipt", which: action.kind, format: action.format };
+          mark(action.kind === "sale" ? "Recibo de venta (" + action.format + ")" : "Recibo de abono (" + action.format + ")");
+          break;
+        case "CLOSE_OVERLAY":
+          s.overlay = null;
+          break;
+        case "OPEN_CLOSE":
+          s.screen = "close";
+          s.close = { counted: "", nequiOk: false, bancoOk: false, reason: "", confirmed: false };
+          mark("Cierre del día abierto");
+          break;
+        case "SET_COUNTED":
+          s.close.counted = action.value;
+          break;
+        case "CONFIRM_TRANSFERS":
+          s.close.nequiOk = true;
+          s.close.bancoOk = true;
+          mark("Cuentas de transferencia confirmadas");
+          break;
+        case "TOGGLE_TRANSFER":
+          s.close[action.field] = !s.close[action.field];
+          break;
+        case "SET_CLOSE_REASON":
+          s.close.reason = action.reason;
+          break;
+        case "CONFIRM_CLOSE": {
+          const e = expected(s);
+          const counted = Number(s.close.counted);
+          const diff = counted - e.cashExpected;
+          if (!counted) { s.toast = "Hay que contar el efectivo."; break; }
+          if (!s.close.nequiOk || !s.close.bancoOk) { s.toast = "Confirme cada cuenta de transferencia."; break; }
+          if (diff !== 0 && !s.close.reason.trim()) { s.toast = "La diferencia de efectivo pide una explicación."; break; }
+          s.close.confirmed = true;
+          s.close.diff = diff;
+          mark(diff ? "Cierre confirmado con diferencia; bandera de revisión" : "Cierre confirmado. Ya no cambia.");
+          break;
+        }
+        case "TRY_REVERSE":
+          if (s.role === "seller") {
+            s.toast = "El Vendedor no deshace una Venta confirmada. La Administradora registra una reversión con motivo; no se borra.";
+            mark("Reversión bloqueada para el Vendedor");
+          } else {
+            s.toast = "En v1 la reversión queda en el historial. Este prototipo no la ejecuta.";
+            mark("Reversión solo Administradora (fuera de este prototipo)");
+          }
+          break;
+        case "GO_HOME":
+          s.screen = "home";
+          break;
+        default:
+          break;
+      }
+      return s;
+    }
+
+    function dispatch(action) {
+      state = reduce(state, action);
+      render();
+    }
+
+    function matches(q) {
+      q = (q || "").trim().toLowerCase();
+      if (!q) return CATALOG;
+      return CATALOG.filter((p) => p.name.toLowerCase().includes(q) || p.id.includes(q));
+    }
+
+    function esc(t) {
+      return String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    function statusBar(s) {
+      return `<div class="status"><span>9:41</span><span class="chip ${s.offline ? "off" : "on"}">${s.offline ? "SIN INTERNET" : "EN LÍNEA"}</span></div>`;
+    }
+
+    function overlayHTML(s) {
+      if (!s.overlay) return "";
+      if (s.overlay === "auth") {
+        return `<div class="overlay"><div class="sheet">
+          <p class="tiny">Autorización presencial · ella escribe su clave aquí · no es un cambio de usuario</p>
+          <h3>Tope de descuento superado</h3>
+          <p>El tope de la tienda es ${DISCOUNT_LIMIT}% del precio de referencia. Hace falta la Administradora, con un motivo.</p>
+          <div class="pin">${esc(s.pin.padEnd(4, "·"))}</div>
+          <div class="keypad">
+            ${[1,2,3,4,5,6,7,8,9,"C",0,"OK"].map((n) => `<button type="button" data-act="${n === "C" ? "AUTH_CLEAR" : n === "OK" ? "AUTH_SUBMIT" : "AUTH_DIGIT"}" data-d="${n}">${n}</button>`).join("")}
+          </div>
+          <label class="field">Motivo<textarea data-field="authReason">${esc(s.authReason)}</textarea></label>
+          <button type="button" class="a-cta secondary" data-act="AUTH_CANCEL">Cancelar</button>
+        </div></div>`;
+      }
+      if (s.overlay && s.overlay.kind === "receipt") {
+        const isSale = s.overlay.which === "sale";
+        const sale = s.sales[0];
+        const inst = s.installments[0];
+        const thermal = s.overlay.format === "thermal";
+        let inner = "";
+        if (isSale && sale) {
+          const body = sale.lines.map((l) => `${esc(l.name)}  ${cop(l.agreed)}`).join("<br>");
+          if (thermal) {
+            inner = `<div class="thermal">VELKRA · COMPROBANTE INTERNO<br>NO ES FACTURA ELECTRÓNICA<br>------------------------<br>Recibo de venta ${esc(sale.id)}<br>${body}<br>Total ${cop(sale.total)}<br>${s.offline ? "Registrado sin internet" : ""}<br>------------------------<br>58 mm</div>`;
+          } else {
+            inner = `<div class="pdf"><strong>Recibo de venta</strong> ${esc(sale.id)}<p class="tiny">Comprobante interno. No es factura electrónica ni documento tributario.</p>${sale.lines.map((l) => `<div class="row"><span>${esc(l.name)}</span><span>${cop(l.agreed)}</span></div>`).join("")}<p>Total ${cop(sale.total)}</p></div>`;
+          }
+        } else if (inst) {
+          if (thermal) {
+            inner = `<div class="thermal">VELKRA · COMPROBANTE INTERNO<br>NO ES FACTURA ELECTRÓNICA<br>------------------------<br>Recibo de abono<br>${esc(inst.customer)}<br>Pagó ${cop(inst.amount)}<br>Total abonado ${cop(inst.totalPaid)}<br>Saldo ${cop(inst.remaining)}<br>Se guarda hasta ${esc(inst.hold)}<br>------------------------</div>`;
+          } else {
+            inner = `<div class="pdf"><strong>Recibo de abono</strong><p class="tiny">No es recibo de venta ni factura.</p><p>${esc(inst.customer)}</p><p>Pagó ${cop(inst.amount)} · Total abonado ${cop(inst.totalPaid)} · Saldo ${cop(inst.remaining)}</p><p>El separado se guarda hasta ${esc(inst.hold)}. No reserva mercancía.</p></div>`;
+          }
+        } else {
+          inner = `<p>Aún no hay ese recibo. Confirme una Venta o un abono.</p>`;
+        }
+        return `<div class="overlay"><div class="sheet">
+          <p class="tiny">${thermal ? "Vista térmica 58 mm" : "Vista PDF para compartir o imprimir"}</p>
+          ${inner}
+          <button type="button" class="a-cta" data-act="CLOSE_OVERLAY">Cerrar</button>
+        </div></div>`;
+      }
+      return "";
+    }
+
+    function saleLinesHTML(s, showPrice) {
+      if (!s.draft.lines.length) return `<p class="b-empty">Sin líneas. Busque un producto.</p>`;
+      return s.draft.lines.map((l, i) => {
+        const over = needsAuth(l);
+        return `<div class="b-line">
+          <div><strong>${esc(l.name)}</strong><div class="tiny">Ref. ${cop(l.ref)}${l.serial ? " · " + l.serial : ""}</div>
+          ${over ? `<div class="tiny" style="color:#9b1c1c">Descuento ${pctOff(l.ref, l.agreed).toFixed(0)}% · pide Autorización</div>` : ""}
+          ${showPrice ? `<label class="tiny">Precio acordado <input data-price="${i}" type="number" value="${l.agreed}" /></label>` : `<div>${cop(l.agreed)}</div>`}
+          </div>
+          <button type="button" data-act="REMOVE_LINE" data-index="${i}">Quitar</button>
+        </div>`;
+      }).join("");
+    }
+
+    function searchHits(s) {
+      return matches(s.draft.query).map((p) => `<button type="button" class="list-btn" data-act="ADD_PRODUCT" data-id="${p.id}"><strong>${esc(p.name)}</strong><div class="tiny">${cop(p.ref)} · ${p.stock} en Stock</div></button>`).join("");
+    }
+
+    function homeA(s) {
+      return `${statusBar(s)}<div class="a-body">
+        <div class="a-hero">
+          <div class="tiny">${s.role === "seller" ? "Vendedor" : "Administradora"}</div>
+          <h2>¿Qué sigue?</h2>
+          <p class="tiny">Venta común, gasto o cierre. El borrador se puede cancelar; una Venta confirmada no la deshace el Vendedor.</p>
+        </div>
+        <button type="button" class="a-cta" data-act="OPEN_SALE" data-timer="1">Nueva venta</button>
+        <button type="button" class="a-cta secondary" data-act="OPEN_EXPENSE" data-timer="1">Gasto</button>
+        <button type="button" class="a-cta secondary" data-act="OPEN_LAYAWAY">Separado · abono</button>
+        <button type="button" class="a-cta secondary" data-act="OPEN_CLOSE">Cierre del día</button>
+      </div>${navA("home")}`;
+    }
+
+    function navA(active) {
+      return `<div class="a-nav">
+        <button type="button" class="${active === "home" ? "on" : ""}" data-act="GO_HOME">Inicio</button>
+        <button type="button" class="${active === "sale" ? "on" : ""}" data-act="OPEN_SALE">Venta</button>
+        <button type="button" class="${active === "close" ? "on" : ""}" data-act="OPEN_CLOSE">Caja</button>
+      </div>`;
+    }
+
+    function saleA(s) {
+      return `${statusBar(s)}<div class="a-steps"><span class="on">1. Productos</span><span>2. Cobro</span><span>3. Recibo</span></div>
+        <div class="a-body">
+          <label class="field">Buscar<input data-query="1" placeholder="nombre o referencia" value="${esc(s.draft.query)}" /></label>
+          ${searchHits(s)}
+          ${saleLinesHTML(s, true)}
+          <div class="row"><span>Total</span><strong>${cop(totals(s.draft).total)}</strong></div>
+          <button type="button" class="a-cta" data-act="GO_PAY">Cobrar</button>
+          <button type="button" class="a-cta secondary" data-act="CANCEL_DRAFT">Cancelar borrador</button>
+        </div>${navA("sale")}`;
+    }
+
+    function payA(s) {
+      const t = totals(s.draft);
+      const steps = variant === "A" ? `<div class="a-steps"><span>1. Productos</span><span class="on">2. Cobro</span><span>3. Recibo</span></div>` : "";
+      return `${statusBar(s)}${steps}
+        <div class="a-body">
+          ${s.draft.auth ? `<div class="ok-box">Autorizó ${esc(s.draft.auth.by)} · ${esc(s.draft.auth.reason)}</div>` : ""}
+          <div class="row"><span>A cobrar</span><strong>${cop(t.total)}</strong></div>
+          <div class="pay-grid">${METHODS.map((m) => `<button type="button" class="${s.draft.method === m.id ? "on" : ""}" data-act="SET_METHOD" data-method="${m.id}">${esc(m.name)}</button>`).join("")}</div>
+          <p class="tiny" style="padding:0 12px">El vuelto se muestra; no se guarda como movimiento de caja. El pago debe cubrir el total.</p>
+          <button type="button" class="a-cta" data-act="CONFIRM_SALE">Confirmar Venta</button>
+        </div>${variant === "A" ? navA("sale") : ""}`;
+    }
+
+    function receiptA(s) {
+      const sale = s.sales[0];
+      const steps = variant === "A" ? `<div class="a-steps"><span>1. Productos</span><span>2. Cobro</span><span class="on">3. Recibo</span></div>` : "";
+      return `${statusBar(s)}${steps}
+        <div class="a-body">
+          <div class="ok-box">Venta ${esc(sale ? sale.id : "")} confirmada</div>
+          <button type="button" class="a-cta" data-act="SHOW_RECEIPT" data-kind="sale" data-format="thermal">Imprimir térmica</button>
+          <button type="button" class="a-cta secondary" data-act="SHOW_RECEIPT" data-kind="sale" data-format="pdf">PDF para compartir</button>
+          <button type="button" class="a-cta secondary" data-act="GO_HOME">Listo</button>
+        </div>${variant === "A" ? navA("home") : ""}`;
+    }
+
+    function expenseHTML(s) {
+      return `${statusBar(s)}<div class="a-body">
+        <div class="a-hero"><h2>Gasto</h2><p class="tiny">Una sola forma de pago. El Vendedor solo registra gastos.</p></div>
+        <label class="field">Categoría
+          <select data-exp="category">
+            ${["Arriendo","Servicios","Transporte","Aseo","Otro"].map((c) => `<option ${s.expense.category === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        </label>
+        <label class="field">Monto<input data-exp="amount" type="number" value="${esc(s.expense.amount)}" /></label>
+        <label class="field">Descripción<input data-exp="note" value="${esc(s.expense.note)}" /></label>
+        <div class="pay-grid">${METHODS.map((m) => `<button type="button" class="${s.expense.method === m.id ? "on" : ""}" data-act="SET_EXPENSE" data-field="method" data-value="${m.id}">${esc(m.name)}</button>`).join("")}</div>
+        <button type="button" class="a-cta secondary" data-act="ATTACH_PHOTO">${s.expense.photo ? "Foto adjuntada" : "Adjuntar foto (opcional)"}</button>
+        <button type="button" class="a-cta" data-act="CONFIRM_EXPENSE">Registrar gasto</button>
+        <button type="button" class="a-cta secondary" data-act="GO_HOME">Volver</button>
+      </div>`;
+    }
+
+    function layawayHTML(s) {
+      const L = s.layaway;
+      return `${statusBar(s)}<div class="a-body">
+        <div class="a-hero"><h2>Separado</h2><p class="tiny">No reserva Stock. Precio guardado hasta ${esc(L.hold)}.</p></div>
+        <div class="row"><span>${esc(L.customer)}</span><span>${esc(L.product)}</span></div>
+        <div class="row"><span>Total</span><span>${cop(L.total)}</span></div>
+        <div class="row"><span>Abonado</span><span>${cop(L.paid)}</span></div>
+        <div class="row"><span>Saldo</span><span>${cop(L.total - L.paid)}</span></div>
+        <button type="button" class="a-cta" data-act="PAY_INSTALLMENT">Registrar abono $150.000</button>
+        <button type="button" class="a-cta secondary" data-act="GO_HOME">Volver</button>
+      </div>`;
+    }
+
+    function closeHTML(s) {
+      const e = expected(s);
+      const counted = Number(s.close.counted || 0);
+      const diff = s.close.counted === "" ? null : counted - e.cashExpected;
+      return `${statusBar(s)}<div class="a-body">
+        <div class="a-hero"><h2>Cierre del día</h2>
+          <p class="tiny">Desde el cierre anterior · hace ${s.lastCloseDaysAgo} día${s.lastCloseDaysAgo === 1 ? "" : "s"}. Vender no se bloquea.</p>
+        </div>
+        ${s.offline ? `<div class="warn-box">Este aparato no ha sincronizado. Los registros tardíos irán al próximo cierre con su fecha original.</div>` : ""}
+        <div class="row"><span>Efectivo de apertura</span><strong>${cop(s.openingCash)}</strong></div>
+        <h3 class="field">Por forma de pago</h3>
+        <div class="row"><span>Efectivo · Ventas</span><span>${cop(s.sales.reduce((a, v) => a + v.payments.filter((p) => p.method === "cash").reduce((x, p) => x + p.amount, 0), 0))}</span></div>
+        <div class="row"><span>Efectivo · Abonos</span><span>${cop(s.installments.filter((i) => i.method === "cash").reduce((a, i) => a + i.amount, 0))}</span></div>
+        <div class="row"><span>Efectivo · Gastos</span><span>− ${cop(e.expenseMoney)}</span></div>
+        <div class="row"><span>Esperado en caja</span><strong>${cop(e.cashExpected)}</strong></div>
+        <div class="row"><span>Nequi de la tienda</span><span>${cop(e.nequi)}</span></div>
+        <div class="row"><span>Bancolombia</span><span>${cop(e.banco)}</span></div>
+        <label class="field">Efectivo contado<input data-counted="1" type="number" value="${esc(s.close.counted)}" ${s.close.confirmed ? "disabled" : ""} /></label>
+        ${diff !== null && diff !== 0 ? `<div class="bad-box">Diferencia de efectivo ${cop(diff)}. Pide explicación. El contado será el próximo efectivo de apertura.</div>` : ""}
+        <button type="button" class="list-btn" data-act="TOGGLE_TRANSFER" data-field="nequiOk">${s.close.nequiOk ? "✓" : "○"} Confirmo Nequi</button>
+        <button type="button" class="list-btn" data-act="TOGGLE_TRANSFER" data-field="bancoOk">${s.close.bancoOk ? "✓" : "○"} Confirmo Bancolombia</button>
+        <label class="field">Explicación (si hay diferencia)<textarea data-close-reason="1" ${s.close.confirmed ? "disabled" : ""}>${esc(s.close.reason)}</textarea></label>
+        <p class="tiny" style="padding:0 12px">Informativo: reversiones pendientes ${s.pendingRefunds.length} (${s.pendingRefunds.map((p) => cop(p.amount)).join(", ") || "ninguna"}) · separados pasados a Venta: ${s.layawayConversions} (no entra plata) · Ventas: ${e.saleCount} · Descuentos: ${cop(e.discountTotal)}</p>
+        ${s.close.confirmed ? `<div class="ok-box">Cierre confirmado. Ya no cambia.${diff ? " Bandera de revisión para la Administradora." : ""}</div>` : `<button type="button" class="a-cta" data-act="CONFIRM_CLOSE">Confirmar cierre</button>`}
+      </div>`;
+    }
+
+    function bodyForScreen(s, saleView, homeView) {
+      if (s.screen === "home") return homeView(s);
+      if (s.screen === "sale") return saleView(s);
+      if (s.screen === "pay") return payA(s);
+      if (s.screen === "receipt") return receiptA(s);
+      if (s.screen === "expense") return expenseHTML(s);
+      if (s.screen === "layaway") return layawayHTML(s);
+      if (s.screen === "close") return closeHTML(s);
+      return homeView(s);
+    }
+
+    function renderA(s) {
+      return bodyForScreen(s, saleA, homeA);
+    }
+
+    function homeB(s) {
+      // Cart-as-home: the home screen IS the open sale.
+      const t = totals(s.draft);
+      return `${statusBar(s)}<div class="b-top">
+        <h2>Venta en el mostrador</h2>
+        <input class="b-search" data-query="1" placeholder="Buscar y añadir" value="${esc(s.draft.query)}" />
+      </div>
+      <div class="b-body">
+        ${s.draft.query ? searchHits(s) : ""}
+        ${saleLinesHTML(s, true)}
+        ${s.draft.auth ? `<div class="ok-box">Autorizada</div>` : ""}
+      </div>
+      <div style="display:flex;gap:0">
+        <button type="button" class="b-pay" style="background:#444;flex:1" data-act="OPEN_EXPENSE" data-timer="1">Gasto</button>
+        <button type="button" class="b-pay" style="background:#0f3d3e;flex:1" data-act="OPEN_CLOSE">Cierre</button>
+      </div>
+      <button type="button" class="b-pay" data-act="GO_PAY">${t.total ? "Cobrar " + cop(t.total) : "Añada un producto"}</button>`;
+    }
+
+    function saleB(s) { return homeB(s); }
+
+    function renderB(s) {
+      if (s.screen === "home" || s.screen === "sale") return homeB(s);
+      return bodyForScreen(s, saleB, homeB);
+    }
+
+    function feedItems(s) {
+      const items = [];
+      s.sales.forEach((v) => items.push({ kind: "in", title: "Venta " + v.id, meta: cop(v.total) }));
+      s.installments.forEach((i) => items.push({ kind: "in", title: "Abono · " + i.customer, meta: cop(i.amount) }));
+      s.expenses.forEach((e) => items.push({ kind: "out", title: "Gasto · " + e.category, meta: cop(e.amount) }));
+      if (!items.length) return `<p class="b-empty">Hoy todavía no hay movimientos. El cierre se entiende mirando esta lista.</p>`;
+      return items.map((i) => `<div class="c-item ${i.kind}">${esc(i.title)}<div class="tiny">${i.meta}</div></div>`).join("");
+    }
+
+    function homeC(s) {
+      return `${statusBar(s)}<div class="c-head"><div class="tiny">Hoy en caja</div><h2>Lo que ha entrado y salido</h2></div>
+        <div class="c-feed">${feedItems(s)}</div>
+        <div class="fab-wrap">
+          <button type="button" class="fab" style="background:#0f3d3e" data-act="OPEN_CLOSE">Cerrar el día</button>
+          <button type="button" class="fab" style="background:#444" data-act="OPEN_EXPENSE" data-timer="1">Gasto</button>
+          <button type="button" class="fab" data-act="OPEN_SALE" data-timer="1">Venta</button>
+        </div>`;
+    }
+
+    function saleC(s) {
+      return `${statusBar(s)}<div class="c-head"><h2>Nueva venta</h2></div>
+        <div class="c-feed">
+          <label class="field">Buscar<input data-query="1" value="${esc(s.draft.query)}" /></label>
+          ${searchHits(s)}
+          ${saleLinesHTML(s, true)}
+        </div>
+        <div class="fab-wrap">
+          <button type="button" class="fab" style="background:#444" data-act="CANCEL_DRAFT">Cancelar</button>
+          <button type="button" class="fab" data-act="GO_PAY">Cobrar ${cop(totals(s.draft).total)}</button>
+        </div>`;
+    }
+
+    function renderC(s) {
+      if (s.screen === "home") return homeC(s);
+      if (s.screen === "sale") return saleC(s);
+      return bodyForScreen(s, saleC, homeC);
+    }
+
+    function phoneHTML(s) {
+      const inner = variant === "A" ? renderA(s) : variant === "B" ? renderB(s) : renderC(s);
+      return `<div class="phone"><div class="screen">${inner}${overlayHTML(s)}</div></div>`;
+    }
+
+    function timerLabel(s) {
+      const ms = s.timer.running ? Date.now() - s.timer.started : s.timer.elapsed;
+      const sec = Math.floor(ms / 1000);
+      const cls = !ms ? "" : sec <= s.timer.target ? "ok" : "over";
+      const t = s.timer.label ? `${s.timer.label} ${sec}s / ${s.timer.target}s` : "Cronómetro parado";
+      return `<span class="timer ${cls}">${t}</span>`;
+    }
+
+    function statePanel(s) {
+      const t = totals(s.draft);
+      const e = expected(s);
+      return `<aside class="state-panel">
+        <h2>Estado (se actualiza en cada acción)</h2>
+        <dl>
+          <dt>Usuario</dt><dd>${s.role === "seller" ? "Vendedor" : "Administradora"}</dd>
+          <dt>Internet</dt><dd>${s.offline ? "Sin internet · el trabajo sigue" : "En línea"}</dd>
+          <dt>Tope de descuento</dt><dd>${DISCOUNT_LIMIT}% del precio de referencia</dd>
+          <dt>Borrador</dt><dd>${s.draft.lines.length ? s.draft.lines.map((l) => l.name + " @ " + cop(l.agreed)).join("; ") + " · total " + cop(t.total) : "vacío"}</dd>
+          <dt>Autorización</dt><dd>${s.draft.auth ? esc(s.draft.auth.by) + " · " + esc(s.draft.auth.reason) : "ninguna"}</dd>
+          <dt>Ventas</dt><dd>${s.sales.length} · ${cop(e.saleMoney)}</dd>
+          <dt>Gastos</dt><dd>${s.expenses.length} · ${cop(e.expenseMoney)}</dd>
+          <dt>Abonos</dt><dd>${s.installments.length} · ${cop(e.installmentMoney)}</dd>
+          <dt>Cierre</dt><dd>${s.close.confirmed ? "confirmado (inmutable)" : "no confirmado"}</dd>
+          <dt>Último cambio</dt><dd class="flash">${esc(s.lastChange)}</dd>
+        </dl>
+        ${s.toast ? `<div class="bad-box">${esc(s.toast)}</div>` : ""}
+      </aside>`;
+    }
+
+    function scenarioHTML() {
+      const sc = SCENARIOS[state.scenario];
+      return `<div>
+        <h1>¿Se puede vender, gastar y cerrar en un Android, sin internet?</h1>
+        <p class="lede">Tres formas distintas de la misma tienda. Mida la Venta común (&lt; 30 s) y el gasto (&lt; 15 s). Recibos internos, no factura. Use las pestañas o el teléfono a mano alzada.</p>
+        <div class="glossary"><strong>Palabras de la tienda:</strong> separado = Layaway · recibo de venta / recibo de abono ≠ factura · tope de descuento · Autorización presencial · cierre del día. PIN de prototipo: <strong>1234</strong></div>
+        <div class="chrome-row">
+          <label><input type="checkbox" id="offline" ${state.offline ? "checked" : ""} /> Sin internet</label>
+          <label>Usuario
+            <select id="role">
+              <option value="seller" ${state.role === "seller" ? "selected" : ""}>Vendedor</option>
+              <option value="admin" ${state.role === "admin" ? "selected" : ""}>Administradora</option>
+            </select>
+          </label>
+          ${timerLabel(state)}
+        </div>
+        <div class="tabs">
+          ${Object.entries(SCENARIOS).map(([id, scn]) => `<button type="button" class="tab ${state.scenario === id ? "active" : ""}" data-scenario="${id}">${esc(scn.title)}</button>`).join("")}
+        </div>
+        <p class="scenario-note">${esc(sc.note)}</p>
+        ${sc.steps.map((st, i) => `<button type="button" class="step-btn ${i < state.step ? "done" : ""} ${i === state.step ? "next" : ""}" data-step="${i}">${i + 1}. ${esc(st.label)}</button>`).join("")}
+      </div>`;
+    }
+
+    function switcherHTML() {
+      const cur = VARIANTS.find((v) => v.key === variant);
+      return `<div class="switcher" title="Barra del prototipo, no de la app">
+        <button type="button" data-cycle="-1" aria-label="Anterior">←</button>
+        <div class="lab">${esc(cur.key)} (${esc(cur.name)})</div>
+        <button type="button" data-cycle="1" aria-label="Siguiente">→</button>
+      </div>`;
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      root.innerHTML = `<div class="wrap">${scenarioHTML()}<div class="stage">${phoneHTML(state)}</div>${statePanel(state)}</div>${switcherHTML()}`;
+      bind();
+    }
+
+    function cycleVariant(dir) {
+      const i = VARIANTS.findIndex((v) => v.key === variant);
+      const next = VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length];
+      variant = next.key;
+      setVariantUrl(variant);
+      render();
+    }
+
+    function bind() {
+      document.getElementById("offline").onchange = () => dispatch({ type: "TOGGLE_OFFLINE" });
+      document.getElementById("role").onchange = (e) => dispatch({ type: "SET_ROLE", role: e.target.value });
+      document.querySelectorAll("[data-scenario]").forEach((el) => {
+        el.onclick = () => {
+          state = SCENARIOS[el.dataset.scenario].seed();
+          state.scenario = el.dataset.scenario;
+          state.step = 0;
+          render();
+        };
+      });
+      document.querySelectorAll("[data-step]").forEach((el) => {
+        el.onclick = () => {
+          const i = Number(el.dataset.step);
+          const sc = SCENARIOS[state.scenario];
+          if (i !== state.step) return;
+          sc.steps[i].act();
+          state.step = Math.min(i + 1, sc.steps.length);
+          render();
+        };
+      });
+      document.querySelectorAll("[data-cycle]").forEach((el) => {
+        el.onclick = () => cycleVariant(Number(el.dataset.cycle));
+      });
+      document.querySelectorAll("[data-act]").forEach((el) => {
+        el.onclick = () => {
+          const act = el.dataset.act;
+          const extra = { ...el.dataset };
+          if (act === "OPEN_SALE" || act === "OPEN_EXPENSE") extra.timer = true;
+          if (act === "REMOVE_LINE") extra.index = Number(el.dataset.index);
+          dispatch({ type: act, ...extra });
+        };
+      });
+      document.querySelectorAll("[data-query]").forEach((el) => {
+        el.onchange = () => dispatch({ type: "SET_QUERY", q: el.value });
+      });
+      document.querySelectorAll("[data-price]").forEach((el) => {
+        el.onchange = () => dispatch({ type: "SET_LINE_PRICE", index: Number(el.dataset.price), agreed: el.value });
+      });
+      document.querySelectorAll("[data-exp]").forEach((el) => {
+        el.onchange = () => dispatch({ type: "SET_EXPENSE", field: el.dataset.exp, value: el.value });
+      });
+      document.querySelectorAll("[data-counted]").forEach((el) => {
+        el.onchange = () => dispatch({ type: "SET_COUNTED", value: el.value });
+      });
+      document.querySelectorAll("[data-close-reason]").forEach((el) => {
+        el.onchange = () => dispatch({ type: "SET_CLOSE_REASON", reason: el.value });
+      });
+      document.querySelectorAll("[data-field=authReason]").forEach((el) => {
+        el.onchange = () => dispatch({ type: "AUTH_REASON", reason: el.value });
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target.isContentEditable) return;
+      if (e.key === "ArrowLeft") cycleVariant(-1);
+      if (e.key === "ArrowRight") cycleVariant(1);
+    });
+
+    setInterval(() => {
+      if (state.timer.running) {
+        const lab = document.querySelector(".timer");
+        if (lab) lab.outerHTML = timerLabel(state);
+      }
+    }, 250);
+
+    render();
+  </script>
+</body>
+</html>
