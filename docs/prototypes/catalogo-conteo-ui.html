@@ -1,0 +1,4601 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>
+      PROTOTIPO · Catálogo progresivo, identidad y conteo de Stock — Velkra
+    </title>
+    <style>
+      :root {
+        --ink: #1c1917;
+        --muted: #6b645d;
+        --faint: #a8a29e;
+        --paper: #f6f2ea;
+        --surface: #ffffff;
+        --sunk: #f1ede6;
+        --line: #e7e1d8;
+        --brand: #0f3d3e;
+        --brand-2: #145c5d;
+        --brand-soft: #e5eeed;
+        --accent: #c45c26;
+        --accent-soft: #fbe9dd;
+        --ok: #15803d;
+        --ok-soft: #dcfce7;
+        --warn: #a15c07;
+        --warn-soft: #fef3c7;
+        --bad: #b91c1c;
+        --bad-soft: #fee2e2;
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+        --r: 14px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: #e9e4da;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      a {
+        color: var(--brand);
+      }
+
+      .proto-banner {
+        background: #1c1917;
+        color: #fafaf9;
+        padding: 10px 16px;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+      }
+      .proto-banner strong {
+        color: #fbbf24;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: 300px auto 280px;
+        gap: 28px;
+        padding: 24px 24px 48px;
+        max-width: 1240px;
+        margin: 0 auto;
+        align-items: start;
+      }
+      @media (max-width: 1100px) {
+        .wrap {
+          grid-template-columns: 1fr;
+          justify-items: center;
+        }
+      }
+      .panel {
+        background: #fffdf9;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        font-size: 13px;
+        width: 100%;
+      }
+      .panel h1 {
+        font-size: 17px;
+        margin: 0 0 6px;
+        letter-spacing: -0.01em;
+      }
+      .panel h2 {
+        font-size: 13px;
+        margin: 0 0 8px;
+      }
+      .lede {
+        color: var(--muted);
+        margin: 0 0 12px;
+        line-height: 1.45;
+      }
+      .chrome-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0;
+        align-items: center;
+      }
+      .chrome-row label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+      }
+      .timer {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+      }
+      .timer.over {
+        color: var(--bad);
+      }
+      .timer.ok {
+        color: var(--ok);
+      }
+      .tabs {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 8px;
+      }
+      .tab {
+        text-align: left;
+        border: 0;
+        background: none;
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .tab.active {
+        background: var(--brand-soft);
+        color: var(--brand);
+        font-weight: 600;
+      }
+      .scenario-note {
+        color: var(--muted);
+        line-height: 1.45;
+        margin: 12px 0 8px;
+      }
+      .steps {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .step-btn {
+        text-align: left;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 13px;
+      }
+      .step-btn.done {
+        opacity: 0.5;
+      }
+      .step-btn.next {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+      .changes summary {
+        cursor: pointer;
+        font-weight: 600;
+        margin-top: 16px;
+      }
+      .changes ul {
+        padding-left: 18px;
+        color: var(--muted);
+        line-height: 1.5;
+        margin: 8px 0 0;
+      }
+      .state dl {
+        margin: 0;
+      }
+      .state dt {
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      .state dd {
+        margin: 2px 0 0;
+      }
+      .flash {
+        background: var(--warn-soft);
+        padding: 2px 4px;
+        border-radius: 4px;
+      }
+
+      .stage {
+        display: flex;
+        justify-content: center;
+      }
+      .phone {
+        width: 380px;
+        height: 780px;
+        background: #151413;
+        border-radius: 42px;
+        padding: 10px;
+        box-shadow:
+          0 30px 60px -20px rgba(0, 0, 0, 0.35),
+          0 0 0 1px rgba(0, 0, 0, 0.4);
+      }
+      .screen {
+        position: relative;
+        height: 100%;
+        border-radius: 32px;
+        overflow: hidden;
+        background: var(--paper);
+        display: flex;
+        flex-direction: column;
+        font-variant-numeric: tabular-nums;
+      }
+      #app {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        position: relative;
+      }
+      .view {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .view.fwd {
+        animation: inFwd 240ms var(--ease-out) both;
+      }
+      .view.back {
+        animation: inBack 240ms var(--ease-out) both;
+      }
+      @keyframes inFwd {
+        from {
+          opacity: 0;
+          transform: translateX(28px);
+        }
+      }
+      @keyframes inBack {
+        from {
+          opacity: 0;
+          transform: translateX(-28px);
+        }
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+      }
+
+      .status {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 22px 6px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .sync {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        transition:
+          background-color 200ms ease,
+          color 200ms ease;
+      }
+      .sync.off {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .sync.on {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .sync i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 4px 16px 20px;
+        overscroll-behavior: contain;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .small {
+        font-size: 12px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 0 18px;
+        border-radius: 12px;
+        border: 0;
+        font-weight: 600;
+        font-size: 15px;
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease,
+          opacity 150ms ease;
+      }
+      .btn.primary {
+        background: var(--brand);
+        color: #fff;
+      }
+      .btn.primary[aria-disabled="true"] {
+        background: #a7bcbb;
+      }
+      .btn.secondary {
+        background: var(--surface);
+        color: var(--brand);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .btn.ghost {
+        background: none;
+        color: var(--brand);
+      }
+      .btn.danger {
+        background: var(--bad);
+        color: #fff;
+      }
+      .btn.block {
+        width: 100%;
+      }
+      .btn.xl {
+        min-height: 64px;
+        font-size: 17px;
+        border-radius: 16px;
+        width: 100%;
+      }
+      .icon-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        border: 0;
+        background: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink);
+        transition: transform 160ms var(--ease-out);
+      }
+      .icon-btn.sm {
+        width: 36px;
+        height: 36px;
+        color: var(--muted);
+      }
+      .btn:active,
+      .tile:active,
+      .chip:active,
+      .seg button:active,
+      .key:active,
+      .icon-btn:active,
+      .row-btn:active,
+      .price-btn:active,
+      .check:active,
+      .photo:active,
+      .hit:active:not([disabled]),
+      .stepper button:active {
+        transform: scale(0.97);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .btn.secondary:hover,
+        .tile:hover,
+        .row-btn:hover,
+        .hit:hover:not([disabled]) {
+          background: #fcfbf8;
+        }
+        .btn.primary:hover:not([aria-disabled="true"]) {
+          background: var(--brand-2);
+        }
+      }
+
+      .home-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 20px 12px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .home-head h1 {
+        margin: 2px 0 0;
+        font-size: 26px;
+        letter-spacing: -0.02em;
+      }
+      .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--brand);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .card {
+        background: var(--surface);
+        border-radius: var(--r);
+        box-shadow:
+          0 1px 0 rgba(28, 25, 23, 0.04),
+          0 0 0 1px var(--line);
+      }
+      .today {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+      .kpi span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .kpi strong {
+        display: block;
+        font-size: 20px;
+        margin-top: 2px;
+        letter-spacing: -0.01em;
+      }
+      .kpi small {
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .kpi + .kpi {
+        border-left: 1px solid var(--line);
+        padding-left: 14px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin: 12px 0 20px;
+      }
+      .tile {
+        background: var(--surface);
+        border: 0;
+        box-shadow: 0 0 0 1px var(--line);
+        border-radius: 14px;
+        min-height: 84px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease;
+      }
+      .tile svg {
+        color: var(--brand);
+      }
+      .section-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 0 0 8px;
+      }
+      .row-btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 12px;
+        background: var(--surface);
+        border: 0;
+        border-radius: 12px;
+        margin-bottom: 6px;
+        text-align: left;
+        box-shadow: 0 0 0 1px var(--line);
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease;
+      }
+      div.row-btn {
+        cursor: default;
+      }
+      .dot-ico {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .dot-ico.in {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .dot-ico.out {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .row-main {
+        flex: 1;
+        min-width: 0;
+      }
+      .row-main strong {
+        display: block;
+        font-size: 14px;
+      }
+      .row-main span {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .amt {
+        font-weight: 600;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      .amt.out {
+        color: var(--accent);
+      }
+      .empty {
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+        padding: 20px 12px;
+        line-height: 1.45;
+      }
+      .nav {
+        display: flex;
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+        padding: 6px 8px 12px;
+      }
+      .nav button {
+        flex: 1;
+        border: 0;
+        background: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--faint);
+        padding: 6px 0;
+        border-radius: 10px;
+      }
+      .nav button.on {
+        color: var(--brand);
+      }
+
+      .flow-head {
+        display: grid;
+        grid-template-columns: 44px 1fr 44px;
+        align-items: center;
+        padding: 2px 8px 8px;
+      }
+      .flow-title {
+        text-align: center;
+      }
+      .flow-title strong {
+        display: block;
+        font-size: 16px;
+      }
+      .flow-title span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .progress {
+        display: flex;
+        gap: 4px;
+        padding: 0 16px 12px;
+      }
+      .progress i {
+        flex: 1;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line);
+      }
+      .progress i.on {
+        background: var(--brand);
+      }
+      .search {
+        margin: 0 16px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--surface);
+        border-radius: 12px;
+        padding: 0 4px 0 12px;
+        box-shadow: 0 0 0 1px var(--line);
+        min-height: 48px;
+        transition: box-shadow 150ms ease;
+      }
+      .search:focus-within {
+        box-shadow: 0 0 0 2px var(--brand);
+      }
+      .search input {
+        flex: 1;
+        border: 0;
+        outline: 0;
+        background: none;
+        font-size: 15px;
+        min-width: 0;
+        height: 46px;
+      }
+      .search > svg {
+        color: var(--faint);
+        flex: none;
+      }
+      .hits {
+        box-shadow: 0 0 0 1px var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        margin-bottom: 14px;
+        background: var(--surface);
+      }
+      .hit {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 12px;
+        background: var(--surface);
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease;
+      }
+      .hit:last-child {
+        border-bottom: 0;
+      }
+      .hit strong {
+        font-size: 14px;
+        display: block;
+      }
+      .hit small {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .hit .add {
+        color: var(--brand);
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: var(--brand-soft);
+        flex: none;
+      }
+      .hit[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .line {
+        background: var(--surface);
+        border-radius: 14px;
+        box-shadow: 0 0 0 1px var(--line);
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+      .line.fresh {
+        animation: fresh 600ms var(--ease-out);
+      }
+      @keyframes fresh {
+        from {
+          background: var(--warn-soft);
+          transform: translateY(-6px);
+        }
+      }
+      .line-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .line-top strong {
+        font-size: 15px;
+        display: block;
+        padding-top: 6px;
+      }
+      .line-mid {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 6px;
+        gap: 8px;
+      }
+      .serial {
+        font-size: 11px;
+        font-family: ui-monospace, Menlo, monospace;
+        background: var(--sunk);
+        padding: 3px 6px;
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      .stepper button {
+        width: 38px;
+        height: 38px;
+        border: 0;
+        background: none;
+        display: grid;
+        place-items: center;
+        transition: transform 120ms var(--ease-out);
+      }
+      .stepper span {
+        min-width: 22px;
+        text-align: center;
+        font-weight: 600;
+      }
+      .price-btn {
+        border: 0;
+        background: none;
+        text-align: right;
+        padding: 4px 6px;
+        border-radius: 8px;
+        transition: transform 160ms var(--ease-out);
+      }
+      .price-btn s {
+        display: block;
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .price-btn strong {
+        font-size: 17px;
+      }
+      .price-btn em {
+        display: block;
+        font-style: normal;
+        font-size: 11px;
+        color: var(--brand);
+        font-weight: 600;
+      }
+      .price-edit {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      .line-badges {
+        margin-top: 8px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .badge.neutral {
+        background: var(--sunk);
+        color: var(--muted);
+      }
+      .badge.warn {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .badge.ok {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .badge.bad {
+        background: var(--bad-soft);
+        color: var(--bad);
+      }
+      .line-foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px dashed var(--line);
+        gap: 8px;
+      }
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--muted);
+        border: 0;
+        background: none;
+        padding: 6px 0;
+        min-height: 36px;
+        transition: transform 160ms var(--ease-out);
+      }
+      .check .box {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        box-shadow: inset 0 0 0 2px var(--faint);
+        display: grid;
+        place-items: center;
+        color: #fff;
+        transition:
+          background-color 150ms ease,
+          box-shadow 150ms ease;
+      }
+      .check.on {
+        color: var(--ink);
+      }
+      .check.on .box {
+        background: var(--brand);
+        box-shadow: none;
+      }
+
+      .foot {
+        padding: 12px 16px 16px;
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .foot-sum {
+        flex: 1;
+        min-width: 0;
+      }
+      .foot-sum span {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .foot-sum strong {
+        font-size: 21px;
+        letter-spacing: -0.01em;
+      }
+      .foot .btn {
+        min-width: 140px;
+      }
+      .foot.stack {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+      }
+
+      .due {
+        text-align: center;
+        padding: 6px 0 16px;
+      }
+      .due span {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .due strong {
+        display: block;
+        font-size: 34px;
+        letter-spacing: -0.02em;
+        margin: 2px 0;
+      }
+      .due small {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .pay-row {
+        background: var(--surface);
+        border-radius: 14px;
+        box-shadow: 0 0 0 1px var(--line);
+        padding: 8px;
+        margin-bottom: 10px;
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        background: var(--sunk);
+        border-radius: 11px;
+        padding: 3px;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        min-height: 40px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease,
+          color 150ms ease,
+          box-shadow 150ms ease;
+      }
+      .seg button.on {
+        background: var(--surface);
+        color: var(--brand);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .seg button[disabled] {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .amount-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      .money-input {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--sunk);
+        border-radius: 10px;
+        padding: 0 12px;
+        min-height: 44px;
+        transition:
+          box-shadow 150ms ease,
+          background-color 150ms ease;
+      }
+      .money-input:focus-within {
+        box-shadow: 0 0 0 2px var(--brand);
+        background: var(--surface);
+      }
+      .money-input span {
+        color: var(--faint);
+        font-weight: 600;
+      }
+      .money-input input {
+        flex: 1;
+        border: 0;
+        outline: 0;
+        background: none;
+        font-size: 16px;
+        font-weight: 600;
+        min-width: 0;
+        height: 42px;
+      }
+      .money-input.lg {
+        min-height: 60px;
+      }
+      .money-input.lg span {
+        font-size: 22px;
+      }
+      .money-input.lg input {
+        font-size: 26px;
+        height: 58px;
+        letter-spacing: -0.01em;
+      }
+      .money-input input:disabled {
+        color: var(--muted);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .chip {
+        border: 0;
+        background: var(--surface);
+        box-shadow: 0 0 0 1px var(--line);
+        border-radius: 999px;
+        padding: 0 13px;
+        min-height: 36px;
+        font-size: 13px;
+        font-weight: 600;
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease,
+          color 150ms ease;
+      }
+      .chip.on {
+        background: var(--brand);
+        color: #fff;
+        box-shadow: none;
+      }
+      .cash-card {
+        padding: 14px;
+        margin-top: 4px;
+      }
+      .change {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--ok-soft);
+        color: #14532d;
+        font-weight: 600;
+      }
+      .change strong {
+        font-size: 20px;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.45;
+        margin: 8px 2px 0;
+      }
+      .banner {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-size: 13px;
+        line-height: 1.45;
+        margin-bottom: 12px;
+      }
+      .banner svg {
+        flex: none;
+        margin-top: 1px;
+      }
+      .banner.ok {
+        background: var(--ok-soft);
+        color: #14532d;
+      }
+      .banner.warn {
+        background: var(--warn-soft);
+        color: #713f12;
+      }
+      .banner.bad {
+        background: var(--bad-soft);
+        color: #7f1d1d;
+      }
+      .banner.info {
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .field-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        margin: 18px 0 6px;
+      }
+      .text-input {
+        width: 100%;
+        min-height: 46px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--surface);
+        box-shadow: 0 0 0 1px var(--line);
+        padding: 0 12px;
+        font-size: 15px;
+        outline: 0;
+        transition: box-shadow 150ms ease;
+      }
+      .text-input:focus {
+        box-shadow: 0 0 0 2px var(--brand);
+      }
+      textarea.text-input {
+        padding: 10px 12px;
+        min-height: 76px;
+        resize: none;
+        line-height: 1.4;
+      }
+      .split-sum {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        color: var(--muted);
+        padding: 0 4px 10px;
+      }
+      .photo {
+        width: 100%;
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px;
+        border-radius: 12px;
+        border: 0;
+        background: none;
+        box-shadow: inset 0 0 0 1.5px var(--line);
+        color: var(--muted);
+        font-size: 14px;
+        text-align: left;
+        transition:
+          transform 160ms var(--ease-out),
+          background-color 150ms ease;
+      }
+      .photo.on {
+        box-shadow: none;
+        background: var(--ok-soft);
+        color: #14532d;
+      }
+
+      .success {
+        text-align: center;
+        padding: 20px 0 14px;
+      }
+      .success .ring {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 12px;
+        border-radius: 50%;
+        background: var(--ok-soft);
+        color: var(--ok);
+        display: grid;
+        place-items: center;
+      }
+      .success path {
+        stroke-dasharray: 24;
+        stroke-dashoffset: 24;
+        animation: draw 300ms var(--ease-out) 60ms forwards;
+      }
+      @keyframes draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      .success h2 {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+      .success p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .duo {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 14px 0;
+      }
+
+      .backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(28, 25, 23, 0.45);
+        display: flex;
+        align-items: flex-end;
+        z-index: 10;
+      }
+      .backdrop.enter {
+        animation: fadeIn 200ms ease both;
+      }
+      .backdrop.enter .sheet {
+        animation: sheetIn 360ms var(--ease-drawer) both;
+      }
+      @keyframes sheetIn {
+        from {
+          transform: translateY(100%);
+        }
+      }
+      .sheet {
+        width: 100%;
+        background: var(--surface);
+        border-radius: 24px 24px 0 0;
+        padding: 8px 18px 18px;
+        max-height: 94%;
+        overflow-y: auto;
+      }
+      .handle {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line);
+        margin: 0 auto 12px;
+      }
+      .sheet h3 {
+        margin: 4px 0 10px;
+        font-size: 19px;
+        letter-spacing: -0.01em;
+      }
+      .sheet p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+      .disc-line {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        background: var(--sunk);
+        border-radius: 12px;
+        margin-bottom: 8px;
+        font-size: 14px;
+      }
+      .pin-dots {
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+        margin: 8px 0 6px;
+      }
+      .pin-dots i {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 2px var(--faint);
+        transition:
+          background-color 120ms ease,
+          box-shadow 120ms ease;
+      }
+      .pin-dots i.on {
+        background: var(--brand);
+        box-shadow: none;
+      }
+      .pin-dots.shake {
+        animation: shake 340ms var(--ease-out);
+      }
+      @keyframes shake {
+        20% {
+          transform: translateX(-8px);
+        }
+        40% {
+          transform: translateX(7px);
+        }
+        60% {
+          transform: translateX(-5px);
+        }
+        80% {
+          transform: translateX(3px);
+        }
+      }
+      .keypad {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-top: 12px;
+        transition: opacity 150ms ease;
+      }
+      .keypad.locked {
+        opacity: 0.4;
+      }
+      .key {
+        min-height: 52px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--sunk);
+        font-size: 20px;
+        font-weight: 600;
+        display: grid;
+        place-items: center;
+        transition: transform 120ms var(--ease-out);
+      }
+      .key.blank {
+        visibility: hidden;
+      }
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 14px;
+        padding: 5px 0;
+      }
+      .kv.total {
+        font-weight: 700;
+        font-size: 16px;
+        border-top: 1px solid var(--line);
+        margin-top: 6px;
+        padding-top: 10px;
+      }
+      .kv.big strong {
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+
+      .thermal {
+        width: 236px;
+        margin: 6px auto 18px;
+        background: #fff;
+        font-family: ui-monospace, "Courier New", monospace;
+        font-size: 11px;
+        line-height: 1.55;
+        padding: 16px 14px 18px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.14);
+        position: relative;
+        color: #111;
+      }
+      .thermal::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -6px;
+        height: 6px;
+        background:
+          linear-gradient(135deg, #fff 50%, transparent 50%) 0 0 / 8px 6px,
+          linear-gradient(225deg, #fff 50%, transparent 50%) 0 0 / 8px 6px;
+      }
+      .thermal .c {
+        text-align: center;
+      }
+      .thermal .r {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .thermal hr {
+        border: 0;
+        border-top: 1px dashed #888;
+        margin: 7px 0;
+      }
+      .pdf {
+        background: #fff;
+        box-shadow: 0 2px 14px rgba(0, 0, 0, 0.14);
+        border-radius: 4px;
+        padding: 18px;
+        margin: 6px 0 16px;
+        font-size: 12px;
+        color: #222;
+      }
+      .pdf-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 2px solid var(--brand);
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+      }
+      .pdf-head strong {
+        font-size: 16px;
+        color: var(--brand);
+        display: block;
+      }
+      .pdf-head span {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .pdf-id {
+        text-align: right;
+        font-weight: 700;
+      }
+      .pdf table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 6px;
+      }
+      .pdf th {
+        text-align: left;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        border-bottom: 1px solid var(--line);
+        padding: 4px 0;
+      }
+      .pdf td {
+        padding: 6px 0;
+        border-bottom: 1px solid #f0ece6;
+        vertical-align: top;
+      }
+      .pdf td:last-child,
+      .pdf th:last-child {
+        text-align: right;
+      }
+      .fine {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 12px;
+        border-top: 1px solid var(--line);
+        padding-top: 8px;
+      }
+
+      .close-card {
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .close-card h4 {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      details.more summary {
+        list-style: none;
+        cursor: pointer;
+        font-size: 13px;
+        color: var(--brand);
+        font-weight: 600;
+        padding: 6px 0;
+      }
+      details.more summary::-webkit-details-marker {
+        display: none;
+      }
+      .diff-line {
+        margin-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .diff-line.ok {
+        background: var(--ok-soft);
+        color: #14532d;
+      }
+      .diff-line.bad {
+        background: var(--bad-soft);
+        color: #7f1d1d;
+      }
+      .diff-line.warn {
+        background: var(--warn-soft);
+        color: #713f12;
+      }
+      .acct {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 0;
+        gap: 10px;
+      }
+      .acct + .acct {
+        border-top: 1px solid var(--line);
+      }
+      .acct strong {
+        display: block;
+        font-size: 14px;
+      }
+      .acct span {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .switch {
+        width: 48px;
+        height: 28px;
+        border-radius: 999px;
+        border: 0;
+        background: var(--line);
+        position: relative;
+        flex: none;
+        transition: background-color 180ms ease;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        transition: transform 180ms var(--ease-out);
+      }
+      .switch.on {
+        background: var(--ok);
+      }
+      .switch.on::after {
+        transform: translateX(20px);
+      }
+      .switch:disabled {
+        opacity: 0.6;
+      }
+      .hold {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        min-height: 56px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--brand-soft);
+        color: var(--brand);
+        font-weight: 700;
+        font-size: 15px;
+        transition: transform 160ms var(--ease-out);
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+      .hold:active {
+        transform: scale(0.98);
+      }
+      .hold-fill {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--brand);
+        color: #fff;
+        clip-path: inset(0 100% 0 0);
+        transition: clip-path 200ms var(--ease-out);
+        pointer-events: none;
+      }
+      .hold.holding .hold-fill {
+        clip-path: inset(0 0 0 0);
+        transition: clip-path 1200ms linear;
+      }
+      .hold[aria-disabled="true"] {
+        background: var(--sunk);
+        color: var(--faint);
+      }
+
+      .lay-card {
+        padding: 16px;
+      }
+      .lay-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .lay-top strong {
+        display: block;
+        font-size: 16px;
+      }
+      .lay-top span.who {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .bar {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--sunk);
+        overflow: hidden;
+        margin: 14px 0 8px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--brand);
+        border-radius: 4px;
+      }
+
+      #toaster {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        top: 44px;
+        z-index: 30;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .toast {
+        background: #1c1917;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 11px 14px;
+        border-radius: 12px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        max-width: 100%;
+        line-height: 1.35;
+      }
+      .toast i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4ade80;
+        flex: none;
+      }
+      .toast.bad i {
+        background: #f87171;
+      }
+      .toast.info i {
+        background: #93c5fd;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .view.fwd,
+        .view.back,
+        .backdrop.enter .sheet {
+          animation: fadeIn 150ms ease both;
+        }
+        .line.fresh,
+        .pin-dots.shake {
+          animation: none;
+        }
+        .btn:active,
+        .tile:active,
+        .chip:active,
+        .seg button:active,
+        .key:active,
+        .icon-btn:active,
+        .row-btn:active,
+        .price-btn:active,
+        .check:active,
+        .photo:active,
+        .hit:active,
+        .stepper button:active,
+        .hold:active {
+          transform: none;
+        }
+        .switch::after {
+          transition: none;
+        }
+      }
+
+      .switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: #1c1917;
+        color: #fafaf9;
+        border-radius: 999px;
+        padding: 6px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        font-size: 13px;
+      }
+      .switcher button {
+        border: 0;
+        background: #2e2a27;
+        color: #fff;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        font-size: 18px;
+        line-height: 1;
+      }
+      .switcher span {
+        padding: 0 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .switcher span b {
+        color: #fbbf24;
+      }
+      .vcard {
+        background: var(--brand-soft);
+        color: var(--brand);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 10px 0;
+      }
+      .vcard strong {
+        display: block;
+        font-size: 15px;
+        margin: 2px 0 4px;
+      }
+      .vcard p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--ink);
+      }
+      .stps {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .stp {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        text-align: left;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 10px;
+        background: #fff;
+        box-shadow: 0 0 0 1px var(--line);
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--faint);
+      }
+      .stp span {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--sunk);
+      }
+      .stp.next {
+        color: var(--ink);
+        box-shadow: 0 0 0 2px var(--brand);
+      }
+      .stp.next span {
+        background: var(--brand);
+        color: #fff;
+      }
+      .stp.done {
+        color: var(--muted);
+      }
+      .stp.done span {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .stp[disabled] {
+        cursor: default;
+      }
+      .btn.sm {
+        min-height: 34px;
+        padding: 0 12px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+      .pill {
+        display: inline-block;
+        min-width: 16px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 10px;
+        line-height: 16px;
+      }
+      .badge.uncounted {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .dot-ico.uc {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .banner.neutral-b {
+        background: var(--sunk);
+        color: var(--muted);
+        margin-top: 14px;
+      }
+      .banner.tight {
+        margin: 8px 0 0;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .prog-card {
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .prog-card strong {
+        display: block;
+        font-size: 15px;
+        margin-top: 2px;
+      }
+      .prog-card .note {
+        margin: 0;
+      }
+      .checklist {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .check-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: 0 0 0 1px var(--line);
+        text-align: left;
+      }
+      .check-row[disabled] {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .check-row .num {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--sunk);
+        font-weight: 700;
+        font-size: 13px;
+        flex: none;
+      }
+      .check-row.done .num {
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+      .check-row .row-main strong {
+        display: block;
+        font-size: 14px;
+      }
+      .check-row .row-main span {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .cats {
+        margin: -4px 0 4px 20px;
+        padding-left: 12px;
+        border-left: 2px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cat-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--surface);
+        border-radius: 12px;
+        padding: 8px 8px 8px 12px;
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      .cat-row .row-main strong {
+        font-size: 13px;
+      }
+      .mini-bar {
+        width: 44px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--sunk);
+        overflow: hidden;
+        flex: none;
+      }
+      .mini-bar i {
+        display: block;
+        height: 100%;
+        background: var(--brand);
+      }
+      .zones {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+      .zone {
+        border: 0;
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: 0 0 0 1px var(--line);
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        color: var(--muted);
+      }
+      .zone strong {
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .zone span {
+        font-size: 11px;
+      }
+      .zone.on {
+        box-shadow: 0 0 0 2px var(--brand);
+        color: var(--brand);
+      }
+      .thumb {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: var(--sunk);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: var(--muted);
+        flex: none;
+      }
+      .thumb.has {
+        background: #e7e5e4;
+        color: var(--brand);
+      }
+      .hit {
+        justify-content: flex-start;
+      }
+      .hit .row-main {
+        flex: 1;
+        min-width: 0;
+      }
+      .serial-hit {
+        display: block;
+        color: var(--brand) !important;
+        font-weight: 600;
+      }
+      .chips.pad {
+        padding: 0 16px 10px;
+        margin-top: 0;
+      }
+      .search.flush {
+        margin: 14px 0 10px;
+      }
+      .pcard {
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .photo-box {
+        height: 110px;
+        border-radius: 10px;
+        background: var(--sunk);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        color: var(--faint);
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .photo-box.has {
+        background: linear-gradient(135deg, #d6d3d1, #a8a29e);
+        color: #fff;
+      }
+      .unit-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-top: 6px;
+      }
+      .text-input.sm {
+        min-height: 38px;
+        font-size: 14px;
+      }
+      .fld {
+        display: block;
+        margin-top: 10px;
+      }
+      .fld span {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .attr-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 8px;
+      }
+      .line.unnoted {
+        background: var(--sunk);
+      }
+      .serials {
+        display: grid;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .mini-form {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px dashed var(--line);
+      }
+      .row-2 {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px;
+      }
+      .row-2 .text-input + .text-input {
+        min-width: 0;
+      }
+      .row-2:has(input + input) {
+        grid-template-columns: 1fr 1fr;
+      }
+      .money-input.cost {
+        flex: none;
+        width: 150px;
+        min-height: 38px;
+      }
+      .money-input.cost input {
+        height: 36px;
+        font-size: 14px;
+      }
+      .state h2,
+      #right h2 {
+        font-size: 13px;
+        margin: 0 0 8px;
+      }
+      .st-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .st-table th {
+        text-align: left;
+        color: var(--muted);
+        font-weight: 600;
+        border-bottom: 1px solid var(--line);
+        padding: 4px 2px;
+      }
+      .st-table td {
+        padding: 4px 2px;
+        border-bottom: 1px solid #f0ece6;
+        vertical-align: top;
+      }
+      .st-table td.uc {
+        color: #5b21b6;
+        font-weight: 600;
+      }
+      .st-table td.neg {
+        color: var(--bad);
+        font-weight: 700;
+      }
+      .chg {
+        background: var(--warn-soft);
+      }
+      .faint {
+        color: var(--faint);
+      }
+      ul.plain {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 12px;
+      }
+      ul.plain li {
+        padding: 4px 0;
+        border-bottom: 1px solid #f0ece6;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner">
+      <strong>PROTOTIPO TIRABLE</strong> · Catálogo progresivo, identidad de
+      producto y conteo de Stock · tres variantes (?variant=A|B|C) · no es
+      Velkra de producción
+    </div>
+    <div class="wrap">
+      <aside class="panel" id="left"></aside>
+      <div class="stage">
+        <div class="phone">
+          <div class="screen">
+            <div id="app"></div>
+            <div id="toaster" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <aside class="panel state" id="right"></aside>
+    </div>
+    <div class="switcher" id="switcher"></div>
+    <script>
+      // PROTOTYPE · throwaway. Question: can the Store start from an explicit Opening State
+      // without an up-front inventory, grow the catalog progressively, identify products
+      // by category attributes, and reconcile Stock through Stock Counts?
+      // Three structurally different start-up strategies on one page: ?variant=A|B|C.
+
+      // ---------------------------------------------------------------
+      // Pure domain module: no DOM. Every function takes the domain state
+      // and returns a new one, or throws an Error with a user-facing message.
+      // ---------------------------------------------------------------
+      const Domain = (() => {
+        const clone = (x) => JSON.parse(JSON.stringify(x));
+        const find = (d, id) => d.products.find((p) => p.id === id);
+        const nextId = (d, prefix) => prefix + ++d.seq;
+        const isAdmin = (a) => a.role === "admin";
+        function must(cond, msg) {
+          if (!cond) throw new Error(msg);
+        }
+        function log(d, actor, text) {
+          d.log.unshift({ n: ++d.clock, who: actor.name, text });
+        }
+
+        function resizeUnits(p, n) {
+          const target = Math.max(n, 0);
+          while (p.units.length < target) p.units.push({ serial: null });
+          while (p.units.length > target) {
+            const i = p.units.findIndex((u) => !u.serial);
+            p.units.splice(i >= 0 ? i : p.units.length - 1, 1);
+          }
+        }
+
+        function createProduct(d0, input, actor) {
+          const d = clone(d0);
+          must(
+            input.name && input.name.trim(),
+            "El producto necesita un nombre.",
+          );
+          const cat = d.categories.find((c) => c.id === input.categoryId);
+          must(cat, "Elige una categoría.");
+          const id = nextId(d, "p");
+          const attrs = {};
+          cat.fields.forEach((f) => {
+            if (input.attrs && input.attrs[f]) attrs[f] = input.attrs[f];
+          });
+          const p = {
+            id,
+            name: input.name.trim(),
+            brand: input.brand || "",
+            ref: input.ref || "",
+            color: input.color || "",
+            categoryId: cat.id,
+            attrs,
+            serialized:
+              input.serialized == null ? cat.serialized : !!input.serialized,
+            photo: !!input.photo,
+            stock: null,
+            net: 0,
+            units: [],
+            refPrice:
+              isAdmin(actor) && Number(input.refPrice) > 0
+                ? Number(input.refPrice)
+                : null,
+            cost: null,
+            createdBy: actor.name,
+          };
+          d.products.push(p);
+          d.lastProductId = id;
+          log(
+            d,
+            actor,
+            "Creó «" +
+              p.name +
+              "»: sin contar" +
+              (p.refPrice ? "" : ", sin Reference Price"),
+          );
+          return d;
+        }
+
+        function setReferencePrice(d0, id, price, actor) {
+          must(
+            isAdmin(actor),
+            "Solo la Administradora fija el Reference Price.",
+          );
+          must(Number(price) > 0, "Escribe un precio.");
+          const d = clone(d0);
+          const p = find(d, id);
+          p.refPrice = Number(price);
+          log(d, actor, "Fijó el Reference Price de «" + p.name + "»");
+          return d;
+        }
+
+        function setSerial(d0, id, idx, serial, actor) {
+          must(serial && serial.trim(), "Escribe el serial.");
+          const d = clone(d0);
+          const p = find(d, id);
+          must(
+            !d.products.some((q) =>
+              q.units.some((u) => u.serial === serial.trim()),
+            ),
+            "Ese serial ya existe.",
+          );
+          p.units[idx].serial = serial.trim();
+          log(
+            d,
+            actor,
+            "Registró el serial " + serial.trim() + " de «" + p.name + "»",
+          );
+          return d;
+        }
+
+        // A draft line captures the recorded Stock at the moment it is noted.
+        function noteLine(d, productId, qty) {
+          const p = find(d, productId);
+          return {
+            productId,
+            counted: qty,
+            recorded: p.stock,
+            netAtNote: p.net,
+          };
+        }
+
+        function applyLine(d, l) {
+          const p = find(d, l.productId);
+          // Movements between noting and confirming (Sales, Purchases) still count.
+          const stock = l.counted + (p.net - l.netAtNote);
+          if (p.serialized) resizeUnits(p, stock);
+          p.stock = stock;
+          l.status = "applied";
+          l.result = stock;
+        }
+
+        function recordCount(d0, scope, lines, actor) {
+          must(lines.length, "Anota al menos un producto.");
+          const d = clone(d0);
+          const count = {
+            id: nextId(d, "c"),
+            scope,
+            by: actor.name,
+            byRole: actor.role,
+            status: "proposed",
+            lines: lines.map((l) =>
+              Object.assign({}, l, {
+                status:
+                  l.recorded !== null && l.counted === l.recorded
+                    ? "match"
+                    : "proposed",
+                reason: "",
+              }),
+            ),
+          };
+          d.counts.push(count);
+          const diffs = count.lines.filter(
+            (l) => l.status === "proposed",
+          ).length;
+          if (isAdmin(actor)) {
+            count.lines
+              .filter((l) => l.status === "proposed")
+              .forEach((l) => applyLine(d, l));
+            count.status = "confirmed";
+            log(
+              d,
+              actor,
+              "Contó «" +
+                scope +
+                "»: " +
+                diffs +
+                " ajustes aplicados al instante",
+            );
+          } else {
+            if (!diffs) count.status = "confirmed";
+            log(
+              d,
+              actor,
+              "Registró el conteo «" +
+                scope +
+                "»: " +
+                diffs +
+                " ajustes propuestos",
+            );
+          }
+          return d;
+        }
+
+        function confirmCount(d0, countId, actor) {
+          must(isAdmin(actor), "Solo la Administradora confirma ajustes.");
+          const d = clone(d0);
+          const c = d.counts.find((x) => x.id === countId);
+          const pending = c.lines.filter((l) => l.status === "proposed");
+          pending.forEach((l) => applyLine(d, l));
+          c.status = "confirmed";
+          log(
+            d,
+            actor,
+            "Confirmó el conteo «" +
+              c.scope +
+              "»: " +
+              pending.length +
+              " ajustes",
+          );
+          return d;
+        }
+
+        function discardLine(d0, countId, idx, reason, actor) {
+          must(isAdmin(actor), "Solo la Administradora descarta ajustes.");
+          must(reason && reason.trim(), "Escribe la razón para descartar.");
+          const d = clone(d0);
+          const c = d.counts.find((x) => x.id === countId);
+          const l = c.lines[idx];
+          l.status = "discarded";
+          l.reason = reason.trim();
+          if (!c.lines.some((x) => x.status === "proposed"))
+            c.status = "confirmed";
+          log(
+            d,
+            actor,
+            "Descartó el ajuste de «" +
+              find(d, l.productId).name +
+              "»: " +
+              l.reason,
+          );
+          return d;
+        }
+
+        function receivePurchase(d0, supplier, lines, actor) {
+          must(supplier, "Elige el proveedor.");
+          must(lines.length, "Agrega al menos un producto.");
+          if (isAdmin(actor))
+            must(
+              lines.every((l) => Number(l.cost) > 0),
+              "Escribe el costo unitario de cada producto.",
+            );
+          const d = clone(d0);
+          const r = {
+            id: nextId(d, "r"),
+            supplier,
+            by: actor.name,
+            pendingCosts: !isAdmin(actor),
+            lines: [],
+          };
+          lines.forEach((l) => {
+            const p = find(d, l.productId);
+            const bornHere = l.isNew && p.stock === null && p.net === 0;
+            const stayedUncounted = p.stock === null && !bornHere;
+            if (bornHere) p.stock = 0;
+            p.net += l.qty;
+            if (p.stock !== null) p.stock += l.qty;
+            const cost = isAdmin(actor) ? Number(l.cost) : null;
+            if (p.serialized)
+              (l.serials || [])
+                .slice(0, l.qty)
+                .concat(
+                  Array(Math.max(0, l.qty - (l.serials || []).length)).fill(""),
+                )
+                .forEach((s) =>
+                  p.units.push({ serial: s ? s.trim() : null, cost }),
+                );
+            if (cost) p.cost = weighted(p, cost, l.qty);
+            r.lines.push({
+              productId: p.id,
+              qty: l.qty,
+              cost,
+              bornHere,
+              stayedUncounted,
+            });
+          });
+          d.purchases.push(r);
+          d.lastPurchaseId = r.id;
+          log(
+            d,
+            actor,
+            "Recibió compra de " +
+              supplier +
+              ": " +
+              lines.reduce((a, l) => a + l.qty, 0) +
+              " unidades" +
+              (r.pendingCosts ? ", pendiente de costos" : ""),
+          );
+          return d;
+        }
+
+        function weighted(p, cost, qty) {
+          const before = Math.max((p.stock || 0) - qty, 0);
+          if (p.cost == null || before === 0) return cost;
+          return Math.round((p.cost * before + cost * qty) / (before + qty));
+        }
+
+        function completeCosts(d0, purchaseId, costs, actor) {
+          must(isAdmin(actor), "Solo la Administradora completa costos.");
+          const d = clone(d0);
+          const r = d.purchases.find((x) => x.id === purchaseId);
+          must(
+            r.lines.every((l) => Number(costs[l.productId]) > 0),
+            "Falta el costo de algún producto.",
+          );
+          r.lines.forEach((l) => {
+            const p = find(d, l.productId);
+            l.cost = Number(costs[l.productId]);
+            p.cost = weighted(p, l.cost, l.qty);
+            p.units.forEach((u) => {
+              if (u.cost == null) u.cost = l.cost;
+            });
+          });
+          r.pendingCosts = false;
+          d.sales
+            .filter(
+              (s) =>
+                s.costUnknown &&
+                r.lines.some((l) => l.productId === s.productId),
+            )
+            .forEach((s) => {
+              s.costUnknown = false;
+            });
+          log(d, actor, "Completó los costos de la compra de " + r.supplier);
+          return d;
+        }
+
+        function recordSale(d0, productId, actor, opts) {
+          opts = opts || {};
+          const d = clone(d0);
+          const p = find(d, productId);
+          must(
+            p.refPrice,
+            "«" +
+              p.name +
+              "» no tiene Reference Price: la Administradora debe fijarlo o autorizar el precio.",
+          );
+          let serial = null;
+          if (p.serialized) {
+            serial = (opts.serial || "").trim();
+            must(
+              serial,
+              "Es serializado: registra el serial de la unidad antes de confirmar la Sale.",
+            );
+            let i = p.units.findIndex((u) => u.serial === serial);
+            if (i < 0) {
+              const pending = p.units.findIndex((u) => !u.serial);
+              must(
+                pending >= 0 || p.stock === null,
+                "Ese serial no está en el Stock de «" + p.name + "».",
+              );
+            }
+            if (i < 0) i = p.units.findIndex((u) => !u.serial);
+            if (i >= 0) p.units.splice(i, 1);
+          }
+          const wasUncounted = p.stock === null;
+          p.net -= 1;
+          if (p.stock !== null) p.stock -= 1;
+          d.sales.push({
+            id: nextId(d, "s"),
+            productId,
+            by: actor.name,
+            device: opts.device || "Este teléfono",
+            serial,
+            uncounted: wasUncounted,
+            costUnknown: p.cost == null,
+          });
+          log(
+            d,
+            actor,
+            "Vendió 1 «" +
+              p.name +
+              "»" +
+              (serial ? " (" + serial + ")" : "") +
+              (opts.device ? " en " + opts.device : "") +
+              (wasUncounted
+                ? ": sigue sin contar"
+                : p.stock < 0
+                  ? ": Stock " + p.stock
+                  : ""),
+          );
+          return d;
+        }
+
+        function setOpeningCash(d0, cash, actor) {
+          must(isAdmin(actor), "Solo la Administradora registra el arranque.");
+          must(
+            !d0.opening.confirmed,
+            "El arranque ya se confirmó: se corrige solo con correcciones ordinarias.",
+          );
+          const d = clone(d0);
+          d.opening.cash = Number(cash) || 0;
+          return d;
+        }
+        function addOpening(d0, kind, item, actor) {
+          must(isAdmin(actor), "Solo la Administradora registra el arranque.");
+          must(
+            !d0.opening.confirmed,
+            "El arranque ya se confirmó: se corrige solo con correcciones ordinarias.",
+          );
+          const d = clone(d0);
+          if (kind === "layaways")
+            must(
+              item.customer && item.productId && Number(item.price) > 0,
+              "Completa cliente, producto y precio.",
+            );
+          if (kind === "payables")
+            must(
+              item.supplier && Number(item.balance) > 0,
+              "Completa proveedor y saldo.",
+            );
+          if (kind === "advances")
+            must(
+              item.supplier && Number(item.amount) > 0,
+              "Completa proveedor y monto.",
+            );
+          d.opening[kind].push(item);
+          const label = {
+            layaways: "un separado de " + item.customer,
+            payables: "una cuenta por pagar a " + item.supplier,
+            advances: "un anticipo a " + item.supplier,
+          }[kind];
+          log(d, actor, "Cargó al arranque " + label);
+          return d;
+        }
+        function setOpeningCost(d0, id, cost, actor) {
+          must(isAdmin(actor), "Solo la Administradora ve y carga costos.");
+          must(
+            !d0.opening.confirmed,
+            "El arranque ya se confirmó: el costo llega con la próxima compra.",
+          );
+          const d = clone(d0);
+          find(d, id).cost = Number(cost) > 0 ? Number(cost) : null;
+          return d;
+        }
+        function confirmOpening(d0, actor) {
+          must(isAdmin(actor), "Solo la Administradora confirma el arranque.");
+          must(!d0.opening.confirmed, "El arranque ya se confirmó.");
+          must(
+            d0.opening.cash != null,
+            "Cuenta el efectivo en caja antes de confirmar.",
+          );
+          const d = clone(d0);
+          const counted = d.products.filter((p) => p.stock !== null).length;
+          d.opening.confirmed = true;
+          d.opening.summary = {
+            counted,
+            uncounted: d.products.length - counted,
+            withCost: d.products.filter(
+              (p) => p.stock !== null && p.cost != null,
+            ).length,
+          };
+          log(
+            d,
+            actor,
+            "Confirmó el arranque: " +
+              counted +
+              " productos contados, " +
+              (d.products.length - counted) +
+              " quedan sin contar",
+          );
+          return d;
+        }
+
+        function reviewList(d) {
+          const items = [];
+          d.counts
+            .filter((c) => c.status === "proposed")
+            .forEach((c) =>
+              items.push({
+                kind: "count",
+                id: c.id,
+                title: "Conteo «" + c.scope + "»",
+                sub:
+                  c.by +
+                  " · " +
+                  c.lines.filter((l) => l.status === "proposed").length +
+                  " ajustes propuestos",
+              }),
+            );
+          d.products
+            .filter((p) => p.stock !== null && p.stock < 0)
+            .forEach((p) =>
+              items.push({
+                kind: "negative",
+                id: p.id,
+                title: "Stock negativo: " + p.name,
+                sub: "Stock " + p.stock + " · cuéntalo o ajústalo",
+              }),
+            );
+          d.purchases
+            .filter((r) => r.pendingCosts)
+            .forEach((r) =>
+              items.push({
+                kind: "costs",
+                id: r.id,
+                title: "Compra pendiente de costos",
+                sub: r.supplier + " · recibida por " + r.by,
+              }),
+            );
+          d.products
+            .filter((p) => p.refPrice == null)
+            .forEach((p) =>
+              items.push({
+                kind: "price",
+                id: p.id,
+                title: "Sin Reference Price: " + p.name,
+                sub: "Creado por " + p.createdBy,
+              }),
+            );
+          return items;
+        }
+
+        return {
+          find,
+          noteLine,
+          createProduct,
+          setReferencePrice,
+          setSerial,
+          recordCount,
+          confirmCount,
+          discardLine,
+          receivePurchase,
+          completeCosts,
+          recordSale,
+          setOpeningCash,
+          addOpening,
+          setOpeningCost,
+          confirmOpening,
+          reviewList,
+        };
+      })();
+
+      // ---------------------------------------------------------------
+      // Seed data
+      // ---------------------------------------------------------------
+      const CATEGORIES = [
+        {
+          id: "neveras",
+          name: "Neveras",
+          serialized: true,
+          fields: ["Capacidad (L)", "Tipo"],
+        },
+        {
+          id: "lavadoras",
+          name: "Lavadoras",
+          serialized: true,
+          fields: ["Capacidad (kg)", "Carga"],
+        },
+        {
+          id: "tv",
+          name: "Televisores",
+          serialized: true,
+          fields: ["Pulgadas"],
+        },
+        {
+          id: "salas",
+          name: "Salas y comedores",
+          serialized: false,
+          fields: ["Medidas", "Material", "Puestos"],
+        },
+        {
+          id: "colchones",
+          name: "Colchones",
+          serialized: false,
+          fields: ["Medidas", "Firmeza"],
+        },
+        {
+          id: "pequenos",
+          name: "Pequeños electrodomésticos",
+          serialized: false,
+          fields: ["Potencia"],
+        },
+      ];
+      const SUPPLIERS = [
+        "Distribuidora Andina",
+        "Muebles Nativa",
+        "Importadora Sol",
+      ];
+      const ZONES = ["Exhibición", "Bodega", "Segundo piso"];
+      const ACTORS = {
+        seller: { role: "seller", name: "Camilo" },
+        admin: { role: "admin", name: "Marta" },
+      };
+
+      function P(o) {
+        return Object.assign(
+          {
+            brand: "",
+            ref: "",
+            color: "",
+            attrs: {},
+            photo: false,
+            serialized: false,
+            stock: null,
+            net: 0,
+            units: [],
+            refPrice: null,
+            cost: null,
+            createdBy: "Marta",
+          },
+          o,
+        );
+      }
+      function seed(opts) {
+        opts = opts || {};
+        return {
+          seq: 0,
+          clock: 0,
+          categories: CATEGORIES,
+          products: [
+            P({
+              id: "haceb260",
+              name: "Nevera Haceb 260 L gris",
+              brand: "Haceb",
+              ref: "HNF-260G",
+              color: "Gris",
+              categoryId: "neveras",
+              serialized: true,
+              attrs: { "Capacidad (L)": "260", Tipo: "No frost" },
+              refPrice: 1690000,
+            }),
+            P({
+              id: "lg300",
+              name: "Nevera LG 300 L plateada",
+              brand: "LG",
+              ref: "GT32BPP",
+              color: "Plateada",
+              categoryId: "neveras",
+              serialized: true,
+              attrs: { "Capacidad (L)": "300", Tipo: "No frost" },
+              stock: 2,
+              units: [{ serial: "LG300-4412" }, { serial: "LG300-4415" }],
+              refPrice: 1850000,
+            }),
+            P({
+              id: "wa17",
+              name: "Lavadora Samsung 17 kg blanca",
+              brand: "Samsung",
+              ref: "WA17T",
+              color: "Blanca",
+              categoryId: "lavadoras",
+              serialized: true,
+              attrs: { "Capacidad (kg)": "17", Carga: "Superior" },
+              refPrice: 1590000,
+            }),
+            P({
+              id: "tv50",
+              name: "Televisor Samsung 50 pulg.",
+              brand: "Samsung",
+              ref: "UN50CU7000",
+              color: "Negro",
+              categoryId: "tv",
+              serialized: true,
+              attrs: { Pulgadas: "50" },
+              stock: 3,
+              units: [
+                { serial: "TV50-0091" },
+                { serial: "TV50-0093" },
+                { serial: null },
+              ],
+              refPrice: 1650000,
+            }),
+            P({
+              id: "salaGris",
+              name: "Sala en L gris 5 puestos",
+              brand: "Muebles Nativa",
+              ref: "SL-5",
+              color: "Gris",
+              categoryId: "salas",
+              attrs: {
+                Medidas: "280 × 180 cm",
+                Material: "Tela antifluido",
+                Puestos: "5",
+              },
+              photo: true,
+              stock: 1,
+              refPrice: 2390000,
+            }),
+            P({
+              id: "salaBeige",
+              name: "Sala en L beige 5 puestos",
+              brand: "Muebles Nativa",
+              ref: "SL-5",
+              color: "Beige",
+              categoryId: "salas",
+              attrs: {
+                Medidas: "280 × 180 cm",
+                Material: "Tela antifluido",
+                Puestos: "5",
+              },
+              photo: true,
+              refPrice: 2390000,
+            }),
+            P({
+              id: "colchon",
+              name: "Colchón doble Romance",
+              brand: "Romance",
+              ref: "RM-D140",
+              color: "Blanco",
+              categoryId: "colchones",
+              attrs: { Medidas: "140 × 190 cm", Firmeza: "Media" },
+              stock: 4,
+              refPrice: 890000,
+            }),
+            P({
+              id: "licuadora",
+              name: "Licuadora Oster 10 vel.",
+              brand: "Oster",
+              ref: "BLSTMG",
+              color: "Negra",
+              categoryId: "pequenos",
+              attrs: { Potencia: "600 W" },
+              stock: 6,
+              refPrice: 180000,
+              cost: 121000,
+            }),
+            P({
+              id: "comedor4",
+              name: "Comedor 4 puestos nogal",
+              color: "Nogal",
+              categoryId: "salas",
+              attrs: { Puestos: "4" },
+              createdBy: "Camilo",
+            }),
+          ],
+          counts: [],
+          purchases: [],
+          sales: [],
+          log: [],
+          opening: opts.confirmed
+            ? {
+                confirmed: true,
+                cash: 850000,
+                layaways: [
+                  {
+                    customer: "Rosa Díaz",
+                    productId: "salaBeige",
+                    price: 2300000,
+                    paid: 900000,
+                  },
+                ],
+                payables: [
+                  {
+                    supplier: "Muebles Nativa",
+                    balance: 3200000,
+                    due: "2027-01-20",
+                  },
+                ],
+                advances: [],
+                summary: { counted: 5, uncounted: 4, withCost: 1 },
+              }
+            : {
+                confirmed: false,
+                cash: null,
+                layaways: [],
+                payables: [],
+                advances: [],
+              },
+        };
+      }
+
+      // ---------------------------------------------------------------
+      // Page shell (throwaway)
+      // ---------------------------------------------------------------
+      const VARIANTS = {
+        A: {
+          name: "Lista de arranque",
+          note: "Un checklist guiado: efectivo → separados → cuentas → Stock por categoría → confirmar. Después del arranque se sigue contando categoría por categoría.",
+        },
+        B: {
+          name: "Sobre la marcha",
+          note: "El arranque solo pide efectivo, separados y cuentas. El catálogo crece desde compras, ventas y conteos sueltos; el inicio sugiere qué contar según la actividad.",
+        },
+        C: {
+          name: "Recorrido de bodega",
+          note: "El conteo es la puerta de entrada: se elige una zona y se cuenta en continuo, creando los productos que falten sin salir del conteo.",
+        },
+      };
+      const VKEYS = Object.keys(VARIANTS);
+      const urlVariant = new URLSearchParams(location.search).get("variant");
+
+      const ICONS = {
+        plus: "M12 5v14M5 12h14",
+        minus: "M5 12h14",
+        back: "M15 18l-6-6 6-6",
+        chev: "M9 6l6 6-6 6",
+        x: "M18 6L6 18M6 6l12 12",
+        check: "M5 13l4 4L19 7",
+        home: "M3 11l9-8 9 8M5 9v12h14V9",
+        search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
+        camera:
+          "M4 7h4l2-3h4l2 3h4v13H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+        truck:
+          "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+        alert:
+          "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+        box: "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+        list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+        clip: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12l2 2 4-4",
+        tag: "M3 12V3h9l9 9-9 9zM7.5 7.5h.01",
+        copy: "M8 8h12v12H8zM4 16V4h12",
+        map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
+        lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+        cart: "M3 4h2l3 12h11l2-8H7M9 20h.01M18 20h.01",
+        wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2",
+      };
+      function icon(n, size) {
+        size = size || 20;
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+      }
+      function cop(n) {
+        return new Intl.NumberFormat("es-CO", {
+          style: "currency",
+          currency: "COP",
+          maximumFractionDigits: 0,
+        }).format(n || 0);
+      }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      }
+      function digits(v) {
+        return String(v == null ? "" : v).replace(/\D/g, "");
+      }
+
+      function freshUi(variant) {
+        return {
+          variant,
+          role: "seller",
+          screen: "home",
+          stack: [],
+          params: {},
+          q: "",
+          filter: "all",
+          zone: ZONES[0],
+          form: null,
+          count: null,
+          purchase: null,
+          sheet: null,
+          inputs: {},
+          opDraft: { layaway: {}, payable: {}, advance: {} },
+          changed: [],
+          scenario: null,
+          step: 0,
+          dir: "fwd",
+        };
+      }
+      let S = {
+        d: seed(),
+        ui: freshUi(VKEYS.includes(urlVariant) ? urlVariant : "A"),
+      };
+      const actor = () => ACTORS[S.ui.role];
+      const isAdmin = () => S.ui.role === "admin";
+      const prod = (id) => Domain.find(S.d, id);
+      const cat = (id) => CATEGORIES.find((c) => c.id === id);
+
+      // ---------- small view helpers ----------
+      function stockBadge(p) {
+        if (p.stock === null)
+          return `<span class="badge uncounted">Sin contar</span>`;
+        if (p.stock < 0)
+          return `<span class="badge bad">Stock ${p.stock}</span>`;
+        return `<span class="badge ${p.stock ? "neutral" : "warn"}">${p.stock} en Stock</span>`;
+      }
+      function priceBadge(p) {
+        return p.refPrice == null
+          ? `<span class="badge warn">Sin precio</span>`
+          : "";
+      }
+      function pendingSerials(p) {
+        return p.serialized ? p.units.filter((u) => !u.serial).length : 0;
+      }
+      function idLine(p) {
+        return (
+          [p.brand, p.ref, p.color].filter(Boolean).map(esc).join(" · ") ||
+          "Sin marca ni referencia"
+        );
+      }
+      function head(title, sub, backable) {
+        return `<div class="flow-head">${backable === false ? "<span></span>" : `<button class="icon-btn" data-act="BACK" aria-label="Volver">${icon("back")}</button>`}
+      <div class="flow-title"><strong>${esc(title)}</strong>${sub ? `<span>${esc(sub)}</span>` : ""}</div><span></span></div>`;
+      }
+      function status() {
+        return `<div class="status"><span>9:41</span><span class="sync off"><i></i>Sin conexión</span><span>${isAdmin() ? "Marta · Admin." : "Camilo · Vendedor"}</span></div>`;
+      }
+      function nav() {
+        const n = Domain.reviewList(S.d).length;
+        const tab = (scr, ic, label, extra) =>
+          `<button class="${S.ui.screen === scr ? "on" : ""}" data-act="TAB" data-value="${scr}">${icon(ic, 22)}<span>${label}${extra || ""}</span></button>`;
+        return `<nav class="nav">${tab("home", "home", "Inicio")}${tab("catalog", "list", "Catálogo")}${tab("purchase", "truck", "Recibir")}${isAdmin() ? tab("review", "clip", "Revisión", n ? ` <b class="pill">${n}</b>` : "") : ""}</nav>`;
+      }
+      function counted() {
+        const all = S.d.products;
+        return {
+          n: all.filter((p) => p.stock !== null).length,
+          total: all.length,
+        };
+      }
+      function progressCard(label) {
+        const c = counted();
+        const pct = Math.round((c.n / c.total) * 100);
+        return `<div class="card prog-card"><div class="lay-top"><div><span class="eyebrow">${label}</span><strong>${c.n} de ${c.total} productos contados</strong></div><span class="badge uncounted">${c.total - c.n} sin contar</span></div><div class="bar"><i style="width:${pct}%"></i></div><p class="note">Sin contar no es cero: esos productos se venden y su primer conteo fija el Stock.</p></div>`;
+      }
+      function openingCard() {
+        const o = S.d.opening;
+        if (o.confirmed)
+          return `<button class="row-btn" data-act="GO" data-value="opening"><span class="dot-ico in">${icon("check", 18)}</span><span class="row-main"><strong>Arranque confirmado</strong><span>${o.summary.counted} contados · ${o.summary.uncounted} quedaron sin contar</span></span>${icon("chev", 18)}</button>`;
+        return `<button class="row-btn" data-act="GO" data-value="opening"><span class="dot-ico out">${icon("wallet", 18)}</span><span class="row-main"><strong>Arranque pendiente</strong><span>Efectivo, separados y cuentas · el Stock no es obligatorio</span></span>${icon("chev", 18)}</button>`;
+      }
+
+      // ---------- Variant homes ----------
+      function homeA() {
+        const o = S.d.opening;
+        const cats = CATEGORIES.map((c) => {
+          const ps = S.d.products.filter((p) => p.categoryId === c.id);
+          const n = ps.filter((p) => p.stock !== null).length;
+          return `<div class="cat-row"><div class="row-main"><strong>${esc(c.name)}</strong><span>${n} de ${ps.length} contados</span></div>
+        <div class="mini-bar"><i style="width:${ps.length ? (n / ps.length) * 100 : 0}%"></i></div>
+        <button class="btn secondary sm" data-act="START_COUNT" data-value="cat:${c.id}">Contar</button></div>`;
+        }).join("");
+        const step = (
+          done,
+          n,
+          title,
+          sub,
+          act,
+          value,
+          adminOnly,
+        ) => `<button class="check-row ${done ? "done" : ""}" data-act="${act}" data-value="${value || ""}" ${adminOnly && !isAdmin() ? "disabled" : ""}>
+        <span class="num">${done ? icon("check", 16) : n}</span><span class="row-main"><strong>${title}</strong><span>${sub}</span></span>${adminOnly && !isAdmin() ? icon("lock", 16) : icon("chev", 18)}</button>`;
+        return `<div class="home-head"><div><div class="eyebrow">${o.confirmed ? "Arranque confirmado" : "Arranque de Velkra"}</div><h1>Lista de arranque</h1></div><div class="avatar">${isAdmin() ? "M" : "C"}</div></div>
+      <div class="body">
+        ${o.confirmed ? `<div class="banner ok">${icon("check", 18)}<span>Arranque confirmado. Lo que no se contó quedó <b>sin contar</b>; sigue contando por categoría cuando puedas.</span></div>` : ""}
+        <div class="checklist">
+          ${step(o.cash != null, 1, "Efectivo en caja", o.cash != null ? cop(o.cash) : "Pendiente", "GO", "opening", true)}
+          ${step(o.layaways.length > 0, 2, "Separados activos", o.layaways.length + " cargados", "GO", "opening", true)}
+          ${step(o.payables.length + o.advances.length > 0, 3, "Cuentas por pagar y anticipos", o.payables.length + " cuentas · " + o.advances.length + " anticipos", "GO", "opening", true)}
+          <div class="check-row static ${counted().n ? "done" : ""}"><span class="num">${counted().n ? icon("check", 16) : 4}</span><span class="row-main"><strong>Stock por categoría</strong><span>Cuenta las que puedas hoy; el resto queda sin contar</span></span></div>
+          <div class="cats">${cats}</div>
+          ${o.confirmed ? "" : step(false, 5, "Confirmar arranque", "Se confirma una sola vez", "GO", "opening", true)}
+        </div>
+      </div>`;
+      }
+      function suggestions() {
+        const act = (p) => {
+          const sold = S.d.sales.filter((s) => s.productId === p.id).length;
+          const rec = S.d.purchases.some((r) =>
+            r.lines.some((l) => l.productId === p.id),
+          );
+          return sold
+            ? { w: 3, why: "Se vendió " + sold + " sin contar" }
+            : rec
+              ? { w: 2, why: "Recibió una compra sin contar" }
+              : p.createdBy === "Camilo"
+                ? { w: 1, why: "Creado en tienda" }
+                : { w: 0, why: "Nunca contado" };
+        };
+        return S.d.products
+          .filter((p) => p.stock === null)
+          .map((p) => ({ p, a: act(p) }))
+          .sort((x, y) => y.a.w - x.a.w);
+      }
+      function homeB() {
+        const sug = suggestions();
+        const neg = S.d.products.filter((p) => p.stock !== null && p.stock < 0);
+        return `<div class="home-head"><div><div class="eyebrow">Hoy</div><h1>Velkra</h1></div><div class="avatar">${isAdmin() ? "M" : "C"}</div></div>
+      <div class="body">
+        ${isAdmin() ? openingCard() : ""}
+        ${progressCard("Catálogo")}
+        <div class="tiles">
+          <button class="tile" data-act="GO" data-value="purchase">${icon("truck", 24)}Recibir compra</button>
+          <button class="tile" data-act="START_COUNT" data-value="free">${icon("clip", 24)}Contar</button>
+          <button class="tile" data-act="NEW_PRODUCT">${icon("plus", 24)}Producto</button>
+        </div>
+        ${neg.map((p) => `<button class="row-btn" data-act="START_COUNT" data-value="one:${p.id}"><span class="dot-ico out">${icon("alert", 18)}</span><span class="row-main"><strong>${esc(p.name)}</strong><span>Stock ${p.stock}: conviene contarlo</span></span><span class="btn secondary sm">Contar</span></button>`).join("")}
+        <h3 class="section-title">Conviene contar</h3>
+        ${
+          sug.length
+            ? sug
+                .slice(0, 5)
+                .map(
+                  ({ p, a }) =>
+                    `<button class="row-btn" data-act="START_COUNT" data-value="one:${p.id}"><span class="dot-ico uc">${icon("box", 18)}</span><span class="row-main"><strong>${esc(p.name)}</strong><span>${a.why}</span></span><span class="btn secondary sm">Contar</span></button>`,
+                )
+                .join("")
+            : `<div class="empty">Todo el catálogo está contado.</div>`
+        }
+        ${sug.length > 1 ? `<button class="btn ghost block" data-act="START_COUNT" data-value="sug">Contar los ${Math.min(sug.length, 5)} sugeridos juntos</button>` : ""}
+      </div>`;
+      }
+      function homeC() {
+        const zc = (z) => S.d.counts.filter((c) => c.scope === z);
+        return `<div class="home-head"><div><div class="eyebrow">Recorrido</div><h1>Contar por zonas</h1></div><div class="avatar">${isAdmin() ? "M" : "C"}</div></div>
+      <div class="body">
+        ${isAdmin() ? openingCard() : ""}
+        <div class="zones">${ZONES.map((z) => {
+          const cs = zc(z);
+          const last = cs[cs.length - 1];
+          return `<button class="zone ${S.ui.zone === z ? "on" : ""}" data-act="ZONE" data-value="${z}">${icon("map", 20)}<strong>${z}</strong><span>${last ? (last.status === "proposed" ? "Conteo en revisión" : "Contada") : "Sin recorrer"}</span></button>`;
+        }).join("")}</div>
+        <button class="btn primary xl" data-act="START_COUNT" data-value="zone:${S.ui.zone}">${icon("clip", 22)} Empezar recorrido en ${S.ui.zone}</button>
+        <p class="note">Busca o crea cada producto que encuentres y anota cuántos hay. No hace falta tener el catálogo listo antes.</p>
+        ${progressCard("Lo contado hasta hoy")}
+        <h3 class="section-title">Recorridos</h3>
+        ${
+          S.d.counts.length
+            ? S.d.counts
+                .slice()
+                .reverse()
+                .map(
+                  (c) =>
+                    `<div class="row-btn"><span class="dot-ico ${c.status === "proposed" ? "out" : "in"}">${icon(c.status === "proposed" ? "clip" : "check", 18)}</span><span class="row-main"><strong>${esc(c.scope)}</strong><span>${esc(c.by)} · ${c.lines.length} productos · ${c.status === "proposed" ? "en revisión" : "confirmado"}</span></span></div>`,
+                )
+                .join("")
+            : `<div class="empty">Aún no hay recorridos.</div>`
+        }
+      </div>`;
+      }
+
+      // ---------- Shared screens ----------
+      function matches(p, q) {
+        if (!q) return true;
+        const hay = [p.name, p.brand, p.ref, p.color, cat(p.categoryId).name]
+          .concat(p.units.map((u) => u.serial || ""))
+          .concat(
+            S.d.sales
+              .filter((s) => s.productId === p.id)
+              .map((s) => s.serial || ""),
+          )
+          .join(" ")
+          .toLowerCase();
+        return q
+          .toLowerCase()
+          .split(/\s+/)
+          .every((w) => hay.includes(w));
+      }
+      function productRow(p, act, value, trailing) {
+        const serialHit =
+          S.ui.q &&
+          p.serialized &&
+          [
+            ...p.units.map((u) => u.serial),
+            ...S.d.sales
+              .filter((s) => s.productId === p.id)
+              .map((s) => s.serial),
+          ].find((s) => s && s.toLowerCase().includes(S.ui.q.toLowerCase()));
+        const sold = serialHit && S.d.sales.find((s) => s.serial === serialHit);
+        return `<button class="hit" data-act="${act}" data-value="${value}">
+      <span class="thumb ${p.photo ? "has" : ""}">${p.photo ? icon("camera", 16) : esc(cat(p.categoryId).name[0])}</span>
+      <span class="row-main"><strong>${esc(p.name)}</strong><small>${idLine(p)}</small>
+      ${serialHit ? `<small class="serial-hit">Serial ${esc(serialHit)}${sold ? " · vendido por " + esc(sold.by) : " · en Stock"}</small>` : ""}
+      <span class="line-badges">${stockBadge(p)}${priceBadge(p)}${pendingSerials(p) ? `<span class="badge neutral">${pendingSerials(p)} serial pendiente</span>` : ""}</span></span>${trailing || ""}</button>`;
+      }
+      function catalogScreen() {
+        const f = S.ui.filter;
+        const list = S.d.products.filter(
+          (p) =>
+            matches(p, S.ui.q) &&
+            (f === "all" ||
+              (f === "uncounted" && p.stock === null) ||
+              (f === "noprice" && p.refPrice == null)),
+        );
+        return `${head("Catálogo", S.d.products.length + " productos", false)}
+      <label class="search">${icon("search")}<input data-in="Q" data-key="q" placeholder="Nombre, marca, referencia o serial" value="${esc(S.ui.q)}" /></label>
+      <div class="chips pad">${[
+        ["all", "Todos"],
+        ["uncounted", "Sin contar"],
+        ["noprice", "Sin precio"],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button class="chip ${f === k ? "on" : ""}" data-act="FILTER" data-value="${k}">${l}</button>`,
+        )
+        .join("")}</div>
+      <div class="body"><div class="hits">${list.map((p) => productRow(p, "OPEN_PRODUCT", p.id)).join("") || `<div class="empty">Nada coincide.</div>`}</div>
+      <button class="btn secondary block" data-act="NEW_PRODUCT">${icon("plus")} Nuevo producto</button></div>`;
+      }
+
+      function productScreen() {
+        const p = prod(S.ui.params.id);
+        const c = cat(p.categoryId);
+        const sales = S.d.sales.filter((s) => s.productId === p.id).length;
+        return `${head(p.name, c.name)}
+      <div class="body">
+        <div class="card pcard">
+          <div class="photo-box ${p.photo ? "has" : ""}">${p.photo ? icon("camera", 28) + "<span>Foto del producto</span>" : "<span>Sin foto</span>"}</div>
+          <div class="kv"><span>Marca</span><strong>${esc(p.brand) || "—"}</strong></div>
+          <div class="kv"><span>Referencia</span><strong>${esc(p.ref) || "—"}</strong></div>
+          <div class="kv"><span>Color</span><strong>${esc(p.color) || "—"}</strong></div>
+          ${c.fields.map((f) => `<div class="kv"><span>${esc(f)}</span><strong>${esc(p.attrs[f]) || "—"}</strong></div>`).join("")}
+          <div class="kv"><span>Serializado</span><strong>${p.serialized ? "Sí" : "No"}</strong></div>
+        </div>
+        <div class="card pcard">
+          <div class="kv big"><span>Stock</span>${stockBadge(p)}</div>
+          ${p.stock === null ? `<div class="banner info">${icon("box", 18)}<span>Stock desconocido, no cero. Se puede vender${sales ? ` (ya van ${sales})` : ""}; el primer conteo confirmado fija el Stock.</span></div>` : ""}
+          ${p.stock !== null && p.stock < 0 ? `<div class="banner bad">${icon("alert", 18)}<span>Se vendió más de lo registrado. Está en la Review List: cuéntalo para resolverlo.</span></div>` : ""}
+          <div class="kv"><span>Reference Price</span><strong>${p.refPrice ? cop(p.refPrice) : `<span class="badge warn">Sin precio</span>`}</strong></div>
+          ${
+            isAdmin()
+              ? `<div class="price-edit"><div class="money-input"><span>$</span><input inputmode="numeric" data-in="INPUT" data-field="price:${p.id}" data-key="price" value="${esc(S.ui.inputs["price:" + p.id] || "")}" placeholder="${p.refPrice ? "Cambiar precio" : "Fijar precio"}" /></div><button class="btn primary" data-act="SET_PRICE" data-value="${p.id}">Fijar</button></div>
+            <div class="kv"><span>Costo (solo Administradora)</span><strong>${p.cost ? cop(p.cost) : "Desconocido"}</strong></div>`
+              : p.refPrice
+                ? ""
+                : `<p class="note">La Administradora fija el Reference Price; ya está en su Review List.</p>`
+          }
+        </div>
+        ${
+          p.serialized
+            ? `<div class="card pcard"><h4 class="section-title">Unidades conocidas</h4>
+          ${
+            p.units.length
+              ? p.units
+                  .map((u, i) =>
+                    u.serial
+                      ? `<div class="unit-row"><span class="serial">${esc(u.serial)}</span></div>`
+                      : `<div class="unit-row"><input class="text-input sm" data-in="INPUT" data-field="serial:${p.id}:${i}" data-key="serial${i}" placeholder="Serial pendiente" value="${esc(S.ui.inputs["serial:" + p.id + ":" + i] || "")}" /><button class="btn secondary sm" data-act="SET_SERIAL" data-value="${p.id}" data-index="${i}">Guardar</button></div>`,
+                  )
+                  .join("")
+              : `<p class="note">Ninguna unidad con serial conocido todavía.</p>`
+          }
+          </div>`
+            : ""
+        }
+        <div class="duo"><button class="btn secondary" data-act="DUPLICATE" data-value="${p.id}">${icon("copy", 18)} Duplicar</button><button class="btn secondary" data-act="START_COUNT" data-value="one:${p.id}">${icon("clip", 18)} Contar ahora</button></div>
+        <button class="btn primary block" data-act="SELL" data-value="${p.id}">${icon("cart", 18)} Vender 1 (simulado)</button>
+      </div>`;
+      }
+
+      function formScreen() {
+        const f = S.ui.form;
+        const c = cat(f.categoryId);
+        const inp = (field, label, ph) =>
+          `<label class="fld"><span>${label}</span><input class="text-input" data-in="FORM" data-field="${field}" data-key="f-${field}" value="${esc(f[field] || "")}" placeholder="${ph || ""}" /></label>`;
+        return `${head(f.dupOf ? "Duplicar producto" : "Nuevo producto", f.returnTo ? "Vuelve a " + { purchase: "la recepción", count: "el conteo", opening: "el arranque" }[f.returnTo] : "")}
+      <div class="body">
+        <span class="field-label">Categoría</span>
+        <div class="chips">${CATEGORIES.map((x) => `<button class="chip ${f.categoryId === x.id ? "on" : ""}" data-act="FORM_CAT" data-value="${x.id}">${esc(x.name)}</button>`).join("")}</div>
+        ${
+          c
+            ? `
+          ${inp("name", "Nombre", "Ej. Nevera Haceb 260 L blanca")}
+          <div class="attr-grid">${inp("brand", "Marca")}${inp("ref", "Referencia")}${inp("color", "Color")}
+          ${c.fields.map((fl) => `<label class="fld"><span>${esc(fl)}</span><input class="text-input" data-in="FORM_ATTR" data-field="${esc(fl)}" data-key="fa-${esc(fl)}" value="${esc(f.attrs[fl] || "")}" /></label>`).join("")}</div>
+          <p class="note">Marca, referencia y color son la base de todo producto; ${esc(c.name)} suma ${c.fields.map(esc).join(", ")}. Todos son opcionales salvo el nombre.</p>
+          <div class="acct"><div><strong>Serializado</strong><span>${f.serialized ? "Cada unidad lleva su serial; puede quedar pendiente hasta la Sale" : "Se cuenta por cantidad"}</span></div><button class="switch ${f.serialized ? "on" : ""}" data-act="FORM_SERIAL" aria-label="Serializado"></button></div>
+          <button class="photo ${f.photo ? "on" : ""}" data-act="FORM_PHOTO">${icon("camera")} ${f.photo ? "Foto agregada" : "Agregar foto (opcional)"}</button>
+          ${
+            isAdmin()
+              ? `<span class="field-label">Reference Price</span><div class="money-input"><span>$</span><input inputmode="numeric" data-in="FORM" data-field="refPrice" data-key="f-price" value="${esc(f.refPrice || "")}" placeholder="Opcional" /></div>`
+              : `<div class="banner info" style="margin-top:14px">${icon("tag", 18)}<span>El Reference Price lo fija la Administradora. El producto queda en su Review List.</span></div>`
+          }
+          <div class="banner neutral-b">${icon("box", 18)}<span>Se crea <b>sin contar</b>${f.returnTo === "purchase" ? "; como llega en esta compra, empieza con Stock conocido" : f.returnTo === "count" ? "; el conteo en curso fija su Stock" : ""}.</span></div>
+        `
+            : `<div class="empty">Elige una categoría para ver sus campos.</div>`
+        }
+      </div>
+      <div class="foot"><button class="btn primary block" data-act="SAVE_PRODUCT" ${c ? "" : 'aria-disabled="true"'}>Guardar producto</button></div>`;
+      }
+
+      function countScreen() {
+        const c = S.ui.count;
+        const blind = !isAdmin();
+        const inDraft = new Set(c.lines.map((l) => l.productId));
+        const hits = S.ui.q
+          ? S.d.products
+              .filter((p) => !inDraft.has(p.id) && matches(p, S.ui.q))
+              .slice(0, 4)
+          : [];
+        const noted = c.lines.filter((l) => l.qty != null).length;
+        return `${head("Conteo · " + c.scope, blind ? "A ciegas: no ves el Stock registrado" : "Lo que cuentas se aplica al registrar")}
+      <label class="search">${icon("search")}<input data-in="Q" data-key="q" placeholder="${c.walk ? "¿Qué tienes enfrente?" : "Agregar otro producto al conteo"}" value="${esc(S.ui.q)}" /></label>
+      <div class="body">
+        ${
+          S.ui.q
+            ? `<div class="hits">${hits.map((p) => productRow(p, "COUNT_ADD", p.id, `<span class="add">${icon("plus", 18)}</span>`)).join("")}
+          <button class="hit" data-act="COUNT_CREATE"><span class="row-main"><strong>Crear «${esc(S.ui.q)}» aquí</strong><small>Nuevo producto, sin salir del conteo</small></span><span class="add">${icon("plus", 18)}</span></button></div>`
+            : ""
+        }
+        ${
+          c.lines.length
+            ? c.lines
+                .map((l, i) => {
+                  const p = prod(l.productId);
+                  return `<div class="line ${l.qty == null ? "unnoted" : ""}"><div class="line-top"><div><strong>${esc(p.name)}</strong><span class="muted small">${idLine(p)}</span></div>
+            <div class="stepper"><button data-act="COUNT_DEC" data-index="${i}" aria-label="Menos">${icon("minus", 16)}</button><span>${l.qty == null ? "—" : l.qty}</span><button data-act="COUNT_INC" data-index="${i}" aria-label="Más">${icon("plus", 16)}</button></div></div>
+            <div class="line-badges">${
+              blind
+                ? l.qty == null
+                  ? `<span class="badge neutral">Sin anotar</span>`
+                  : `<span class="badge ok">Anotado</span>`
+                : `<span class="badge ${p.stock === null ? "uncounted" : "neutral"}">${p.stock === null ? "Sin contar" : "Registrado: " + (l.qty != null ? l.recorded : p.stock)}</span>${l.qty != null && l.recorded !== l.qty ? `<span class="badge ${l.recorded === null ? "ok" : "warn"}">${l.recorded === null ? "Fija el Stock" : "Diferencia " + (l.qty - l.recorded > 0 ? "+" : "") + (l.qty - l.recorded)}</span>` : ""}`
+            }
+            ${p.serialized ? `<span class="badge neutral">Serializado: los seriales que falten quedan pendientes</span>` : ""}</div></div>`;
+                })
+                .join("")
+            : `<div class="empty">${c.walk ? "Busca el primer producto que tengas enfrente. Si no existe, créalo desde el buscador." : "Agrega productos con el buscador."}</div>`
+        }
+        ${c.lines.some((l) => l.qty == null) ? `<p class="note">Solo se registra lo anotado; lo que no anotes no se toca.</p>` : ""}
+      </div>
+      <div class="foot"><div class="foot-sum"><span>Anotados</span><strong>${noted} de ${c.lines.length}</strong></div>
+        <button class="btn primary" data-act="SUBMIT_COUNT" ${noted ? "" : 'aria-disabled="true"'}>${blind ? "Enviar a revisión" : "Registrar conteo"}</button></div>`;
+      }
+
+      function purchaseScreen() {
+        const r = S.ui.purchase;
+        const inDraft = new Set(r.lines.map((l) => l.productId));
+        const hits = S.ui.q
+          ? S.d.products
+              .filter((p) => !inDraft.has(p.id) && matches(p, S.ui.q))
+              .slice(0, 4)
+          : [];
+        const units = r.lines.reduce((a, l) => a + l.qty, 0);
+        return `${head("Recibir compra", "Se registra cuando la mercancía llega")}
+      <div class="body">
+        <span class="field-label" style="margin-top:4px">Proveedor</span>
+        <div class="chips">${SUPPLIERS.map((s) => `<button class="chip ${r.supplier === s ? "on" : ""}" data-act="PUR_SUPPLIER" data-value="${s}">${s}</button>`).join("")}</div>
+        <label class="search flush">${icon("search")}<input data-in="Q" data-key="q" placeholder="Buscar producto recibido" value="${esc(S.ui.q)}" /></label>
+        ${
+          S.ui.q
+            ? `<div class="hits">${hits.map((p) => productRow(p, "PUR_ADD", p.id, `<span class="add">${icon("plus", 18)}</span>`)).join("")}
+          <button class="hit" data-act="PUR_CREATE"><span class="row-main"><strong>Crear «${esc(S.ui.q)}»</strong><small>Producto nuevo que llega en esta compra</small></span><span class="add">${icon("plus", 18)}</span></button></div>`
+            : ""
+        }
+        ${
+          r.lines
+            .map((l, i) => {
+              const p = prod(l.productId);
+              return `<div class="line"><div class="line-top"><div><strong>${esc(p.name)}</strong><span class="muted small">${idLine(p)}</span></div>
+            <div class="stepper"><button data-act="PUR_DEC" data-index="${i}">${icon("minus", 16)}</button><span>${l.qty}</span><button data-act="PUR_INC" data-index="${i}">${icon("plus", 16)}</button></div></div>
+            ${
+              l.isNew
+                ? `<div class="line-badges"><span class="badge ok">Nuevo: empieza con Stock conocido</span></div>`
+                : p.stock === null
+                  ? `<div class="banner warn tight">${icon("alert", 16)}<span>Sigue <b>sin contar</b>: no sabemos cuántas había antes. Conviene contarlo al terminar.</span></div>`
+                  : ""
+            }
+            ${p.serialized ? `<div class="serials">${Array.from({ length: l.qty }, (_, k) => `<input class="text-input sm" data-in="PUR_SERIAL" data-index="${i}" data-field="${k}" data-key="ps${i}-${k}" placeholder="Serial pendiente" value="${esc(l.serials[k] || "")}" />`).join("")}<p class="note">Lo que dejes en blanco queda «serial pendiente»; se exige antes de vender esa unidad.</p></div>` : ""}
+            ${isAdmin() ? `<div class="money-input" style="margin-top:8px"><span>$</span><input inputmode="numeric" data-in="PUR_COST" data-index="${i}" data-key="pc${i}" value="${esc(l.cost || "")}" placeholder="Costo unitario${p.cost ? " (antes " + cop(p.cost) + ")" : ""}" /></div>` : ""}
+          </div>`;
+            })
+            .join("") ||
+          `<div class="empty">Busca los productos que llegaron.</div>`
+        }
+        ${!isAdmin() && r.lines.length ? `<p class="note">${icon("lock", 14)} No ves costos: la compra queda pendiente de costos para la Administradora.</p>` : ""}
+      </div>
+      <div class="foot"><div class="foot-sum"><span>Unidades</span><strong>${units}</strong></div><button class="btn primary" data-act="PUR_CONFIRM" ${units ? "" : 'aria-disabled="true"'}>Confirmar recepción</button></div>`;
+      }
+
+      function purchaseDoneScreen() {
+        const r = S.d.purchases.find((x) => x.id === S.ui.params.id);
+        const toCount = r.lines.filter((l) => l.stayedUncounted);
+        return `${head("Compra recibida", r.supplier, false)}
+      <div class="body">
+        <div class="success"><div class="ring">${icon("check", 34)}</div><h2>Stock actualizado</h2><p>${r.lines.reduce((a, l) => a + l.qty, 0)} unidades de ${esc(r.supplier)}</p></div>
+        ${r.lines
+          .map((l) => {
+            const p = prod(l.productId);
+            return `<div class="row-btn"><span class="row-main"><strong>${esc(p.name)} × ${l.qty}</strong><span>${l.bornHere ? "Nuevo, Stock conocido" : l.stayedUncounted ? "Sigue sin contar" : "Stock " + p.stock}${pendingSerials(p) ? " · " + pendingSerials(p) + " serial pendiente" : ""}</span></span>${stockBadge(p)}</div>`;
+          })
+          .join("")}
+        ${r.pendingCosts ? `<div class="banner warn">${icon("tag", 18)}<span>Pendiente de costos: la Administradora la completa desde su Review List.</span></div>` : ""}
+        ${
+          toCount.length
+            ? `<div class="banner info">${icon("clip", 18)}<span>Conviene contar ahora ${toCount.map((l) => "«" + esc(prod(l.productId).name) + "»").join(", ")} para que su Stock deje de ser desconocido.</span></div>
+          <button class="btn primary block" data-act="START_COUNT" data-value="ids:${toCount.map((l) => l.productId).join(",")}">Contar ahora</button>`
+            : ""
+        }
+        <button class="btn secondary block" style="margin-top:8px" data-act="TAB" data-value="home">Listo</button>
+      </div>`;
+      }
+
+      function openingScreen() {
+        const o = S.d.opening;
+        const ro = o.confirmed || !isAdmin();
+        const dr = S.ui.opDraft;
+        const countedPs = S.d.products.filter((p) => p.stock !== null);
+        const uncounted = S.d.products.length - countedPs.length;
+        const sel = (field, list) =>
+          `<select class="text-input" data-in="OP_DRAFT" data-field="${field}">${list}</select>`;
+        return `${head("Arranque", o.confirmed ? "Confirmado: solo correcciones ordinarias" : "Opening State · se confirma una sola vez")}
+      <div class="body">
+        ${!isAdmin() ? `<div class="banner info">${icon("lock", 18)}<span>Solo la Administradora registra y confirma el arranque.</span></div>` : ""}
+        ${o.confirmed ? `<div class="banner ok">${icon("check", 18)}<span>Confirmado con ${o.summary.counted} productos contados (${o.summary.withCost} con costo). ${o.summary.uncounted} quedaron sin contar.</span></div>` : ""}
+        <div class="card close-card"><h4>1 · Efectivo en caja</h4>
+          ${
+            ro
+              ? `<div class="kv big"><span>Contado</span><strong>${o.cash != null ? cop(o.cash) : "—"}</strong></div>`
+              : `<div class="money-input lg"><span>$</span><input inputmode="numeric" data-in="OP_CASH" data-key="opcash" value="${o.cash != null ? esc(o.cash) : ""}" placeholder="0" /></div>`
+          }
+        </div>
+        <div class="card close-card"><h4>2 · Separados activos</h4>
+          ${o.layaways.map((l) => `<div class="acct"><div><strong>${esc(l.customer)}</strong><span>${esc(prod(l.productId).name)} · precio ${cop(l.price)}</span></div><span class="muted small">Abonado ${cop(l.paid)}<br/>Saldo ${cop(l.price - l.paid)}</span></div>`).join("") || `<p class="note">Ninguno cargado.</p>`}
+          ${
+            ro
+              ? ""
+              : `<div class="mini-form">
+            <input class="text-input sm" data-in="OP_DRAFT" data-field="layaway.customer" data-key="ly-c" placeholder="Cliente" value="${esc(dr.layaway.customer || "")}" />
+            <div class="row-2">${sel("layaway.productId", `<option value="">Producto…</option>` + S.d.products.map((p) => `<option value="${p.id}" ${dr.layaway.productId === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join(""))}
+            <button class="btn secondary sm" data-act="OP_NEW_PRODUCT">${icon("plus", 16)} Crear</button></div>
+            <div class="row-2"><input class="text-input sm" inputmode="numeric" data-in="OP_DRAFT" data-field="layaway.price" data-key="ly-p" placeholder="Precio sostenido" value="${esc(dr.layaway.price || "")}" />
+            <input class="text-input sm" inputmode="numeric" data-in="OP_DRAFT" data-field="layaway.paid" data-key="ly-a" placeholder="Total abonado" value="${esc(dr.layaway.paid || "")}" /></div>
+            <button class="btn ghost block" data-act="OP_ADD" data-value="layaways">Agregar separado</button>
+            <p class="note">El producto creado aquí no reserva Stock y queda sin contar.</p></div>`
+          }
+        </div>
+        <div class="card close-card"><h4>3 · Cuentas por pagar y anticipos</h4>
+          ${o.payables.map((x) => `<div class="acct"><div><strong>${esc(x.supplier)}</strong><span>Cuenta por pagar${x.due ? " · vence " + esc(x.due) : " · sin fecha"}</span></div><strong>${cop(x.balance)}</strong></div>`).join("")}
+          ${o.advances.map((x) => `<div class="acct"><div><strong>${esc(x.supplier)}</strong><span>Anticipo</span></div><strong>${cop(x.amount)}</strong></div>`).join("")}
+          ${!o.payables.length && !o.advances.length ? `<p class="note">Ninguna cargada.</p>` : ""}
+          ${
+            ro
+              ? ""
+              : `<div class="mini-form">
+            <div class="row-2">${sel("payable.supplier", `<option value="">Proveedor…</option>` + SUPPLIERS.map((s) => `<option ${dr.payable.supplier === s ? "selected" : ""}>${s}</option>`).join(""))}
+            <input class="text-input sm" inputmode="numeric" data-in="OP_DRAFT" data-field="payable.balance" data-key="pa-b" placeholder="Saldo" value="${esc(dr.payable.balance || "")}" /></div>
+            <input class="text-input sm" data-in="OP_DRAFT" data-field="payable.due" data-key="pa-d" placeholder="Vence (opcional, AAAA-MM-DD)" value="${esc(dr.payable.due || "")}" />
+            <button class="btn ghost block" data-act="OP_ADD" data-value="payables">Agregar cuenta por pagar</button>
+            <div class="row-2">${sel("advance.supplier", `<option value="">Proveedor…</option>` + SUPPLIERS.map((s) => `<option ${dr.advance.supplier === s ? "selected" : ""}>${s}</option>`).join(""))}
+            <input class="text-input sm" inputmode="numeric" data-in="OP_DRAFT" data-field="advance.amount" data-key="ad-a" placeholder="Monto" value="${esc(dr.advance.amount || "")}" /></div>
+            <button class="btn ghost block" data-act="OP_ADD" data-value="advances">Agregar anticipo</button></div>`
+          }
+        </div>
+        <div class="card close-card"><h4>4 · Stock contado hasta ahora</h4>
+          ${
+            countedPs
+              .map(
+                (
+                  p,
+                ) => `<div class="acct"><div><strong>${esc(p.name)}</strong><span>${p.stock} en Stock</span></div>
+            ${isAdmin() ? (ro ? `<span class="muted small">${p.cost ? cop(p.cost) : "Sin costo"}</span>` : `<div class="money-input cost"><span>$</span><input inputmode="numeric" data-in="OP_COST" data-field="${p.id}" data-key="oc-${p.id}" value="${p.cost ? esc(p.cost) : ""}" placeholder="Costo (opcional)" /></div>`) : ""}</div>`,
+              )
+              .join("") ||
+            `<p class="note">Aún no se ha contado nada. No es obligatorio.</p>`
+          }
+          <p class="note">${uncounted} productos quedarán <b>sin contar</b>: se pueden vender y se cuentan después. El costo es opcional; sin costo, el margen de sus ventas sale «desconocido».</p>
+        </div>
+      </div>
+      ${ro ? "" : `<div class="foot"><button class="btn primary block" data-act="ASK_CONFIRM_OPENING">Confirmar arranque</button></div>`}`;
+      }
+
+      function reviewScreen() {
+        const items = Domain.reviewList(S.d);
+        const ico = {
+          count: "clip",
+          negative: "alert",
+          costs: "truck",
+          price: "tag",
+        };
+        return `${head("Review List", items.length + " por revisar", false)}
+      <div class="body">${
+        items
+          .map((it) =>
+            it.kind === "price"
+              ? `<div class="line"><div class="line-top"><div><strong>${esc(it.title)}</strong><span class="muted small">${esc(it.sub)}</span></div></div>
+          <div class="price-edit"><div class="money-input"><span>$</span><input inputmode="numeric" data-in="INPUT" data-field="price:${it.id}" data-key="rp-${it.id}" value="${esc(S.ui.inputs["price:" + it.id] || "")}" placeholder="Reference Price" /></div><button class="btn primary" data-act="SET_PRICE" data-value="${it.id}">Fijar</button></div></div>`
+              : `<button class="row-btn" data-act="REVIEW_OPEN" data-value="${it.kind}:${it.id}"><span class="dot-ico out">${icon(ico[it.kind], 18)}</span><span class="row-main"><strong>${esc(it.title)}</strong><span>${esc(it.sub)}</span></span>${icon("chev", 18)}</button>`,
+          )
+          .join("") || `<div class="empty">Nada por revisar.</div>`
+      }</div>`;
+      }
+
+      function countReviewScreen() {
+        const c = S.d.counts.find((x) => x.id === S.ui.params.id);
+        const pending = c.lines.filter((l) => l.status === "proposed").length;
+        return `${head("Conteo «" + c.scope + "»", "Registrado por " + c.by)}
+      <div class="body">
+        <p class="note">«Registrado» es el Stock en el momento en que se anotó cada producto. Las ventas o compras posteriores se suman al aplicar.</p>
+        ${c.lines
+          .map((l, i) => {
+            const p = prod(l.productId);
+            const diff = l.recorded === null ? null : l.counted - l.recorded;
+            const moved = p.net - l.netAtNote;
+            return `<div class="line"><div class="line-top"><div><strong>${esc(p.name)}</strong><span class="muted small">Registrado ${l.recorded === null ? "sin contar" : l.recorded} · contado ${l.counted}</span></div>
+            ${l.status === "proposed" ? `<button class="btn ghost sm" data-act="ASK_DISCARD" data-value="${c.id}" data-index="${i}">Descartar</button>` : ""}</div>
+            <div class="line-badges">${
+              l.status === "match"
+                ? `<span class="badge ok">Coincide</span>`
+                : l.status === "applied"
+                  ? `<span class="badge ok">Aplicado: Stock ${l.result}</span>`
+                  : l.status === "discarded"
+                    ? `<span class="badge neutral">Descartado: ${esc(l.reason)}</span>`
+                    : `<span class="badge ${diff === null ? "uncounted" : "warn"}">${diff === null ? "Fija el Stock en " + (l.counted + moved) : "Ajuste " + (diff > 0 ? "+" : "") + diff}</span>${moved ? `<span class="badge neutral">${moved > 0 ? "+" : ""}${moved} por movimientos desde que se anotó</span>` : ""}`
+            }</div></div>`;
+          })
+          .join("")}
+      </div>
+      ${pending ? `<div class="foot"><button class="btn primary block" data-act="CONFIRM_COUNT" data-value="${c.id}">Confirmar ${pending} ajuste${pending > 1 ? "s" : ""}</button></div>` : ""}`;
+      }
+
+      function costsScreen() {
+        const r = S.d.purchases.find((x) => x.id === S.ui.params.id);
+        return `${head("Completar costos", r.supplier + " · recibida por " + r.by)}
+      <div class="body">${r.lines
+        .map((l) => {
+          const p = prod(l.productId);
+          return `<div class="line"><div class="line-top"><div><strong>${esc(p.name)} × ${l.qty}</strong><span class="muted small">Costo anterior ${p.cost ? cop(p.cost) : "desconocido"} · Reference Price ${p.refPrice ? cop(p.refPrice) : "sin precio"}</span></div></div>
+        <div class="money-input" style="margin-top:8px"><span>$</span><input inputmode="numeric" data-in="INPUT" data-field="cost:${r.id}:${p.id}" data-key="cc-${p.id}" value="${esc(S.ui.inputs["cost:" + r.id + ":" + p.id] || "")}" placeholder="Costo unitario" /></div></div>`;
+        })
+        .join("")}
+        <p class="note">Las ventas que ya se hicieron de estas unidades reciben este costo una sola vez.</p></div>
+      ${r.pendingCosts ? `<div class="foot"><button class="btn primary block" data-act="COMPLETE_COSTS" data-value="${r.id}">Completar compra</button></div>` : ""}`;
+      }
+
+      function sheet() {
+        const sh = S.ui.sheet;
+        if (!sh) return "";
+        let inner = "";
+        if (sh.kind === "discard") {
+          const c = S.d.counts.find((x) => x.id === sh.countId);
+          const p = prod(c.lines[sh.index].productId);
+          inner = `<h3>Descartar ajuste</h3><p>«${esc(p.name)}»: el Stock no cambia. La razón queda en el historial.</p>
+        <div class="chips">${["Se recontó y coincide", "Estaba en otra zona", "Error al anotar"].map((r) => `<button class="chip ${sh.reason === r ? "on" : ""}" data-act="SHEET_REASON" data-value="${r}">${r}</button>`).join("")}</div>
+        <textarea class="text-input" style="margin-top:10px" data-in="SHEET_REASON_TXT" data-key="reason" placeholder="Razón">${esc(sh.reason || "")}</textarea>
+        <div class="duo"><button class="btn secondary" data-act="CLOSE_SHEET">Cancelar</button><button class="btn danger" data-act="DISCARD_LINE">Descartar</button></div>`;
+        } else if (sh.kind === "sell") {
+          const p = prod(sh.id);
+          const known = p.units.filter((u) => u.serial).map((u) => u.serial);
+          inner = `<h3>¿Qué unidad se vende?</h3><p>«${esc(p.name)}» es serializado: la Sale necesita el serial.${p.stock === null ? " Como está sin contar, se acepta un serial nuevo." : ""}</p>
+        ${known.length ? `<div class="chips">${known.map((s) => `<button class="chip ${sh.serial === s ? "on" : ""}" data-act="SHEET_SERIAL" data-value="${s}">${s}</button>`).join("")}</div>` : ""}
+        <input class="text-input" style="margin-top:10px" data-in="SHEET_SERIAL_TXT" data-key="sserial" placeholder="Escribe el serial" value="${esc(sh.serial || "")}" />
+        <div class="duo"><button class="btn secondary" data-act="CLOSE_SHEET">Cancelar</button><button class="btn primary" data-act="SELL_CONFIRM">Vender</button></div>`;
+        } else if (sh.kind === "opening") {
+          const c = counted();
+          const o = S.d.opening;
+          inner = `<h3>Confirmar arranque</h3><p>Se confirma una sola vez. Después solo se corrige con correcciones ordinarias.</p>
+        <div class="kv"><span>Efectivo en caja</span><strong>${o.cash != null ? cop(o.cash) : "Falta contarlo"}</strong></div>
+        <div class="kv"><span>Separados activos</span><strong>${o.layaways.length}</strong></div>
+        <div class="kv"><span>Cuentas por pagar / anticipos</span><strong>${o.payables.length} / ${o.advances.length}</strong></div>
+        <div class="kv"><span>Productos contados</span><strong>${c.n}</strong></div>
+        <div class="kv total"><span>Quedan sin contar</span><strong>${c.total - c.n}</strong></div>
+        <div class="duo"><button class="btn secondary" data-act="CLOSE_SHEET">Revisar</button><button class="btn primary" data-act="CONFIRM_OPENING">Confirmar</button></div>`;
+        }
+        return `<div class="backdrop"><div class="sheet"><div class="handle"></div>${inner}</div></div>`;
+      }
+
+      // ---------- render ----------
+      const SCREENS = {
+        catalog: catalogScreen,
+        product: productScreen,
+        form: formScreen,
+        count: countScreen,
+        purchase: purchaseScreen,
+        purchaseDone: purchaseDoneScreen,
+        opening: openingScreen,
+        review: reviewScreen,
+        countReview: countReviewScreen,
+        costs: costsScreen,
+      };
+      const TABBED = ["home", "catalog", "review", "purchaseDone"];
+
+      function renderApp() {
+        const u = S.ui;
+        const body =
+          u.screen === "home"
+            ? { A: homeA, B: homeB, C: homeC }[u.variant]()
+            : SCREENS[u.screen]();
+        return (
+          status() +
+          `<div class="view">${body}</div>` +
+          (TABBED.includes(u.screen) ? nav() : "") +
+          sheet()
+        );
+      }
+
+      function renderLeft() {
+        const v = VARIANTS[S.ui.variant];
+        const sc = S.ui.scenario && SCENARIOS[S.ui.scenario];
+        return `<h1>Catálogo progresivo, identidad y conteo</h1>
+      <p class="lede">¿Puede la Tienda arrancar sin un inventario agotador, crecer el catálogo sobre la marcha, identificar cada producto con los atributos de su categoría y conciliar el Stock con conteos?</p>
+      <div class="vcard"><span class="eyebrow">Variante ${S.ui.variant}</span><strong>${v.name}</strong><p>${v.note}</p></div>
+      <div class="chrome-row"><label>Rol <select id="role"><option value="seller" ${S.ui.role === "seller" ? "selected" : ""}>Vendedor · Camilo</option><option value="admin" ${S.ui.role === "admin" ? "selected" : ""}>Administradora · Marta</option></select></label>
+      <button class="btn ghost sm" data-act="RESET">Reiniciar</button></div>
+      <h2>Escenarios guiados</h2>
+      <div class="tabs">${Object.entries(SCENARIOS)
+        .map(
+          ([k, s]) =>
+            `<button class="tab ${S.ui.scenario === k ? "active" : ""}" data-scenario="${k}">${s.title}</button>`,
+        )
+        .join("")}</div>
+      ${sc ? `<p class="scenario-note">${sc.note}</p><div class="stps">${sc.steps.map((st, i) => `<button class="stp ${i < S.ui.step ? "done" : i === S.ui.step ? "next" : ""}" data-step="${i}" ${i === S.ui.step ? "" : "disabled"}><span>${i < S.ui.step ? "✓" : i + 1}</span>${st[0]}</button>`).join("")}</div>` : `<p class="scenario-note">Elige un escenario o explora libremente en el teléfono.</p>`}`;
+      }
+
+      function renderRight() {
+        const o = S.d.opening;
+        const admin = isAdmin();
+        const ch = new Set(S.ui.changed);
+        const rl = Domain.reviewList(S.d);
+        return `<h2>Estado</h2>
+      <div class="kv"><span>Arranque</span><strong>${o.confirmed ? "Confirmado" : "Pendiente"}</strong></div>
+      <div class="kv"><span>Efectivo inicial</span><strong>${o.cash != null ? cop(o.cash) : "—"}</strong></div>
+      <div class="kv"><span>Separados activos</span><strong>${o.layaways.length}</strong></div>
+      <div class="kv"><span>Cuentas por pagar · anticipos</span><strong>${o.payables.length} · ${o.advances.length}</strong></div>
+      <h2 style="margin-top:14px">Productos</h2>
+      <table class="st-table"><thead><tr><th>Producto</th><th>Stock</th><th>Precio</th>${admin ? "<th>Costo</th>" : ""}</tr></thead><tbody>
+      ${S.d.products
+        .map(
+          (
+            p,
+          ) => `<tr class="${ch.has(p.id) ? "chg" : ""}"><td>${esc(p.name)}${p.serialized ? ` <span class="faint">${p.units.filter((u) => u.serial).length}s${pendingSerials(p) ? "+" + pendingSerials(p) + "p" : ""}</span>` : ""}</td>
+        <td class="${p.stock === null ? "uc" : p.stock < 0 ? "neg" : ""}">${p.stock === null ? "sin contar" : p.stock}</td><td>${p.refPrice ? Math.round(p.refPrice / 1000) + "k" : "—"}</td>${admin ? `<td>${p.cost ? Math.round(p.cost / 1000) + "k" : "?"}</td>` : ""}</tr>`,
+        )
+        .join("")}
+      </tbody></table>
+      <p class="faint small">Serializados: «s» serial conocido, «p» pendiente.</p>
+      <h2 style="margin-top:14px">Review List (${rl.length})</h2>
+      <ul class="plain">${rl.map((x) => `<li>${esc(x.title)}</li>`).join("") || "<li class='faint'>Vacía</li>"}</ul>
+      <h2 style="margin-top:14px">Qué pasó</h2>
+      <ul class="plain log">${
+        S.d.log
+          .slice(0, 7)
+          .map(
+            (l, i) =>
+              `<li class="${i === 0 && S.ui.changed.length ? "chg" : ""}"><b>${esc(l.who)}</b> ${esc(l.text)}</li>`,
+          )
+          .join("") || "<li class='faint'>Nada todavía</li>"
+      }</ul>`;
+      }
+
+      function renderSwitcher() {
+        const v = S.ui.variant;
+        return `<button data-act="VARIANT_PREV" aria-label="Variante anterior">‹</button><span><b>${v}</b> · ${VARIANTS[v].name}</span><button data-act="VARIANT_NEXT" aria-label="Variante siguiente">›</button>`;
+      }
+
+      let lastScreen = null;
+      function render() {
+        const ae = document.activeElement;
+        const key = ae && ae.dataset && ae.dataset.key;
+        const pos = key && ae.selectionStart;
+        const app = document.getElementById("app");
+        app.innerHTML = renderApp();
+        const screenKey = S.ui.screen + (S.ui.params.id || "");
+        if (screenKey !== lastScreen) {
+          const v = app.querySelector(".view");
+          v.classList.add(S.ui.dir);
+          lastScreen = screenKey;
+        }
+        document.getElementById("left").innerHTML = renderLeft();
+        document.getElementById("right").innerHTML = renderRight();
+        document.getElementById("switcher").innerHTML = renderSwitcher();
+        if (key) {
+          const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+          if (el) {
+            el.focus();
+            try {
+              el.setSelectionRange(pos, pos);
+            } catch (e) {}
+          }
+        }
+      }
+
+      // ---------- actions ----------
+      let toastSeq = 0;
+      function toast(msg, kind) {
+        const host = document.getElementById("toaster");
+        host.innerHTML = `<div class="toast ${kind || ""}"><i></i><span>${esc(msg)}</span></div>`;
+        const id = ++toastSeq;
+        setTimeout(
+          () => {
+            if (id === toastSeq) host.innerHTML = "";
+          },
+          kind === "bad" ? 3600 : 2400,
+        );
+      }
+      function snapshot() {
+        return Object.fromEntries(
+          S.d.products.map((p) => [
+            p.id,
+            JSON.stringify([p.stock, p.refPrice, p.cost, p.units]),
+          ]),
+        );
+      }
+      function domain(fn) {
+        const before = snapshot();
+        try {
+          S.d = fn(S.d);
+        } catch (e) {
+          toast(e.message, "bad");
+          return false;
+        }
+        const after = snapshot();
+        S.ui.changed = Object.keys(after).filter((k) => before[k] !== after[k]);
+        return true;
+      }
+      function go(screen, params) {
+        S.ui.stack.push({ screen: S.ui.screen, params: S.ui.params });
+        S.ui.screen = screen;
+        S.ui.params = params || {};
+        S.ui.q = "";
+        S.ui.dir = "fwd";
+      }
+      function back() {
+        const prev = S.ui.stack.pop() || { screen: "home", params: {} };
+        S.ui.screen = prev.screen;
+        S.ui.params = prev.params;
+        S.ui.q = "";
+        S.ui.dir = "back";
+      }
+      function tab(screen) {
+        S.ui.stack = [];
+        S.ui.screen = screen;
+        S.ui.params = {};
+        S.ui.q = "";
+        S.ui.dir = "fwd";
+        if (screen === "purchase") startPurchase();
+      }
+
+      function startPurchase() {
+        S.ui.purchase = { supplier: null, lines: [] };
+      }
+      function startCount(spec) {
+        let scope = "Conteo libre",
+          ids = [],
+          walk = false;
+        const [kind, arg] = spec.split(":");
+        if (kind === "cat") {
+          scope = "Categoría " + cat(arg).name;
+          ids = S.d.products
+            .filter((p) => p.categoryId === arg)
+            .map((p) => p.id);
+        }
+        if (kind === "one") {
+          scope = prod(arg).name;
+          ids = [arg];
+        }
+        if (kind === "ids") {
+          scope = "Después de la compra";
+          ids = arg.split(",");
+        }
+        if (kind === "sug") {
+          scope = "Sugeridos";
+          ids = suggestions()
+            .slice(0, 5)
+            .map((x) => x.p.id);
+        }
+        if (kind === "zone") {
+          scope = arg;
+          walk = true;
+        }
+        S.ui.count = {
+          scope,
+          walk,
+          lines: ids.map((id) => ({ productId: id, qty: null })),
+        };
+        if (S.ui.screen === "purchaseDone") S.ui.stack = [];
+        go("count");
+      }
+      function noteQty(i, qty) {
+        const l = S.ui.count.lines[i];
+        if (l.qty == null)
+          Object.assign(l, Domain.noteLine(S.d, l.productId, qty));
+        l.qty = Math.max(0, qty);
+      }
+      function newForm(extra) {
+        S.ui.form = Object.assign(
+          {
+            categoryId: null,
+            name: "",
+            brand: "",
+            ref: "",
+            color: "",
+            attrs: {},
+            serialized: false,
+            photo: false,
+            refPrice: "",
+            returnTo: null,
+          },
+          extra || {},
+        );
+        if (S.ui.form.categoryId)
+          S.ui.form.serialized = cat(S.ui.form.categoryId).serialized;
+        go("form");
+      }
+      function saveProduct() {
+        const f = S.ui.form;
+        if (!domain((d) => Domain.createProduct(d, f, actor()))) return;
+        const id = S.d.lastProductId;
+        const rt = f.returnTo;
+        back();
+        if (rt === "purchase")
+          S.ui.purchase.lines.push({
+            productId: id,
+            qty: 1,
+            serials: [],
+            cost: "",
+            isNew: true,
+          });
+        else if (rt === "count")
+          S.ui.count.lines.push({ productId: id, qty: null });
+        else if (rt === "opening") S.ui.opDraft.layaway.productId = id;
+        else {
+          S.ui.stack.pop();
+          go("product", { id });
+        }
+        toast("Producto creado, sin contar");
+      }
+
+      function act(a) {
+        const u = S.ui;
+        const i = a.index;
+        switch (a.type) {
+          case "BACK":
+            back();
+            break;
+          case "TAB":
+            tab(a.value);
+            break;
+          case "GO":
+            if (a.value === "purchase") startPurchase();
+            go(a.value);
+            break;
+          case "RESET":
+            S = { d: seed(), ui: freshUi(u.variant) };
+            break;
+          case "VARIANT_PREV":
+          case "VARIANT_NEXT": {
+            const k =
+              VKEYS[
+                (VKEYS.indexOf(u.variant) +
+                  (a.type === "VARIANT_NEXT" ? 1 : -1) +
+                  VKEYS.length) %
+                  VKEYS.length
+              ];
+            u.variant = k;
+            history.replaceState(null, "", "?variant=" + k);
+            break;
+          }
+          case "ZONE":
+            u.zone = a.value;
+            break;
+          case "FILTER":
+            u.filter = a.value;
+            break;
+          case "OPEN_PRODUCT":
+            go("product", { id: a.value });
+            break;
+          case "NEW_PRODUCT":
+            newForm();
+            break;
+          case "DUPLICATE": {
+            const p = prod(a.value);
+            newForm({
+              categoryId: p.categoryId,
+              name: p.name,
+              brand: p.brand,
+              ref: p.ref,
+              color: "",
+              attrs: Object.assign({}, p.attrs),
+              photo: false,
+              dupOf: p.id,
+            });
+            u.form.serialized = p.serialized;
+            break;
+          }
+          case "FORM_CAT":
+            u.form.categoryId = a.value;
+            u.form.serialized = cat(a.value).serialized;
+            break;
+          case "FORM_SERIAL":
+            u.form.serialized = !u.form.serialized;
+            break;
+          case "FORM_PHOTO":
+            u.form.photo = !u.form.photo;
+            break;
+          case "SAVE_PRODUCT":
+            if (u.form.categoryId) saveProduct();
+            break;
+          case "SET_PRICE":
+            if (
+              domain((d) =>
+                Domain.setReferencePrice(
+                  d,
+                  a.value,
+                  digits(u.inputs["price:" + a.value]),
+                  actor(),
+                ),
+              )
+            ) {
+              u.inputs["price:" + a.value] = "";
+              toast("Reference Price fijado");
+            }
+            break;
+          case "SET_SERIAL":
+            if (
+              domain((d) =>
+                Domain.setSerial(
+                  d,
+                  a.value,
+                  i,
+                  u.inputs["serial:" + a.value + ":" + i] || "",
+                  actor(),
+                ),
+              )
+            )
+              toast("Serial registrado");
+            break;
+          case "SELL": {
+            const p = prod(a.value);
+            if (p.serialized) {
+              u.sheet = { kind: "sell", id: p.id, serial: "" };
+              break;
+            }
+            if (domain((d) => Domain.recordSale(d, p.id, actor())))
+              toast(
+                p.stock === null
+                  ? "Sale registrada; sigue sin contar"
+                  : "Sale registrada",
+              );
+            break;
+          }
+          case "SHEET_SERIAL":
+            u.sheet.serial = a.value;
+            break;
+          case "SELL_CONFIRM":
+            if (
+              domain((d) =>
+                Domain.recordSale(d, u.sheet.id, actor(), {
+                  serial: u.sheet.serial,
+                }),
+              )
+            ) {
+              u.sheet = null;
+              toast("Sale registrada");
+            }
+            break;
+          case "START_COUNT":
+            startCount(a.value);
+            break;
+          case "COUNT_ADD":
+            u.count.lines.push({ productId: a.value, qty: null });
+            u.q = "";
+            break;
+          case "COUNT_CREATE":
+            newForm({ name: u.q, returnTo: "count" });
+            break;
+          case "COUNT_INC":
+            noteQty(
+              i,
+              u.count.lines[i].qty == null ? 1 : u.count.lines[i].qty + 1,
+            );
+            break;
+          case "COUNT_DEC":
+            noteQty(
+              i,
+              u.count.lines[i].qty == null ? 0 : u.count.lines[i].qty - 1,
+            );
+            break;
+          case "SUBMIT_COUNT": {
+            const lines = u.count.lines
+              .filter((l) => l.qty != null)
+              .map((l) => ({
+                productId: l.productId,
+                counted: l.qty,
+                recorded: l.recorded,
+                netAtNote: l.netAtNote,
+              }));
+            if (!lines.length) break;
+            if (
+              domain((d) =>
+                Domain.recordCount(d, u.count.scope, lines, actor()),
+              )
+            ) {
+              u.count = null;
+              tab("home");
+              toast(
+                isAdmin()
+                  ? "Conteo aplicado"
+                  : "Conteo enviado a la Review List",
+              );
+            }
+            break;
+          }
+          case "REVIEW_OPEN": {
+            const [kind, id] = a.value.split(":");
+            if (kind === "count") go("countReview", { id });
+            if (kind === "negative") go("product", { id });
+            if (kind === "costs") go("costs", { id });
+            break;
+          }
+          case "ASK_DISCARD":
+            u.sheet = {
+              kind: "discard",
+              countId: a.value,
+              index: i,
+              reason: "",
+            };
+            break;
+          case "SHEET_REASON":
+            u.sheet.reason = a.value;
+            break;
+          case "DISCARD_LINE":
+            if (
+              domain((d) =>
+                Domain.discardLine(
+                  d,
+                  u.sheet.countId,
+                  u.sheet.index,
+                  u.sheet.reason,
+                  actor(),
+                ),
+              )
+            )
+              u.sheet = null;
+            break;
+          case "CONFIRM_COUNT":
+            if (domain((d) => Domain.confirmCount(d, a.value, actor())))
+              toast("Ajustes confirmados");
+            break;
+          case "COMPLETE_COSTS": {
+            const r = S.d.purchases.find((x) => x.id === a.value);
+            const costs = Object.fromEntries(
+              r.lines.map((l) => [
+                l.productId,
+                digits(u.inputs["cost:" + r.id + ":" + l.productId]),
+              ]),
+            );
+            if (domain((d) => Domain.completeCosts(d, r.id, costs, actor()))) {
+              back();
+              toast("Compra completada");
+            }
+            break;
+          }
+          case "PUR_SUPPLIER":
+            u.purchase.supplier = a.value;
+            break;
+          case "PUR_ADD":
+            u.purchase.lines.push({
+              productId: a.value,
+              qty: 1,
+              serials: [],
+              cost: "",
+            });
+            u.q = "";
+            break;
+          case "PUR_CREATE":
+            newForm({ name: u.q, returnTo: "purchase" });
+            break;
+          case "PUR_INC":
+            u.purchase.lines[i].qty++;
+            break;
+          case "PUR_DEC":
+            u.purchase.lines[i].qty--;
+            if (u.purchase.lines[i].qty <= 0) u.purchase.lines.splice(i, 1);
+            break;
+          case "PUR_CONFIRM": {
+            const r = u.purchase;
+            if (!r.lines.length) break;
+            if (
+              domain((d) =>
+                Domain.receivePurchase(
+                  d,
+                  r.supplier,
+                  r.lines.map((l) => ({
+                    productId: l.productId,
+                    qty: l.qty,
+                    serials: l.serials,
+                    cost: digits(l.cost),
+                    isNew: l.isNew,
+                  })),
+                  actor(),
+                ),
+              )
+            ) {
+              u.stack = [];
+              u.screen = "purchaseDone";
+              u.params = { id: S.d.lastPurchaseId };
+              u.q = "";
+            }
+            break;
+          }
+          case "OP_ADD": {
+            const kind = a.value;
+            const key = {
+              layaways: "layaway",
+              payables: "payable",
+              advances: "advance",
+            }[kind];
+            const dr = u.opDraft[key];
+            const item =
+              kind === "layaways"
+                ? {
+                    customer: dr.customer,
+                    productId: dr.productId,
+                    price: Number(digits(dr.price)),
+                    paid: Number(digits(dr.paid)) || 0,
+                  }
+                : kind === "payables"
+                  ? {
+                      supplier: dr.supplier,
+                      balance: Number(digits(dr.balance)),
+                      due: dr.due || "",
+                    }
+                  : {
+                      supplier: dr.supplier,
+                      amount: Number(digits(dr.amount)),
+                    };
+            if (domain((d) => Domain.addOpening(d, kind, item, actor())))
+              u.opDraft[key] = {};
+            break;
+          }
+          case "OP_NEW_PRODUCT":
+            newForm({
+              returnTo: "opening",
+              name: u.opDraft.layaway.newName || "",
+            });
+            break;
+          case "ASK_CONFIRM_OPENING": {
+            if (!isAdmin()) break;
+            // Commit the cash and costs typed so far before showing the summary.
+            if (
+              u.inputs.opcash != null &&
+              !domain((d) => Domain.setOpeningCash(d, u.inputs.opcash, actor()))
+            )
+              break;
+            u.sheet = { kind: "opening" };
+            break;
+          }
+          case "CONFIRM_OPENING":
+            if (domain((d) => Domain.confirmOpening(d, actor()))) {
+              u.sheet = null;
+              toast("Arranque confirmado");
+            }
+            break;
+          case "CLOSE_SHEET":
+            u.sheet = null;
+            break;
+        }
+      }
+
+      function input(a) {
+        const u = S.ui;
+        const i = a.index;
+        switch (a.type) {
+          case "Q":
+            u.q = a.value;
+            return true;
+          case "INPUT":
+            u.inputs[a.field] = a.value;
+            return false;
+          case "FORM":
+            u.form[a.field] = a.value;
+            return false;
+          case "FORM_ATTR":
+            u.form.attrs[a.field] = a.value;
+            return false;
+          case "PUR_SERIAL":
+            u.purchase.lines[i].serials[Number(a.field)] = a.value;
+            return false;
+          case "PUR_COST":
+            u.purchase.lines[i].cost = a.value;
+            return false;
+          case "OP_CASH":
+            u.inputs.opcash = digits(a.value);
+            domain((d) => Domain.setOpeningCash(d, u.inputs.opcash, actor()));
+            return true;
+          case "OP_COST":
+            domain((d) =>
+              Domain.setOpeningCost(d, a.field, digits(a.value), actor()),
+            );
+            return true;
+          case "OP_DRAFT": {
+            const [k, f] = a.field.split(".");
+            u.opDraft[k][f] = a.value;
+            return a.tag === "SELECT";
+          }
+          case "SHEET_REASON_TXT":
+            u.sheet.reason = a.value;
+            return false;
+          case "SHEET_SERIAL_TXT":
+            u.sheet.serial = a.value;
+            return false;
+        }
+        return false;
+      }
+
+      // ---------- Guided scenarios ----------
+      function setRole(r) {
+        S.ui.role = r;
+      }
+      const SCENARIOS = {
+        s1: {
+          title: "1 · Producto con atributos de su categoría",
+          note: "Camilo (Vendedor) crea un producto. La categoría decide qué campos aparecen y si lleva serial. Queda sin contar y sin Reference Price, y Marta lo resuelve desde la Review List. Mira: los campos que cambian, la Review List y la tabla de la derecha.",
+          seed: () => seed({ confirmed: true }),
+          steps: [
+            [
+              "Camilo abre el Catálogo y toca «Nuevo producto»",
+              () => {
+                setRole("seller");
+                tab("catalog");
+                act({ type: "NEW_PRODUCT" });
+              },
+            ],
+            [
+              "Elige «Neveras»: aparecen Capacidad y Tipo, y el serial se activa",
+              () => act({ type: "FORM_CAT", value: "neveras" }),
+            ],
+            [
+              "Llena nombre, marca, referencia, color y capacidad",
+              () =>
+                Object.assign(S.ui.form, {
+                  name: "Nevera Haceb 260 L blanca",
+                  brand: "Haceb",
+                  ref: "HNF-260B",
+                  color: "Blanca",
+                  attrs: { "Capacidad (L)": "260", Tipo: "No frost" },
+                  photo: true,
+                }),
+            ],
+            [
+              "Guarda: queda sin contar y sin precio",
+              () => act({ type: "SAVE_PRODUCT" }),
+            ],
+            [
+              "Duplica el producto para el color gris oscuro",
+              () => {
+                act({ type: "DUPLICATE", value: S.d.lastProductId });
+                Object.assign(S.ui.form, {
+                  name: "Nevera Haceb 260 L gris oscuro",
+                  ref: "HNF-260GO",
+                  color: "Gris oscuro",
+                });
+              },
+            ],
+            ["Guarda el duplicado", () => act({ type: "SAVE_PRODUCT" })],
+            [
+              "Marta abre su Review List",
+              () => {
+                setRole("admin");
+                tab("review");
+              },
+            ],
+            [
+              "Fija los dos precios desde ahí",
+              () => {
+                S.d.products
+                  .filter(
+                    (p) =>
+                      p.refPrice == null &&
+                      p.createdBy === "Camilo" &&
+                      p.id !== "comedor4",
+                  )
+                  .forEach((p) => {
+                    S.ui.inputs["price:" + p.id] = "1690000";
+                    act({ type: "SET_PRICE", value: p.id });
+                  });
+              },
+            ],
+            [
+              "Busca por referencia «260»",
+              () => {
+                tab("catalog");
+                S.ui.q = "260";
+              },
+            ],
+          ],
+        },
+        s2: {
+          title: "2 · Compra con serial pendiente",
+          note: "Camilo recibe mercancía sin ver costos: tres neveras LG (un serial escrito, dos pendientes), dos lavadoras que nunca se contaron y un microondas nuevo creado en la misma recepción. Mira: la lavadora sigue sin contar, el microondas nace con Stock conocido y la compra queda pendiente de costos.",
+          seed: () => seed({ confirmed: true }),
+          steps: [
+            [
+              "Camilo abre «Recibir» y elige Distribuidora Andina",
+              () => {
+                setRole("seller");
+                tab("purchase");
+                act({ type: "PUR_SUPPLIER", value: "Distribuidora Andina" });
+              },
+            ],
+            [
+              "Agrega 3 Neveras LG: escribe un serial, dos quedan pendientes",
+              () => {
+                act({ type: "PUR_ADD", value: "lg300" });
+                const l = S.ui.purchase.lines[0];
+                l.qty = 3;
+                l.serials = ["LG300-5120"];
+              },
+            ],
+            [
+              "Agrega 2 Lavadoras Samsung, que siguen sin contar",
+              () => {
+                act({ type: "PUR_ADD", value: "wa17" });
+                const l = S.ui.purchase.lines[1];
+                l.qty = 2;
+                l.serials = ["WA17-8810", "WA17-8811"];
+              },
+            ],
+            [
+              "Busca «Microondas Haceb» y no existe: lo crea ahí mismo",
+              () => {
+                S.ui.q = "Microondas Haceb";
+                act({ type: "PUR_CREATE" });
+                act({ type: "FORM_CAT", value: "pequenos" });
+                Object.assign(S.ui.form, {
+                  name: "Microondas Haceb 20 L",
+                  brand: "Haceb",
+                  ref: "MW-20",
+                  color: "Negro",
+                  attrs: { Potencia: "700 W" },
+                });
+              },
+            ],
+            [
+              "Guarda y vuelve a la recepción con 2 unidades",
+              () => {
+                act({ type: "SAVE_PRODUCT" });
+                S.ui.purchase.lines[2].qty = 2;
+              },
+            ],
+            ["Confirma la recepción", () => act({ type: "PUR_CONFIRM" })],
+            [
+              "Marta completa los costos desde la Review List",
+              () => {
+                setRole("admin");
+                tab("review");
+                act({
+                  type: "REVIEW_OPEN",
+                  value: "costs:" + S.d.lastPurchaseId,
+                });
+                const r = S.d.purchases.find(
+                  (x) => x.id === S.d.lastPurchaseId,
+                );
+                const c = { lg300: "1420000", wa17: "1210000" };
+                r.lines.forEach((l) => {
+                  S.ui.inputs["cost:" + r.id + ":" + l.productId] =
+                    c[l.productId] || "310000";
+                });
+              },
+            ],
+            [
+              "Toca «Completar compra»",
+              () => act({ type: "COMPLETE_COSTS", value: S.d.lastPurchaseId }),
+            ],
+          ],
+        },
+        s3: {
+          title: "3 · Arranque con costos opcionales",
+          note: "Marta registra el Opening State el primer día. Ya contó algunos productos y el resto queda sin contar. Carga un separado con un producto creado al vuelo, una cuenta por pagar y un anticipo, y pone costo solo a lo que sabe. Mira: qué queda sin contar y que, una vez confirmado, el arranque ya no se edita.",
+          seed: () => seed(),
+          steps: [
+            [
+              "Marta abre el Arranque y cuenta $ 850.000 en caja",
+              () => {
+                setRole("admin");
+                tab("home");
+                go("opening");
+                S.ui.inputs.opcash = "850000";
+                S.d = Domain.setOpeningCash(S.d, 850000, actor());
+              },
+            ],
+            [
+              "Carga el separado de Rosa Díaz y crea al vuelo el «Comedor 6 puestos»",
+              () => {
+                S.ui.opDraft.layaway = {
+                  customer: "Rosa Díaz",
+                  price: "1850000",
+                  paid: "600000",
+                };
+                act({ type: "OP_NEW_PRODUCT" });
+                act({ type: "FORM_CAT", value: "salas" });
+                Object.assign(S.ui.form, {
+                  name: "Comedor 6 puestos roble",
+                  color: "Roble",
+                  attrs: { Puestos: "6", Material: "Madera" },
+                  refPrice: "1990000",
+                });
+              },
+            ],
+            [
+              "Guarda el producto y agrega el separado",
+              () => {
+                act({ type: "SAVE_PRODUCT" });
+                act({ type: "OP_ADD", value: "layaways" });
+              },
+            ],
+            [
+              "Agrega una cuenta por pagar a Muebles Nativa y un anticipo a Importadora Sol",
+              () => {
+                S.ui.opDraft.payable = {
+                  supplier: "Muebles Nativa",
+                  balance: "3200000",
+                  due: "2027-01-20",
+                };
+                act({ type: "OP_ADD", value: "payables" });
+                S.ui.opDraft.advance = {
+                  supplier: "Importadora Sol",
+                  amount: "500000",
+                };
+                act({ type: "OP_ADD", value: "advances" });
+              },
+            ],
+            [
+              "Pone costo a la Nevera LG y al Colchón; deja el resto en blanco",
+              () => {
+                S.d = Domain.setOpeningCost(S.d, "lg300", 1420000, actor());
+                S.d = Domain.setOpeningCost(S.d, "colchon", 610000, actor());
+                S.ui.changed = ["lg300", "colchon"];
+              },
+            ],
+            [
+              "Toca «Confirmar arranque» y revisa el resumen",
+              () => act({ type: "ASK_CONFIRM_OPENING" }),
+            ],
+            ["Confirma", () => act({ type: "CONFIRM_OPENING" })],
+            [
+              "Intenta cambiar el efectivo inicial",
+              () => {
+                domain((d) => Domain.setOpeningCash(d, 900000, actor()));
+              },
+            ],
+          ],
+        },
+        s4: {
+          title: "4 · Conteo del Vendedor y Review List",
+          note: "Camilo cuenta la exhibición a ciegas, sin ver el Stock registrado. Mientras cuenta, se vende una licuadora en otro teléfono. Sus diferencias se vuelven ajustes propuestos; Marta descarta uno con razón y confirma el resto de una vez. Mira: la licuadora termina en 4 (contó 5 y luego se vendió una) y la Nevera Haceb deja de estar sin contar.",
+          seed: () => seed({ confirmed: true }),
+          steps: [
+            [
+              "Camilo empieza un conteo de la exhibición",
+              () => {
+                setRole("seller");
+                tab("home");
+                S.ui.count = { scope: "Exhibición", walk: true, lines: [] };
+                go("count");
+              },
+            ],
+            [
+              "Anota Nevera Haceb (2), Licuadora (5), Colchón (4), Televisor (3) y Sala gris (0)",
+              () => {
+                [
+                  ["haceb260", 2],
+                  ["licuadora", 5],
+                  ["colchon", 4],
+                  ["tv50", 3],
+                  ["salaGris", 0],
+                ].forEach(([id, q]) => {
+                  S.ui.count.lines.push({ productId: id, qty: null });
+                  noteQty(S.ui.count.lines.length - 1, q);
+                });
+              },
+            ],
+            [
+              "Mientras tanto, se vende una Licuadora en otro teléfono",
+              () => {
+                domain((d) =>
+                  Domain.recordSale(d, "licuadora", ACTORS.admin, {
+                    device: "el teléfono de Marta",
+                  }),
+                );
+              },
+            ],
+            ["Envía el conteo a revisión", () => act({ type: "SUBMIT_COUNT" })],
+            [
+              "Marta abre la Review List y el conteo",
+              () => {
+                setRole("admin");
+                tab("review");
+                act({
+                  type: "REVIEW_OPEN",
+                  value: "count:" + S.d.counts[S.d.counts.length - 1].id,
+                });
+              },
+            ],
+            [
+              "Descarta la Sala gris: estaba en el segundo piso",
+              () => {
+                const c = S.d.counts[S.d.counts.length - 1];
+                const idx = c.lines.findIndex(
+                  (l) => l.productId === "salaGris",
+                );
+                act({ type: "ASK_DISCARD", value: c.id, index: idx });
+                S.ui.sheet.reason = "Estaba en otra zona: segundo piso";
+              },
+            ],
+            ["Confirma el descarte", () => act({ type: "DISCARD_LINE" })],
+            [
+              "Confirma el resto de una vez",
+              () =>
+                act({
+                  type: "CONFIRM_COUNT",
+                  value: S.d.counts[S.d.counts.length - 1].id,
+                }),
+            ],
+          ],
+        },
+        s5: {
+          title: "5 · Venta sin contar y Stock negativo",
+          note: "Vender nunca se bloquea por Stock. Una lavadora sin contar se vende y sigue sin contar. Dos teléfonos sin conexión venden la última Sala gris y queda en −1; entra a la Review List y Marta la resuelve contando. Mira: el Stock desconocido no se convierte en número hasta que alguien cuenta.",
+          seed: () => seed({ confirmed: true }),
+          steps: [
+            [
+              "Camilo abre la Lavadora Samsung (sin contar)",
+              () => {
+                setRole("seller");
+                tab("catalog");
+                go("product", { id: "wa17" });
+              },
+            ],
+            [
+              "Toca «Vender 1»: le pide el serial",
+              () => act({ type: "SELL", value: "wa17" }),
+            ],
+            [
+              "Escribe el serial y vende",
+              () => {
+                S.ui.sheet.serial = "WA17-7702";
+                act({ type: "SELL_CONFIRM" });
+              },
+            ],
+            [
+              "Sin conexión, dos teléfonos venden la última Sala gris",
+              () => {
+                domain((d) =>
+                  Domain.recordSale(
+                    Domain.recordSale(d, "salaGris", ACTORS.seller, {
+                      device: "el teléfono de Camilo",
+                    }),
+                    "salaGris",
+                    ACTORS.admin,
+                    { device: "el teléfono de Marta" },
+                  ),
+                );
+              },
+            ],
+            [
+              "Marta abre la Review List: «Stock negativo»",
+              () => {
+                setRole("admin");
+                tab("review");
+              },
+            ],
+            [
+              "Abre la Sala gris y la cuenta: hay 0",
+              () => {
+                act({ type: "REVIEW_OPEN", value: "negative:salaGris" });
+                act({ type: "START_COUNT", value: "one:salaGris" });
+                noteQty(0, 0);
+              },
+            ],
+            [
+              "Registra el conteo (lo suyo se aplica al instante)",
+              () => act({ type: "SUBMIT_COUNT" }),
+            ],
+          ],
+        },
+      };
+
+      function loadScenario(k) {
+        const v = S.ui.variant;
+        S = { d: SCENARIOS[k].seed(), ui: freshUi(v) };
+        S.ui.scenario = k;
+        S.ui.step = 0;
+        lastScreen = null;
+        document.getElementById("toaster").innerHTML = "";
+        render();
+      }
+      function runStep(i) {
+        if (i !== S.ui.step) return;
+        SCENARIOS[S.ui.scenario].steps[i][1]();
+        S.ui.step = i + 1;
+        render();
+      }
+
+      // ---------- events ----------
+      document.addEventListener("click", (ev) => {
+        const sc = ev.target.closest("[data-scenario]");
+        if (sc) {
+          loadScenario(sc.dataset.scenario);
+          return;
+        }
+        const st = ev.target.closest("[data-step]");
+        if (st) {
+          runStep(Number(st.dataset.step));
+          return;
+        }
+        if (ev.target.classList && ev.target.classList.contains("backdrop")) {
+          S.ui.sheet = null;
+          render();
+          return;
+        }
+        const el = ev.target.closest("[data-act]");
+        if (!el || el.disabled || el.getAttribute("aria-disabled") === "true")
+          return;
+        const a = { type: el.dataset.act, value: el.dataset.value };
+        if (el.dataset.index != null) a.index = Number(el.dataset.index);
+        act(a);
+        render();
+      });
+      document.addEventListener("input", (ev) => {
+        const el = ev.target.closest("[data-in]");
+        if (!el) return;
+        const a = {
+          type: el.dataset.in,
+          value: el.value,
+          field: el.dataset.field,
+          tag: el.tagName,
+        };
+        if (el.dataset.index != null) a.index = Number(el.dataset.index);
+        if (input(a)) render();
+      });
+      document.addEventListener("change", (ev) => {
+        if (ev.target.id === "role") {
+          S.ui.role = ev.target.value;
+          if (
+            !isAdmin() &&
+            ["review", "countReview", "costs"].includes(S.ui.screen)
+          )
+            tab("home");
+          render();
+        }
+      });
+      document.addEventListener("keydown", (ev) => {
+        const t = ev.target;
+        if (
+          t.closest &&
+          t.closest("input, textarea, select, [contenteditable]")
+        )
+          return;
+        if (ev.key === "ArrowLeft") {
+          act({ type: "VARIANT_PREV" });
+          render();
+        }
+        if (ev.key === "ArrowRight") {
+          act({ type: "VARIANT_NEXT" });
+          render();
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
