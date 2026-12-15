@@ -28,19 +28,14 @@
   "options": {
     "typeAware": true
   },
-  "ignorePatterns": [
-    ".claude/**",
-    "**/routeTree.gen.ts"
-  ],
+  "ignorePatterns": [".claude/**", "**/routeTree.gen.ts"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     "react/only-export-components": [
       "error",
       {
-        "allowExportNames": [
-          "Route"
-        ]
+        "allowExportNames": ["Route"]
       }
     ],
     "react/error-boundaries": "error",
@@ -69,36 +64,25 @@
     "import/no-unassigned-import": [
       "error",
       {
-        "allow": [
-          "**/*.css",
-          "varlock/auto-load"
-        ]
+        "allow": ["**/*.css", "varlock/auto-load"]
       }
     ]
   },
   "overrides": [
     {
-      "files": [
-        "apps/web/src/routes/**"
-      ],
+      "files": ["apps/web/src/routes/**"],
       "rules": {
         "react/only-export-components": "off"
       }
     },
     {
-      "files": [
-        "packages/ui/src/components/**"
-      ],
+      "files": ["packages/ui/src/components/**"],
       "rules": {
         "react/only-export-components": "off"
       }
     },
     {
-      "files": [
-        "tests/**",
-        "**/*.test.ts",
-        "**/e2e/**"
-      ],
+      "files": ["tests/**", "**/*.test.ts", "**/e2e/**"],
       "rules": {
         "typescript/no-unsafe-type-assertion": "off"
       }

@@ -18,14 +18,14 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 
 ## Layout
 
-| Workspace | Holds |
-| --- | --- |
-| `apps/web` | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only). |
-| `apps/server` | The Hono API on Bun: Device enrollment, revocation, and Turso tokens. One folder per capability. |
-| `packages/core` | The domains as pure TypeScript. No React, Drizzle, or Turso. |
-| `packages/db` | The Drizzle schema, migrations, and the EventStore adapter on Turso. |
-| `packages/ui` | The design system: Base UI and Tailwind, no domain logic. |
-| `packages/config` | Shared TypeScript configuration. |
+| Workspace         | Holds                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only). |
+| `apps/server`     | The Hono API on Bun: Device enrollment, revocation, and Turso tokens. One folder per capability.                            |
+| `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                |
+| `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                        |
+| `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                   |
+| `packages/config` | Shared TypeScript configuration.                                                                                            |
 
 ## Formatting and linting
 

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider, createRouter } from "@tanstack/react-router";
-import { StrictMode, lazy, Suspense } from "react";
+import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { lazy, StrictMode, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 
 import { routeTree } from "./routeTree.gen";
@@ -21,7 +21,9 @@ declare module "@tanstack/react-router" {
 }
 
 // Development only: the production build drops this import entirely.
-const Devtools = import.meta.env.DEV ? lazy(() => import("./devtools")) : () => null;
+const Devtools = import.meta.env.DEV
+  ? lazy(() => import("./devtools"))
+  : () => null;
 
 const rootElement = document.getElementById("app");
 

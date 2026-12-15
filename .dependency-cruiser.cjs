@@ -17,14 +17,16 @@ module.exports = {
     // --- Dependencies point inward ------------------------------------------
     {
       name: "core-is-pure",
-      comment: "core holds the domains as pure TypeScript: no React, Drizzle, or Turso.",
+      comment:
+        "core holds the domains as pure TypeScript: no React, Drizzle, or Turso.",
       severity: "error",
       from: { path: "^packages/core/" },
       to: { path: FRAMEWORKS_AND_STORAGE },
     },
     {
       name: "core-depends-on-nothing-outward",
-      comment: "core is the center: it never imports adapters, the design system, or apps.",
+      comment:
+        "core is the center: it never imports adapters, the design system, or apps.",
       severity: "error",
       from: { path: "^packages/core/" },
       to: { path: "^(apps/|packages/(db|ui)/|@velkra/(db|ui)(/|$))" },
@@ -38,7 +40,8 @@ module.exports = {
     },
     {
       name: "db-is-an-adapter",
-      comment: "db adapts core to Turso; it never imports the design system or apps.",
+      comment:
+        "db adapts core to Turso; it never imports the design system or apps.",
       severity: "error",
       from: { path: "^packages/db/" },
       to: { path: "^(apps/|packages/ui/|@velkra/ui(/|$))" },
@@ -52,7 +55,8 @@ module.exports = {
     },
     {
       name: "web-uses-server-types-only",
-      comment: "The web app may import the API's types (Hono's typed client), never its runtime code.",
+      comment:
+        "The web app may import the API's types (Hono's typed client), never its runtime code.",
       severity: "error",
       from: { path: "^apps/web/" },
       to: { path: "^apps/server/", dependencyTypesNot: ["type-only"] },
@@ -66,44 +70,60 @@ module.exports = {
     },
     {
       name: "adapters-never-import-features",
-      comment: "Device-side adapters serve features and routes; they never depend on them.",
+      comment:
+        "Device-side adapters serve features and routes; they never depend on them.",
       severity: "error",
       from: { path: "^apps/web/src/adapters/" },
       to: { path: "^apps/web/src/(features|routes)/" },
     },
     {
       name: "workspaces-meet-through-packages",
-      comment: "A workspace reaches another only through its package name, never a relative path.",
+      comment:
+        "A workspace reaches another only through its package name, never a relative path.",
       severity: "error",
       from: { path: "^(apps|packages)/([^/]+)/" },
-      to: { path: "^(apps|packages)/", pathNot: "^$1/$2/", dependencyTypes: ["local"] },
+      to: {
+        path: "^(apps|packages)/",
+        pathNot: "^$1/$2/",
+        dependencyTypes: ["local"],
+      },
     },
 
     // --- Domains keep their internals private --------------------------------
     {
       name: "core-domain-internals",
-      comment: "A core domain reaches another domain only through its index.ts.",
+      comment:
+        "A core domain reaches another domain only through its index.ts.",
       severity: "error",
       from: { path: "^packages/core/src/([^/]+)/" },
-      to: { path: "^packages/core/src/[^/]+/", pathNot: ["^packages/core/src/$1/", CORE_ENTRY] },
+      to: {
+        path: "^packages/core/src/[^/]+/",
+        pathNot: ["^packages/core/src/$1/", CORE_ENTRY],
+      },
     },
     {
       name: "core-internals-from-outside",
-      comment: "Code outside core (tests included) uses a core domain only through its index.ts.",
+      comment:
+        "Code outside core (tests included) uses a core domain only through its index.ts.",
       severity: "error",
       from: { pathNot: "^packages/core/src/" },
       to: { path: "^packages/core/src/", pathNot: CORE_ENTRY },
     },
     {
       name: "feature-domain-internals",
-      comment: "A web feature domain reaches another domain's slices only through their index file.",
+      comment:
+        "A web feature domain reaches another domain's slices only through their index file.",
       severity: "error",
       from: { path: "^apps/web/src/features/([^/]+)/" },
-      to: { path: "^apps/web/src/features/", pathNot: ["^apps/web/src/features/$1/", SLICE_ENTRY] },
+      to: {
+        path: "^apps/web/src/features/",
+        pathNot: ["^apps/web/src/features/$1/", SLICE_ENTRY],
+      },
     },
     {
       name: "feature-internals-from-outside",
-      comment: "Routes and other web code use a slice only through its index file.",
+      comment:
+        "Routes and other web code use a slice only through its index file.",
       severity: "error",
       from: { path: "^apps/web/src/", pathNot: "^apps/web/src/features/" },
       to: { path: "^apps/web/src/features/", pathNot: SLICE_ENTRY },
