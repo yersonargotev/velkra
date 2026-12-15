@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Clock } from "@velkra/core/events";
 
 /** Issues the tokens Devices sync with. Each lasts 60 minutes or less. */
@@ -35,15 +37,10 @@ export function tursoPlatformTokens(
       });
       if (!response.ok)
         throw new Error(`Turso refused a database token: ${response.status}`);
-      const json: unknown = await response.json();
-      if (
-        typeof json !== "object" ||
-        json === null ||
-        !("jwt" in json) ||
-        typeof json.jwt !== "string"
-      )
-        throw new Error("Turso answered without a database token.");
-      return { token: json.jwt, expiresAt };
+      const { jwt } = z
+        .object({ jwt: z.string() })
+        .parse(await response.json());
+      return { token: jwt, expiresAt };
     },
   };
 }

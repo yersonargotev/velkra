@@ -43,7 +43,7 @@ server.use(
 server.route(
   "/",
   createApp({
-    devices: await openDeviceRegistry(),
+    devices: await openDeviceRegistry(clock),
     tokens: tokenIssuer(),
     syncUrl: ENV.SYNC_URL || null,
   }),

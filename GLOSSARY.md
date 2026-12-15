@@ -106,6 +106,14 @@ _Avoid_: Shared login, account
 A phone or other device an Administrator has enrolled for the Store, on which Users unlock their own sessions with a personal PIN. Removing a User or revoking a Device takes effect on each Device when it next synchronizes.
 _Avoid_: Terminal, account
 
+**Enrollment Code**:
+A single-use code, valid for 10 minutes, that an Administrator's Device issues to enroll another Device, carrying the Receipt Prefix she assigns to it. The Store's first Device, or a new first Device after losing all of them, uses a Bootstrap Code the operating developer issues on the server instead.
+_Avoid_: Password, invite link, pairing code
+
+**Receipt Prefix**:
+The one to three letters, unique to one Device, that begin every receipt number it issues, as the "A" in "A-000123".
+_Avoid_: Series, terminal number
+
 **Register Device**:
 The single Device, designated by the Administrator, on which Daily Closes are confirmed.
 _Avoid_: Main phone, POS terminal

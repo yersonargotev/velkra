@@ -16,6 +16,8 @@ const tile =
 
 function HomeComponent() {
   const notice = useLocation({ select: (location) => location.state.notice });
+  // Only Administrators enroll phones. The API admits any enrolled Device, since
+  // it knows Devices, not Users; PIN sessions (#20) make this role real.
   const isAdministrator = currentActor().role === "administrator";
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8">

@@ -40,6 +40,19 @@ describe("enrolling the first Device with a bootstrap code", () => {
     });
   });
 
+  test("a bootstrap code expires after 24 hours", async () => {
+    const api = await inProcessApi();
+    const code = await api.bootstrapCode("A");
+
+    api.clock.advanceMinutes(24 * 60);
+    const redeemed = await api.post("/devices", { code });
+
+    expect(redeemed).toEqual({
+      status: 400,
+      body: { error: "CodeNotRedeemable" },
+    });
+  });
+
   test("a code is accepted as people type it: lower case, without the dash", async () => {
     const api = await inProcessApi();
     const code = await api.bootstrapCode("A");

@@ -67,6 +67,8 @@ function device() {
 async function refreshStats(database: DeviceDatabase) {
   const stats = await database.client.stats();
   setStatus({
+    // Changed rows not yet pushed; Business Events are the only rows a Device
+    // writes, one per record.
     pending: stats.cdcOperations,
     // Turso reports Unix seconds; zero means never.
     lastSyncedAt: stats.lastPullUnixTime

@@ -7,7 +7,7 @@
 import { openDeviceRegistry } from "./open-registry";
 
 const prefix = process.argv[2] ?? "A";
-const devices = await openDeviceRegistry();
+const devices = await openDeviceRegistry({ now: () => new Date() });
 const result = await devices.issueBootstrapCode(prefix);
 
 if (!result.ok) {

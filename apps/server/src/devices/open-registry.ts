@@ -1,10 +1,12 @@
 import { createClient } from "@libsql/client";
 
+import type { Clock } from "@velkra/core/events";
+
 import { ENV } from "../env.server";
 import { createDeviceRegistry } from "./registry";
 
 /** The device registry on the configured access database, ready to use. */
-export async function openDeviceRegistry() {
+export async function openDeviceRegistry(clock: Clock) {
   const client = createClient({
     url: ENV.ACCESS_DATABASE_URL,
     authToken: ENV.ACCESS_DATABASE_AUTH_TOKEN,
@@ -15,7 +17,7 @@ export async function openDeviceRegistry() {
     await client.execute("pragma journal_mode = wal");
     await client.execute("pragma busy_timeout = 5000");
   }
-  const devices = createDeviceRegistry(client, { now: () => new Date() });
+  const devices = createDeviceRegistry(client, clock);
   await devices.prepare();
   return devices;
 }
