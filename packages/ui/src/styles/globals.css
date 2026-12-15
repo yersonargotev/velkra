@@ -105,6 +105,10 @@
   --color-outflow-soft: #fbe9dd;
   --color-bad: #b91c1c;
   --color-bad-soft: #fee2e2;
+  --color-ok: #15803d;
+  --color-ok-soft: #dcfce7;
+  --color-warn: #a15c07;
+  --color-warn-soft: #fef3c7;
 }
 
 @layer base {

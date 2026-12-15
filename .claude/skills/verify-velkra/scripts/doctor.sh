@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only check: is the Velkra preview on PORT worth driving?
+# Read-only check: is the Velkra preview on PORT, with its API on PORT-1000, worth driving?
 # Usage: .claude/skills/verify-velkra/scripts/doctor.sh [PORT]   (default 4174)
 set -euo pipefail
 
@@ -34,4 +34,8 @@ grep -qi '^cross-origin-embedder-policy: require-corp' <<<"$headers" ||
 stale="$(find "$WEB/src" "$WEB/index.html" "$WEB/vite.config.ts" "$ROOT"/packages/*/src -type f -newer "$WEB/dist/index.html" 2>/dev/null | head -1)"
 [ -z "$stale" ] || fail "the build is older than ${stale#"$ROOT/"}; rebuild, then restart the preview"
 
-echo "DOCTOR OK: Velkra preview pid $pid on http://localhost:$PORT, cross-origin isolated, build is current"
+API_PORT=$((PORT - 1000))
+[ "$(curl -fsS "http://localhost:$API_PORT/" 2>/dev/null || true)" = "OK" ] ||
+  fail "the API does not answer on http://localhost:$API_PORT/; start it as in SKILL.md Launch"
+
+echo "DOCTOR OK: Velkra preview pid $pid on http://localhost:$PORT, cross-origin isolated, build is current, API on $API_PORT"

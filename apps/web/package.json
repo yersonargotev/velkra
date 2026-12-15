@@ -8,7 +8,7 @@
     "build": "vite build",
     "serve": "vite preview",
     "check-types": "vite build && bun check",
-    "test:e2e": "vite build && playwright test",
+    "test:e2e": "VITE_SERVER_URL=http://localhost:3173 vite build && playwright test",
     "generate-pwa-assets": "pwa-assets-generator",
     "env:generate": "varlock codegen"
   },

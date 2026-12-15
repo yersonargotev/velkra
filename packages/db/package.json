@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
-    "@tursodatabase/database-wasm": "0.8.4",
+    "@tursodatabase/sync-wasm": "0.8.4",
     "@velkra/core": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "libsql": "catalog:",

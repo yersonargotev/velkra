@@ -9,18 +9,24 @@ Velkra is an offline-first phone PWA. Its data lives in Turso's local database i
 
 The harness is `playwright-cli` (the `playwright-cli` skill documents every command). It was chosen over agent-browser because the repo already runs Playwright for its e2e tests, so the same engine, device profiles, and locators serve both, and it covers what this app needs: offline switching, service-worker console, time-zone emulation, ARIA snapshots, and screenshots. Scripted regressions stay in `apps/web/e2e/*.e2e.ts` (`bun run test:e2e`); this skill is for proving the change in hand, step by step, with evidence.
 
-All commands run from the repository root. One session name, `velkra-verify`, and one port, `4174`, belong to this skill. `bun run test:e2e` uses port 4173 and `bun run dev` uses 3001, so they do not collide.
+All commands run from the repository root. One session name, `velkra-verify`, and two ports, `4174` for the app and `3174` for its API, belong to this skill. `bun run test:e2e` uses 4173 and 3173, and `bun run dev` uses 3001 and 3000, so they do not collide.
 
 ## Launch
 
-1. Build: `bun run --cwd apps/web build`. Rebuild after every source change; the preview serves `apps/web/dist` as built.
+1. Build against this skill's API port: `VITE_SERVER_URL=http://localhost:3174 bun run --cwd apps/web build`. Rebuild after every source change; the preview serves `apps/web/dist` as built, and a build without the variable calls port 3000 instead.
 2. Start the preview as a background task of your harness (never `nohup` or `&`), and keep its task id for cleanup:
    `bun run --cwd apps/web serve --port 4174 --strictPort`
    It is ready when `curl -fsS -o /dev/null http://localhost:4174/` succeeds. If the port is taken, run the doctor: never drive or stop a preview this run did not start.
-3. Open a fresh browser session, phone-sized, with the clock in a time zone other than Bogota so Bogota times are proven, not coincidental:
+3. Start the API the same way, on its own access database under the run's evidence folder, and keep its task id:
+   `PORT=3174 CORS_ORIGIN=http://localhost:4174 ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --cwd apps/server src/index.ts`
+   It is ready when `curl -fsS http://localhost:3174/` prints `OK`. Without `SYNC_URL` it serves no sync server: Devices keep their records local.
+4. Open a fresh browser session, phone-sized, with the clock in a time zone other than Bogota so Bogota times are proven, not coincidental:
    `playwright-cli -s=velkra-verify open --device "Pixel 7" --config .claude/skills/verify-velkra/playwright-cli.json http://localhost:4174/`
-   The session has an empty, in-memory profile: no Expenses, no service worker yet, a new Device id.
-4. Usable means the database started. Run
+   The session has an empty, in-memory profile: not enrolled, no Expenses, no service worker yet.
+5. Enroll it as in [Enroll a Device](features/enroll-device.md): issue a bootstrap code with
+   `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --cwd apps/server bootstrap-code A`
+   (it prints only the code) and redeem it on `Vincular este teléfono`.
+6. Usable means the database started. Run
    `playwright-cli -s=velkra-verify eval "() => [crossOriginIsolated, Intl.DateTimeFormat().resolvedOptions().timeZone]"`
    and require `[true, "Asia/Tokyo"]`. Then the Home snapshot shows the heading `Inicio` and the region `Desde el último cierre`.
 
@@ -62,5 +68,5 @@ Proof standards:
 ## Cleanup
 
 1. `playwright-cli -s=velkra-verify close`. This also discards the session's OPFS data and service worker.
-2. Stop the preview and any prototype server by the task ids this run started. Never kill by process name or port.
+2. Stop the preview, the API, and any prototype server by the task ids this run started. Never kill by process name or port.
 3. Keep `.verify-artifacts/`. Cleanup never deletes evidence.

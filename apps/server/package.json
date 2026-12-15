@@ -8,9 +8,12 @@
     "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "bun run --hot src/index.ts",
     "start": "bun run dist/index.mjs",
-    "env:generate": "varlock codegen"
+    "env:generate": "varlock codegen",
+    "bootstrap-code": "bun run src/devices/bootstrap-code.ts"
   },
   "dependencies": {
+    "@libsql/client": "0.18.0",
+    "@velkra/core": "workspace:*",
     "hono": "^5.0.0",
     "varlock": "catalog:",
     "zod": "catalog:"

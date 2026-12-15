@@ -28,13 +28,13 @@ export default defineConfig({
     // regular entry.
     alias: [
       {
-        find: /^@tursodatabase\/database-wasm$/,
-        replacement: "@tursodatabase/database-wasm/vite",
+        find: /^@tursodatabase\/sync-wasm$/,
+        replacement: "@tursodatabase/sync-wasm/vite",
       },
     ],
   },
   optimizeDeps: {
-    exclude: ["@tursodatabase/database-wasm"],
+    exclude: ["@tursodatabase/sync-wasm"],
   },
   worker: {
     format: "es",

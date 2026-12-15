@@ -1,5 +1,7 @@
 const PATHS = {
   back: "M15 18l-6-6 6-6",
+  phone:
+    "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
   wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2",
 } as const;
 

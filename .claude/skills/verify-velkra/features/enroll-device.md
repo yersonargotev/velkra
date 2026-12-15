@@ -1,0 +1,34 @@
+# Enroll a Device
+
+A Device that is not enrolled opens on `Vincular este teléfono`, whatever screen was asked for. It enrolls online by redeeming a single-use code: the bootstrap code the developer issues on the server for the first Device, or an enrollment code from an enrolled Device. Enrollment assigns the Device's receipt prefix.
+
+## Sub-features
+
+- `enroll-gate` sends every screen to `Vincular este teléfono` until the Device is enrolled, and sends `/vincular` to Home once it is.
+- `enroll-bootstrap` redeems a bootstrap code and opens Home with `Teléfono vinculado · recibos con prefijo A`.
+- `enroll-refuse` refuses an unknown, used, or expired code with the reason, and enrolls nothing.
+- `enroll-offline` refuses to enroll without a connection and says it needs internet.
+
+## How to get to it (user POV)
+
+- Open the app on a Device that was never enrolled, at `http://localhost:4174/` or any other screen such as `/gasto`.
+
+## Driving it with playwright-cli
+
+Preconditions:
+
+- Baseline from [README.md](./README.md) up to the open session, before enrolling (Launch step 5 in [SKILL.md](../SKILL.md)).
+
+- **Gate.** Run `playwright-cli -s=velkra-verify goto http://localhost:4174/gasto`. The heading `Vincular este teléfono` appears, not `Gasto`.
+- **Offline.** Run `network-state-set offline`, fill `getByLabel('Código de vinculación')` with `ABCD-EFGH`, and click `getByRole('button', { name: 'Vincular' })`. An alert reads `Sin conexión. Vincular el teléfono necesita internet.` Run `network-state-set online`.
+- **Refuse.** Click `Vincular` again with `ABCD-EFGH`. The alert reads `El código no sirve: ya se usó, venció o no existe. Pide uno nuevo.`
+- **Bootstrap.** Run `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --cwd apps/server bootstrap-code A` and fill the printed code (`XXXX-XXXX`; lower case and without the dash also work). Save a screenshot, then click `Vincular`. Home shows the heading `Inicio`, the status `Teléfono vinculado · recibos con prefijo A`, and `Teléfono A` in the region `Sincronización`.
+- **Single use.** Open a second session (`playwright-cli -s=velkra-verify-b open ...` as in Launch step 4) and redeem the same code. The alert from **Refuse** appears.
+- **Persist.** `reload` the first session. Home stays; `goto http://localhost:4174/vincular` lands on Home.
+- **Proof.** Snapshot and screenshot the refusal, the filled form, and Home after enrolling.
+
+## Gotchas
+
+- The bootstrap command prints only the code on stdout; its explanation goes to stderr.
+- Each bootstrap code takes its receipt prefix: a second `bootstrap-code A` in the same access database fails with `already belongs to a Device`. Use `B`, `C`, and so on.
+- Close any extra session (`-s=velkra-verify-b close`) in Cleanup.

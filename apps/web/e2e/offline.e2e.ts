@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { enroll } from "./support";
+
 test("the installed app opens Home with the network disabled", async ({
   page,
   context,
 }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+  await enroll(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
   await context.setOffline(true);
@@ -29,7 +30,7 @@ test("the app is installable", async ({ page }) => {
 });
 
 test("React Compiler memoizes the Home screen", async ({ page }) => {
-  await page.goto("/");
+  await enroll(page);
   const heading = page.getByRole("heading", { name: "Inicio" });
   await expect(heading).toBeVisible();
 
