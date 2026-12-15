@@ -49,6 +49,8 @@ lerna-debug.log*
 
 # Testing
 coverage
+.verify-artifacts
+.playwright-cli
 .nyc_output
 
 # Misc

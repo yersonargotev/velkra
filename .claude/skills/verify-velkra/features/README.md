@@ -1,0 +1,29 @@
+# Velkra verification map
+
+The maintained source for verifying Velkra's user-facing behavior. Read this index, then use the matching feature file as the recipe.
+
+## Baseline preconditions
+
+- The production build is current and served by this run at `http://localhost:4174` (see Launch in [SKILL.md](../SKILL.md)).
+- `.claude/skills/verify-velkra/scripts/doctor.sh 4174` prints `DOCTOR OK`.
+- A fresh `velkra-verify` session, opened with `--device "Pixel 7"` and the skill's `playwright-cli.json` (time zone `Asia/Tokyo`).
+- Until enrollment and PIN unlock exist, every record belongs to a provisional Administrator; there is no sign-in step.
+
+## Driving conventions
+
+- Start every recipe from the baseline unless its preconditions say otherwise.
+- Use roles and accessible names (`getByRole`, `getByLabel`) as targets.
+- Screens are in Spanish. Quote names exactly, accents included.
+- Money is typed as digits and shown grouped, as in `12.000`. Times are shown in America/Bogota, as in `6:23 p. m.`.
+
+## Proof and skip reporting
+
+- Capture an ARIA snapshot and a screenshot before and after each user action that changes data.
+- Prove each stored record from a second view: reload, offline when the feature works offline.
+- Report a path you could not reach with the command tried and the unmet precondition. Do not report it as verified through another path.
+
+## Features
+
+- [Offline app](./offline-app.md): the installed app opens Home without a network.
+- [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.
+- [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.
