@@ -9,7 +9,10 @@ export default function Devtools({ router }: { router: AnyRouter }) {
     <TanStackDevtools
       plugins={[
         { name: "TanStack Query", render: <ReactQueryDevtoolsPanel /> },
-        { name: "TanStack Router", render: <TanStackRouterDevtoolsPanel router={router} /> },
+        {
+          name: "TanStack Router",
+          render: <TanStackRouterDevtoolsPanel router={router} />,
+        },
         formDevtoolsPlugin(),
       ]}
     />
