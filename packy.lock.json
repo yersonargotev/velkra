@@ -1,0 +1,397 @@
+{
+  "schema_version": 2,
+  "receipts": [
+    {
+      "pack": {
+        "id": "matty",
+        "version": "5.1.0",
+        "catalog_repository": "yersonargotev/packy-catalog",
+        "catalog_snapshot": "bb60a00a0d6580e6fc50ff19a04221428021c6c2"
+      },
+      "surface": "claude",
+      "readiness_obligations": [
+        "runtime-usability",
+        "surface-authorization"
+      ],
+      "external_requirements": [],
+      "selection": {
+        "mode": "all",
+        "roots": []
+      },
+      "resources": [
+        {
+          "kind": "notice",
+          "id": "mit"
+        },
+        {
+          "kind": "skill",
+          "id": "ask-matt"
+        },
+        {
+          "kind": "skill",
+          "id": "chief-of-staff"
+        },
+        {
+          "kind": "skill",
+          "id": "claude-handoff"
+        },
+        {
+          "kind": "skill",
+          "id": "code-review"
+        },
+        {
+          "kind": "skill",
+          "id": "codebase-design"
+        },
+        {
+          "kind": "skill",
+          "id": "diagnosing-bugs"
+        },
+        {
+          "kind": "skill",
+          "id": "domain-modeling"
+        },
+        {
+          "kind": "skill",
+          "id": "grill-me"
+        },
+        {
+          "kind": "skill",
+          "id": "grill-with-docs"
+        },
+        {
+          "kind": "skill",
+          "id": "grilling"
+        },
+        {
+          "kind": "skill",
+          "id": "handoff"
+        },
+        {
+          "kind": "skill",
+          "id": "implement"
+        },
+        {
+          "kind": "skill",
+          "id": "implement-spec"
+        },
+        {
+          "kind": "skill",
+          "id": "improve-codebase-architecture"
+        },
+        {
+          "kind": "skill",
+          "id": "loop-me"
+        },
+        {
+          "kind": "skill",
+          "id": "perfect-docs"
+        },
+        {
+          "kind": "skill",
+          "id": "pr"
+        },
+        {
+          "kind": "skill",
+          "id": "prototype"
+        },
+        {
+          "kind": "skill",
+          "id": "research"
+        },
+        {
+          "kind": "skill",
+          "id": "retro"
+        },
+        {
+          "kind": "skill",
+          "id": "setup-matt-pocock-skills"
+        },
+        {
+          "kind": "skill",
+          "id": "setup-ts-deep-modules"
+        },
+        {
+          "kind": "skill",
+          "id": "software-factory"
+        },
+        {
+          "kind": "skill",
+          "id": "tdd"
+        },
+        {
+          "kind": "skill",
+          "id": "teach"
+        },
+        {
+          "kind": "skill",
+          "id": "to-questionnaire"
+        },
+        {
+          "kind": "skill",
+          "id": "to-spec"
+        },
+        {
+          "kind": "skill",
+          "id": "to-tickets"
+        },
+        {
+          "kind": "skill",
+          "id": "triage"
+        },
+        {
+          "kind": "skill",
+          "id": "wait-what"
+        },
+        {
+          "kind": "skill",
+          "id": "wayfinder"
+        },
+        {
+          "kind": "skill",
+          "id": "wizard"
+        },
+        {
+          "kind": "skill",
+          "id": "writing-beats"
+        },
+        {
+          "kind": "skill",
+          "id": "writing-for-agents"
+        },
+        {
+          "kind": "skill",
+          "id": "writing-fragments"
+        },
+        {
+          "kind": "skill",
+          "id": "writing-shape"
+        }
+      ],
+      "projections": [
+        {
+          "id": "skill:ask-matt",
+          "target": ".claude/skills/ask-matt",
+          "digest": "e6b6bd5d9d0c78b0f98c772849ca0640f57e9131cd72209b201650c47778a5db",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:chief-of-staff",
+          "target": ".claude/skills/chief-of-staff",
+          "digest": "0cd341a4c57fe23d0991a519c363be5b4adf8c2089e8d05c4ad216adbc0b72d5",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:claude-handoff",
+          "target": ".claude/skills/claude-handoff",
+          "digest": "7f88986ff39cffc01a35a26aae7a69d8cbae142c1ae431519ae8ca5dbba55c60",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:code-review",
+          "target": ".claude/skills/code-review",
+          "digest": "dc74aaf5c3c69bc91388d3cb2d42a6aacf163878eb1786115d82f5a2542b951d",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:codebase-design",
+          "target": ".claude/skills/codebase-design",
+          "digest": "7400a980a87f014a048377308d17f565ea5a3ea976f8003b093cb5d999b8d91f",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:diagnosing-bugs",
+          "target": ".claude/skills/diagnosing-bugs",
+          "digest": "e4defcd7c41cfa985eb51c206af51830aed456b3839935f83d8237689542ab38",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:domain-modeling",
+          "target": ".claude/skills/domain-modeling",
+          "digest": "79331a69c7a717c864971d08f7a348fd9c29f481456e74e0399f2696c8e2b8b5",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:grill-me",
+          "target": ".claude/skills/grill-me",
+          "digest": "b6a3d1141615795991f049bdf87f81be826ae7d452d0059ab165d9dba1f680a0",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:grill-with-docs",
+          "target": ".claude/skills/grill-with-docs",
+          "digest": "03e949369f2e9db6e33bf331920eb473de280957ae0e46d07b39ce2b9c45ec04",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:grilling",
+          "target": ".claude/skills/grilling",
+          "digest": "1552be1cebe414b2d1c7826f09fe15ca0015e1029603dd41121213fe985ea046",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:handoff",
+          "target": ".claude/skills/handoff",
+          "digest": "dd100d8371ad8039d302335afd84d8cde4c74ada05da6e4410bd8fea23d0bd91",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:implement",
+          "target": ".claude/skills/implement",
+          "digest": "8bd15c75ebeabd34b9d793b38bf011613c6de8aacb1b5aada5b9e9b3fd0fa215",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:implement-spec",
+          "target": ".claude/skills/implement-spec",
+          "digest": "df87da9e461b1464c7929aec279f2079fe1490cdc2fc7a2ff99f523d33ddd08b",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:improve-codebase-architecture",
+          "target": ".claude/skills/improve-codebase-architecture",
+          "digest": "57e64e26f30fa5d7a746b85c39a3247f18cb5aef37a9786b0eea88dc263e043d",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:loop-me",
+          "target": ".claude/skills/loop-me",
+          "digest": "dc3544be3e33fc60fa93f936a6fbbf0f500ddd122366087722ecbfebc427fae6",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:perfect-docs",
+          "target": ".claude/skills/perfect-docs",
+          "digest": "7a4e36b6825c18a5709b8460ddb371d0d53b24ade0d3b563f09138a0ec0259e4",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:pr",
+          "target": ".claude/skills/pr",
+          "digest": "12eed8c3e4cf9693e212e9b2fea3fafc7da0b48821625e7b2870b6bff0c9fa24",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:prototype",
+          "target": ".claude/skills/prototype",
+          "digest": "2dda5e31092aeebae86ba6500cb52e7432c2483a30689d2b6d3eee02c6d273e7",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:research",
+          "target": ".claude/skills/research",
+          "digest": "e38fb2ff717bee13dd0e3d6e7589f7c1b184611b63fa372a32f8143975114844",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:retro",
+          "target": ".claude/skills/retro",
+          "digest": "91fe4374ed4b0dcd7415613a3d8766865d37601cf292945f5389107e98b10017",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:setup-matt-pocock-skills",
+          "target": ".claude/skills/setup-matt-pocock-skills",
+          "digest": "eadf184c5d2119ea9a56dc2ea80734c1354432b3e1d31b060dc599b953740632",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:setup-ts-deep-modules",
+          "target": ".claude/skills/setup-ts-deep-modules",
+          "digest": "7d761db1f41468b9a5f695b8ec0c1f15d4a072bc852602bb7157b6d84a422f89",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:software-factory",
+          "target": ".claude/skills/software-factory",
+          "digest": "cc42d38b901531da471c546e24be881470d5642e84e49ac0f068c65d564e5a20",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:tdd",
+          "target": ".claude/skills/tdd",
+          "digest": "d0d5f236fa09f8ad34057863991064d986156e4d927d7f746ccd309ea8af5f95",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:teach",
+          "target": ".claude/skills/teach",
+          "digest": "9d1306baeffd6016dbefc9b4f7443bed1ec268998176ae2d9440be742382af69",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:to-questionnaire",
+          "target": ".claude/skills/to-questionnaire",
+          "digest": "d4bdd023c80b6a06c9a704066c39aa37750774ab61603edee74f6b5bf52e8dda",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:to-spec",
+          "target": ".claude/skills/to-spec",
+          "digest": "a0f79a913dc450a18df610a282c3dfd3bddcd2b3d4e894bc749e958c1c9b4a94",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:to-tickets",
+          "target": ".claude/skills/to-tickets",
+          "digest": "f99ced6470c41237a1c8f4c2729955b681fc6b60474c03e93a10546e3cc364a5",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:triage",
+          "target": ".claude/skills/triage",
+          "digest": "4c2b49966581105ec44b85897ac4b9de145687b6eec98c4b3a5868bfacff552a",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:wait-what",
+          "target": ".claude/skills/wait-what",
+          "digest": "b9ce0d7db28479ebd7242c85313b8471da3d3ff088a44553cf6a31fde720d1a6",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:wayfinder",
+          "target": ".claude/skills/wayfinder",
+          "digest": "b581bdbfa0d9b3dc2174657d3379bdaa21fbab45114ba884691530952b89e7fe",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:wizard",
+          "target": ".claude/skills/wizard",
+          "digest": "65ac88d7971bcaca9d1c826c742bf189587ab38d9da86bb39a1d39b2c10bfc0e",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:writing-beats",
+          "target": ".claude/skills/writing-beats",
+          "digest": "9c01763b369d958ff07f077bfe1b6267ca3655a59fdfe7c7e0b178c2e4fc1496",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:writing-for-agents",
+          "target": ".claude/skills/writing-for-agents",
+          "digest": "ccf92002b84cbb74322b57c4b2290f6234130d83b14b31f70b6fbcd904b746bb",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:writing-fragments",
+          "target": ".claude/skills/writing-fragments",
+          "digest": "24b92defc4dde0f0f7bc507d7e20e42baa993aafc3ab15a3f583f8bbbf0fc776",
+          "file_mode": 493
+        },
+        {
+          "id": "skill:writing-shape",
+          "target": ".claude/skills/writing-shape",
+          "digest": "b4433d684d7e139dde62cb525a4aba53f06dfd85c87061989af51883342ae89a",
+          "file_mode": 493
+        },
+        {
+          "id": "notice:pack-matty-claude",
+          "target": "PACKY-NOTICES.md",
+          "digest": "b08d93b45622c0b8cd245421eadfb7df604a7d0e463a08e22dbde512fbd153e7",
+          "file_mode": 420
+        }
+      ]
+    }
+  ]
+}
