@@ -9,7 +9,8 @@ Requires [Bun](https://bun.sh).
 ```sh
 bun install
 bun run dev          # web app on http://localhost:3001, API on http://localhost:3000
-bun run check        # typecheck, architecture guardrails, and bun test
+bun run check        # format check, lint, typecheck, architecture guardrails, and bun test
+bun fmt              # format the repo
 bun run test:e2e     # Playwright against the production build (run `bunx playwright install chromium` in apps/web once)
 ```
 
@@ -25,6 +26,10 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 | `packages/db` | The Drizzle schema, migrations, and the EventStore adapter on Turso. |
 | `packages/ui` | The design system: Base UI and Tailwind, no domain logic. |
 | `packages/config` | Shared TypeScript configuration. |
+
+## Formatting and linting
+
+Bun covers the toolchain: `bun fmt` formats (Prettier style, configured in [bunfig.toml](./bunfig.toml), with sorted imports and Tailwind classes), `bun check` type checks each workspace, and `bun test` runs the tests. Bun 1.4 has no linter yet, so `bun run lint` runs [Oxlint](https://oxc.rs) with the rules in [.oxlintrc.json](./.oxlintrc.json): React, React Compiler, jsx-a11y, TanStack Router and Query, and type-aware TypeScript rules. `bun lint` reads the same file once it ships in a stable Bun.
 
 ## Architecture guardrails
 

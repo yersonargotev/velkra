@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "serve": "vite preview",
-    "check-types": "vite build && tsc --noEmit",
+    "check-types": "vite build && bun check",
     "test:e2e": "vite build && playwright test",
     "generate-pwa-assets": "pwa-assets-generator",
     "env:generate": "varlock codegen"
