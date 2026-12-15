@@ -32,14 +32,11 @@
     "db:migrate": "turbo run db:migrate -F @velkra/db --",
     "db:local": "turbo run db:local -F @velkra/db --",
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "postinstall": "bun run env:generate",
     "lint:boundaries": "depcruise apps packages",
     "test": "bun test",
     "test:e2e": "bun run --filter web test:e2e",
     "check": "bun run check-types && bun run lint:boundaries && bun test"
-  },
-  "dependencies": {
-    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/bun": "catalog:",

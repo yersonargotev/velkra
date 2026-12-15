@@ -11,9 +11,7 @@
     "env:generate": "varlock codegen"
   },
   "dependencies": {
-    "@velkra/db": "workspace:*",
     "hono": "^5.0.0",
-    "libsql": "catalog:",
     "varlock": "catalog:",
     "zod": "catalog:"
   },

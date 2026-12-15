@@ -41,14 +41,14 @@ module.exports = {
       comment: "db adapts core to Turso; it never imports the design system or apps.",
       severity: "error",
       from: { path: "^packages/db/" },
-      to: { path: "^(apps/|packages/ui/)" },
+      to: { path: "^(apps/|packages/ui/|@velkra/ui(/|$))" },
     },
     {
       name: "server-has-no-ui",
       comment: "The API never imports the web app or the design system.",
       severity: "error",
       from: { path: "^apps/server/" },
-      to: { path: "^(apps/web/|packages/ui/)" },
+      to: { path: "^(apps/web/|packages/ui/|@velkra/ui(/|$))" },
     },
     {
       name: "web-uses-server-types-only",

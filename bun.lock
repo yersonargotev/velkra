@@ -4,9 +4,6 @@
   "workspaces": {
     "": {
       "name": "velkra",
-      "dependencies": {
-        "zod": "catalog:",
-      },
       "devDependencies": {
         "@types/bun": "catalog:",
         "@velkra/config": "workspace:*",
@@ -19,9 +16,7 @@
     "apps/server": {
       "name": "server",
       "dependencies": {
-        "@velkra/db": "workspace:*",
         "hono": "^5.0.0",
-        "libsql": "catalog:",
         "varlock": "catalog:",
         "zod": "catalog:",
       },
