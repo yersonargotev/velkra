@@ -33,18 +33,23 @@
     "db:local": "turbo run db:local -F @velkra/db --",
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "postinstall": "bun run env:generate",
+    "lint": "oxlint --deny-warnings",
     "lint:boundaries": "depcruise apps packages",
     "test": "bun test",
     "test:e2e": "bun run --filter web test:e2e",
-    "check": "bun run check-types && bun run lint:boundaries && bun test"
+    "check": "bun fmt --check && bun run lint && bun run check-types && bun run lint:boundaries && bun test"
   },
   "devDependencies": {
+    "@tanstack/eslint-plugin-query": "^5.108.7",
+    "@tanstack/eslint-plugin-router": "^1.163.0",
     "@types/bun": "catalog:",
     "@velkra/config": "workspace:*",
+    "dependency-cruiser": "^18.9.1",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "turbo": "^2.11.14",
     "typescript": "catalog:",
-    "varlock": "catalog:",
-    "dependency-cruiser": "^18.9.1"
+    "varlock": "catalog:"
   },
   "packageManager": "bun@1.4.5"
 }

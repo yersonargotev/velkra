@@ -25,7 +25,7 @@ function violatedRules(files: Record<string, string>): string[] {
     const result = JSON.parse(run.stdout.toString()) as {
       summary: { violations: { rule: { name: string } }[] };
     };
-    return [...new Set(result.summary.violations.map((violation) => violation.rule.name))].sort();
+    return [...new Set(result.summary.violations.map((violation) => violation.rule.name))].toSorted();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

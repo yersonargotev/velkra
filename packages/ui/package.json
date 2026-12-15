@@ -9,7 +9,7 @@
     "./lib/*": "./src/lib/*.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types": "bun check"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
