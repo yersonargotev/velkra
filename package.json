@@ -1,0 +1,53 @@
+{
+  "name": "velkra",
+  "private": true,
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "zod": "^4.6.7",
+      "typescript": "^6.0.3",
+      "@types/bun": "^1.4.4",
+      "varlock": "1.25.0",
+      "libsql": "0.5.29",
+      "react": "^19.3.1",
+      "react-dom": "^19.3.1",
+      "@types/react": "^19.3.0",
+      "@types/react-dom": "^19.3.0",
+      "tailwindcss": "^4.3.5"
+    }
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "dev:web": "turbo run dev -F web --",
+    "dev:server": "turbo run dev -F server --",
+    "db:push": "turbo run db:push -F @velkra/db --",
+    "db:studio": "turbo run db:studio -F @velkra/db --",
+    "db:generate": "turbo run db:generate -F @velkra/db --",
+    "db:migrate": "turbo run db:migrate -F @velkra/db --",
+    "db:local": "turbo run db:local -F @velkra/db --",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "lint:boundaries": "depcruise apps packages",
+    "test": "bun test",
+    "test:e2e": "bun run --filter web test:e2e",
+    "check": "bun run check-types && bun run lint:boundaries && bun test"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@velkra/config": "workspace:*",
+    "turbo": "^2.11.14",
+    "typescript": "catalog:",
+    "varlock": "catalog:",
+    "dependency-cruiser": "^18.9.1"
+  },
+  "packageManager": "bun@1.4.5"
+}

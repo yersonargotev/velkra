@@ -1,0 +1,36 @@
+# Velkra
+
+Offline-first phone POS for one Store. See the [v1 spec](https://github.com/yersonargotev/velkra/issues/16), [GLOSSARY.md](./GLOSSARY.md), and the ADRs in [docs/adr](./docs/adr).
+
+## Getting started
+
+Requires [Bun](https://bun.sh).
+
+```sh
+bun install
+bun run dev          # web app on http://localhost:3001, API on http://localhost:3000
+bun run check        # typecheck, architecture guardrails, and bun test
+bun run test:e2e     # Playwright against the production build (run `bunx playwright install chromium` in apps/web once)
+```
+
+Environment variables are declared with defaults in each workspace's `.env.schema` ([varlock](https://varlock.dev)). Put local overrides, such as Turso Cloud credentials, in a git-ignored `.env` next to it.
+
+## Layout
+
+| Workspace | Holds |
+| --- | --- |
+| `apps/web` | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only). |
+| `apps/server` | The Hono API on Bun: Device enrollment, revocation, and Turso tokens. One folder per capability. |
+| `packages/core` | The domains as pure TypeScript. No React, Drizzle, or Turso. |
+| `packages/db` | The Drizzle schema, migrations, and the EventStore adapter on Turso. |
+| `packages/ui` | The design system: Base UI and Tailwind, no domain logic. |
+| `packages/config` | Shared TypeScript configuration. |
+
+## Architecture guardrails
+
+`bun run lint:boundaries` runs [dependency-cruiser](./.dependency-cruiser.cjs) and fails CI when a rule from [ADR 0003](./docs/adr/0003-domain-first-hexagonal-architecture.md) is broken. `tests/architecture.test.ts` proves every rule fails on a deliberate violation.
+
+- **Dependencies point inward**: apps → db → core, and apps → ui. `core` never imports React, Drizzle, Turso, `db`, `ui`, or an app. `ui` never imports `core` or `db`.
+- **Domains keep their internals private.** A `core` domain lives in `packages/core/src/<domain>/`, and its `index.ts` is its public interface of commands and queries. Everything else in the folder is private: other domains, apps, and tests import only the `index.ts` (`@velkra/core/<domain>` from other workspaces).
+- **Web slices** live in `apps/web/src/features/<domain>/<use-case>/`; other domains and routes import a slice only through its `index.ts(x)`. Routes compose features; features never import routes. Device-side adapters live in `apps/web/src/adapters` and never import features or routes.
+- **Workspaces meet through package names**, never relative paths, and there are no dependency cycles.

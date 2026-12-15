@@ -1,0 +1,52 @@
+{
+  "name": "web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "serve": "vite preview",
+    "check-types": "vite build && tsc --noEmit",
+    "test:e2e": "vite build && playwright test",
+    "generate-pwa-assets": "pwa-assets-generator",
+    "env:generate": "varlock codegen"
+  },
+  "dependencies": {
+    "@tanstack/react-charts": "^1.5.0",
+    "@tanstack/react-db": "^1.0.0-rc.1.8",
+    "@tanstack/react-form": "^1.33.6",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-table": "^9.3.1",
+    "@varlock/vite-integration": "1.5.6",
+    "@velkra/ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "varlock": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@playwright/test": "^1.66.0",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-devtools": "^0.10.15",
+    "@tanstack/react-form-devtools": "^0.2.35",
+    "@tanstack/react-query-devtools": "^5.108.7",
+    "@tanstack/react-router-devtools": "^1.167.3",
+    "@tanstack/router-plugin": "^1.169.0",
+    "@types/babel__core": "^7.20.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@velkra/config": "workspace:*",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}
