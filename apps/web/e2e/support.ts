@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
-import { appUrl } from "./ports";
+import { apiUrl, appUrl } from "./ports";
 
 let devices = 0;
 
@@ -75,6 +75,65 @@ export async function startServer(
   }).toPass({ timeout: 15_000 });
   return child;
 }
+
+const repoRoot = join(import.meta.dirname, "../../..");
+
+/**
+ * A Store of a test's own: its own Turso Sync server and an API that issues
+ * its tokens, for a test whose records must not reach the run's shared Store.
+ */
+export async function storeOfItsOwn() {
+  const id = Math.random().toString(36).slice(2, 7);
+  const syncPort = await freePort();
+  const syncUrl = `http://127.0.0.1:${syncPort}`;
+  const servers = [
+    await startServer(
+      [
+        "bun",
+        "packages/db/scripts/tursodb.ts",
+        join(runDir, `store-${id}.db`),
+        "--sync-server",
+        `127.0.0.1:${syncPort}`,
+      ],
+      syncUrl,
+      { cwd: repoRoot },
+    ),
+  ];
+  const accessDatabase = join(runDir, `store-access-${id}.db`);
+  const port = await freePort();
+  const storeApiUrl = `http://localhost:${port}`;
+  servers.push(
+    await startServer(["bun", "run", "src/index.ts"], storeApiUrl, {
+      cwd: join(repoRoot, "apps/server"),
+      env: {
+        PORT: String(port),
+        CORS_ORIGIN: appUrl,
+        ACCESS_DATABASE_URL: `file:${accessDatabase}`,
+        SYNC_URL: syncUrl,
+      },
+    }),
+  );
+  return {
+    syncUrl,
+    /** A bootstrap code for this Store's first Device. */
+    bootstrapCode: () => bootstrapCode(uniquePrefix(), accessDatabase),
+    /** Sends a phone's API calls, which the build makes to the run's API, to this Store's. */
+    async serve(page: Page) {
+      await page.context().route(`${apiUrl}/**`, async (route) => {
+        const response = await route.fetch({
+          url: route.request().url().replace(apiUrl, storeApiUrl),
+        });
+        await route.fulfill({ response });
+      });
+    },
+    /** Stops its servers; close its phones first, as they keep syncing. */
+    stop() {
+      for (const server of servers) server.kill();
+    },
+  };
+}
+
+export type OwnStore = Awaited<ReturnType<typeof storeOfItsOwn>>;
 
 /** Another phone: a new browser context, so a Device of its own. */
 export async function newPhone(browser: Browser) {

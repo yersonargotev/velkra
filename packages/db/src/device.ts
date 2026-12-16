@@ -34,6 +34,52 @@ const { construct } =
     construct: (client: Database) => tursoDriver.TursoDatabaseDatabase;
   };
 
+/** A sync request that receives nothing for this long has stalled, as on a network that only looks connected. */
+const SYNC_STALL_MS = 15_000;
+
+/**
+ * Turso Sync's fetch, failing a request once it receives nothing for
+ * SYNC_STALL_MS. The Device database waits for a sync to finish, so a stalled
+ * one must not hold it; a slow download that keeps receiving goes on.
+ */
+async function fetchUntilStalled(
+  input: Parameters<typeof fetch>[0],
+  init?: Parameters<typeof fetch>[1],
+) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const restart = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => controller.abort(new Error("The sync request stalled.")),
+      SYNC_STALL_MS,
+    );
+  };
+  restart();
+  try {
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    if (!response.body) {
+      clearTimeout(timer);
+      return response;
+    }
+    const body = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, stream) {
+          restart();
+          stream.enqueue(chunk);
+        },
+        flush() {
+          clearTimeout(timer);
+        },
+      }),
+    );
+    return new Response(body, response);
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+}
+
 export type DeviceSync = {
   /** The Store's Turso database. */
   url: string;
@@ -51,6 +97,8 @@ export async function openDeviceDatabase(sync: DeviceSync | null) {
     path: "velkra-device.db",
     url: sync?.url,
     authToken: sync?.authToken,
+    // Carries fetch's own extras, as Bun's types require its preconnect.
+    fetch: Object.assign(fetchUntilStalled, fetch),
   });
   const db = construct(client);
   await migrate(db, { migrations });

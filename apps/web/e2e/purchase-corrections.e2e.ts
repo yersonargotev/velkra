@@ -8,8 +8,6 @@ const run = Math.random().toString(36).slice(2, 7);
 test("the Administrator returns products to the Supplier, records the money handed back as Other Income, voids the Purchase, and records it again", async ({
   page,
 }) => {
-  // Each record may wait while the Device takes in a sync from the busy shared Store.
-  test.setTimeout(90_000);
   await enroll(page);
   const supplier = `Muebles devolución ${run}`;
   const sofa = `Sofá devuelto ${run}`;
@@ -21,7 +19,6 @@ test("the Administrator returns products to the Supplier, records the money hand
   await page.getByRole("button", { name: "Crear proveedor" }).click();
   await expect(page.getByRole("status")).toHaveText(
     `Proveedor creado · ${supplier}`,
-    { timeout: 20_000 },
   );
   await page.getByRole("button", { name: "Volver" }).click();
 
@@ -38,7 +35,6 @@ test("the Administrator returns products to the Supplier, records the money hand
   await page.getByRole("button", { name: "Confirmar recepción" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Compra recibida · Stock actualizado",
-    { timeout: 20_000 },
   );
   const purchaseUrl = page.url();
   await page.getByRole("button", { name: "Pagar" }).click();
@@ -50,7 +46,6 @@ test("the Administrator returns products to the Supplier, records the money hand
     .click();
   await expect(page.getByRole("status")).toHaveText(
     "Pago registrado · $ 1.200.000",
-    { timeout: 20_000 },
   );
 
   // Two go back: $ 300.000 comes off the Payable, $ 700.000 comes back in money.
@@ -62,7 +57,6 @@ test("the Administrator returns products to the Supplier, records the money hand
   await page.getByRole("button", { name: "Registrar devolución" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Devolución registrada · $ 1.000.000 · El proveedor devuelve $ 700.000",
-    { timeout: 20_000 },
   );
   const payable = page.getByRole("region", { name: "Por pagar" });
   await expect(payable).toContainText("Devuelto $ 300.000");
@@ -82,7 +76,6 @@ test("the Administrator returns products to the Supplier, records the money hand
     .click();
   await expect(page.getByRole("status")).toHaveText(
     "Otro ingreso registrado · $ 700.000",
-    { timeout: 20_000 },
   );
 
   // The void keeps the Purchase and holds $ 500.000 as the Supplier's advance.
@@ -94,7 +87,6 @@ test("the Administrator returns products to the Supplier, records the money hand
   await page.getByRole("button", { name: "Sí, anular" }).click();
   await expect(page.getByRole("status")).toHaveText(
     `Compra anulada · $ 500.000 quedan como anticipo de ${supplier}`,
-    { timeout: 20_000 },
   );
   await expect(
     page.getByRole("region", { name: "Compra anulada" }),
