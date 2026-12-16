@@ -36,5 +36,7 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.
 - [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.
+- [Record a Customer](./record-customer.md): any User records a Customer with name, phone, and Data Consent after the privacy text, with optional address and identity document, offline too.
+- [Customer profile](./customer-profile.md): a Customer's details, Data Consent, and change history; any User edits, and only the Administrator anonymizes, erasing personal data while the Customer stays.
 - [Void an Expense](./void-expense.md): a Seller voids her own Expense, an Administrator any, with a reason; it stays listed as voided, offline included.
 - [Review List](./review-list.md): the Administrator's `Revisión` lists Expenses above her threshold, Sellers' voids, and records from removed Users or revoked Devices; she marks each reviewed without changing it.

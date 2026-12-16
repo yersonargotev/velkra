@@ -5,8 +5,8 @@ import { deviceEvents } from "./device-ports";
 /**
  * A collection read reactively from Turso's local database: what this Device
  * recorded and what other Devices synced in. It re-reads `list` whenever the
- * Device's events change, inserts what it has not seen, updates what a newer
- * event changed, as a void does to an Expense, and deletes what left the
+ * Device's events change, inserts what it has not seen, updates what changed,
+ * as an edited Customer or a voided Expense does, and deletes what left the
  * list, as a removed User does.
  */
 export function listedCollection<T extends { id: string }>(
@@ -18,16 +18,18 @@ export function listedCollection<T extends { id: string }>(
     getKey: (item) => item.id,
     sync: {
       sync: ({ begin, write, commit, markReady, fail }) => {
-        // Each item as last written, and its JSON to tell when it changed.
+        // Each item seen, with its JSON to tell when it changed.
         const seen = new Map<string, { item: T; json: string }>();
         const applyList = async () => {
-          const listed = await list().then((items) =>
-            items.map((item) => ({ item, json: JSON.stringify(item) })),
-          );
+          const listed = (await list()).map((item) => ({
+            item,
+            json: JSON.stringify(item),
+          }));
           const ids = new Set(listed.map(({ item }) => item.id));
           const fresh = listed.filter(({ item }) => !seen.has(item.id));
           const changed = listed.filter(
-            ({ item, json }) => (seen.get(item.id)?.json ?? json) !== json,
+            ({ item, json }) =>
+              seen.has(item.id) && seen.get(item.id)?.json !== json,
           );
           const gone = [...seen.values()].filter(
             ({ item }) => !ids.has(item.id),

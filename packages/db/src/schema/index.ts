@@ -8,8 +8,9 @@ import {
 
 /**
  * Every confirmed business fact, as an insert-only row (ADR 0002). Rows are
- * never updated or deleted; corrections are new rows that point at the event
- * they correct.
+ * never deleted, and updated only to redact an anonymized Customer's personal
+ * data from the payload (ADR 0004); corrections are new rows that point at
+ * the event they correct.
  */
 export const businessEvents = sqliteTable(
   "business_events",
