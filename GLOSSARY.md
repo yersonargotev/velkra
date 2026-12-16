@@ -169,7 +169,7 @@ A physical count of any subset of Products, recorded by any User. Each differenc
 _Avoid_: Inventory, Stock Adjustment
 
 **Transfer Account**:
-A Store-managed bank or digital-wallet account that receives or sends transfers, named by the Store rather than fixed to a specific bank.
+A Store-managed bank or digital-wallet account that receives or sends transfers, named by the Store rather than fixed to a specific bank. The Administrator creates, renames, and deactivates them; a deactivated one stays on the records that used it.
 _Avoid_: Bank, Nequi, payment account
 
 **Cash Movement**:
@@ -177,8 +177,12 @@ Money entering or leaving the Register in cash or through a Transfer Account for
 _Avoid_: Accounting entry, transaction
 
 **Expense**:
-A Cash Movement paying for a routine Store cost, classified by a Store-managed category.
+A Cash Movement paying for a routine Store cost, classified by one Expense Category and paid with exactly one payment method: cash or one Transfer Account.
 _Avoid_: Purchase, Supplier Payment
+
+**Expense Category**:
+A Store-managed classification of Expenses, separate from the Categories of Products. Every Store starts with Servicios, Transporte, Aseo, Arriendo, and Otro; the Administrator creates, renames, and deactivates them.
+_Avoid_: Category (for Expenses), expense type
 
 **Worker Payment**:
 A Cash Movement paying a person for work done for the Store.

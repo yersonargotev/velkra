@@ -1,16 +1,41 @@
 import { describe, expect, test } from "bun:test";
 
-import { listExpenses, recordExpense } from "@velkra/core/cash";
+import {
+  createTransferAccount,
+  deactivateExpenseCategory,
+  deactivateTransferAccount,
+  listExpenses,
+  recordExpense,
+  renameExpenseCategory,
+  renameTransferAccount,
+} from "@velkra/core/cash";
 
 import { businessEvents } from "../src/schema";
-import { fixedClock, inMemoryCore, seller } from "./support";
+import {
+  administrator,
+  expenseCategoryId,
+  fixedClock,
+  inMemoryCore,
+  seller,
+} from "./support";
 
 const electricityBill = {
-  category: "Servicios",
+  expenseCategoryId: "starting-servicios",
   amount: 85_000,
   description: "Recibo de luz",
   paidWith: "cash",
 } as const;
+
+/** A Store with the Transfer Account Nequi, by its id. */
+async function createNequi(
+  ports: Awaited<ReturnType<typeof inMemoryCore>>["ports"],
+) {
+  const created = await createTransferAccount(ports, administrator, {
+    name: "Nequi",
+  });
+  if (!created.ok) throw new Error("Nequi was not created.");
+  return created.item.id;
+}
 
 describe("recording an Expense", () => {
   test("a Seller's Expense appears in the Expense list", async () => {
@@ -23,7 +48,7 @@ describe("recording an Expense", () => {
     expect(expenses).toEqual([
       {
         id: expect.any(String),
-        category: "Servicios",
+        category: { id: "starting-servicios", name: "Servicios" },
         amount: 85_000,
         description: "Recibo de luz",
         paidWith: "cash",
@@ -48,7 +73,7 @@ describe("recording an Expense", () => {
         type: "ExpenseRecorded",
         domain: "cash",
         payload: {
-          category: "Servicios",
+          expenseCategoryId: "starting-servicios",
           amount: 85_000,
           description: "Recibo de luz",
           paidWith: "cash",
@@ -92,7 +117,7 @@ describe("recording an Expense", () => {
     await recordExpense(ports, seller, {
       ...electricityBill,
       description: "Taxi",
-      category: "Transporte",
+      expenseCategoryId: await expenseCategoryId(ports, "Transporte"),
     });
 
     expect((await listExpenses(ports)).map((e) => e.description)).toEqual([
@@ -101,17 +126,85 @@ describe("recording an Expense", () => {
     ]);
   });
 
-  test("trims the category and description", async () => {
+  test("trims the description", async () => {
     const { ports } = await inMemoryCore();
 
     await recordExpense(ports, seller, {
       ...electricityBill,
-      category: " Aseo ",
       description: "  Escoba ",
     });
 
     const [expense] = await listExpenses(ports);
-    expect(expense).toMatchObject({ category: "Aseo", description: "Escoba" });
+    expect(expense?.description).toBe("Escoba");
+  });
+
+  test("paid from a Transfer Account, it records that one account", async () => {
+    const { db, ports } = await inMemoryCore();
+    const nequi = await createNequi(ports);
+
+    const result = await recordExpense(ports, seller, {
+      ...electricityBill,
+      paidWith: { transferAccountId: nequi },
+    });
+
+    expect(result.ok).toBe(true);
+    const [expense] = await listExpenses(ports);
+    expect(expense?.paidWith).toEqual({ id: nequi, name: "Nequi" });
+    const rows = await db.select().from(businessEvents);
+    expect(rows.find((row) => row.type === "ExpenseRecorded")?.payload).toEqual(
+      {
+        expenseCategoryId: "starting-servicios",
+        amount: 85_000,
+        description: "Recibo de luz",
+        paidWith: { transferAccountId: nequi },
+      },
+    );
+  });
+
+  test("shows the current names of its category and Transfer Account after a rename", async () => {
+    const { ports } = await inMemoryCore();
+    const nequi = await createNequi(ports);
+    await recordExpense(ports, seller, {
+      ...electricityBill,
+      paidWith: { transferAccountId: nequi },
+    });
+
+    await renameExpenseCategory(ports, administrator, {
+      id: "starting-servicios",
+      name: "Servicios públicos",
+    });
+    await renameTransferAccount(ports, administrator, {
+      id: nequi,
+      name: "Nequi de la tienda",
+    });
+
+    const [expense] = await listExpenses(ports);
+    expect(expense?.category.name).toBe("Servicios públicos");
+    expect(expense?.paidWith).toEqual({
+      id: nequi,
+      name: "Nequi de la tienda",
+    });
+  });
+
+  test("keeps its category and Transfer Account once they are deactivated", async () => {
+    const { ports } = await inMemoryCore();
+    const nequi = await createNequi(ports);
+    await recordExpense(ports, seller, {
+      ...electricityBill,
+      paidWith: { transferAccountId: nequi },
+    });
+
+    await deactivateExpenseCategory(ports, administrator, {
+      id: "starting-servicios",
+    });
+    await deactivateTransferAccount(ports, administrator, { id: nequi });
+
+    const [expense] = await listExpenses(ports);
+    expect(expense?.category).toEqual({
+      id: "starting-servicios",
+      name: "Servicios",
+    });
+    expect(expense?.paidWith).toEqual({ id: nequi, name: "Nequi" });
   });
 });
 
@@ -137,15 +230,68 @@ describe("an invalid Expense is rejected and records nothing", () => {
     expect(await listExpenses(ports)).toEqual([]);
   });
 
-  test("a blank category", async () => {
+  test("no category", async () => {
     const { ports } = await inMemoryCore();
 
     const result = await recordExpense(ports, seller, {
       ...electricityBill,
-      category: "  ",
+      expenseCategoryId: "",
     });
 
     expect(result).toEqual({ ok: false, error: { kind: "CategoryMissing" } });
+    expect(await listExpenses(ports)).toEqual([]);
+  });
+
+  test.each([
+    ["no Device knows", async () => "unknown"],
+    [
+      "was deactivated",
+      async (ports: Awaited<ReturnType<typeof inMemoryCore>>["ports"]) => {
+        await deactivateExpenseCategory(ports, administrator, {
+          id: "starting-aseo",
+        });
+        return "starting-aseo";
+      },
+    ],
+  ])("a category that %s", async (_, category) => {
+    const { ports } = await inMemoryCore();
+    const id = await category(ports);
+
+    const result = await recordExpense(ports, seller, {
+      ...electricityBill,
+      expenseCategoryId: id,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "CategoryUnavailable" },
+    });
+    expect(await listExpenses(ports)).toEqual([]);
+  });
+
+  test.each([
+    ["no Device knows", async () => "unknown"],
+    [
+      "was deactivated",
+      async (ports: Awaited<ReturnType<typeof inMemoryCore>>["ports"]) => {
+        const nequi = await createNequi(ports);
+        await deactivateTransferAccount(ports, administrator, { id: nequi });
+        return nequi;
+      },
+    ],
+  ])("a Transfer Account that %s", async (_, account) => {
+    const { ports } = await inMemoryCore();
+    const id = await account(ports);
+
+    const result = await recordExpense(ports, seller, {
+      ...electricityBill,
+      paidWith: { transferAccountId: id },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "TransferAccountUnavailable" },
+    });
     expect(await listExpenses(ports)).toEqual([]);
   });
 

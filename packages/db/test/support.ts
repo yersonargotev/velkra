@@ -7,6 +7,7 @@ import { connect as connectSynced } from "@tursodatabase/sync";
 import { drizzle } from "drizzle-orm/tursodatabase/database";
 import { migrate } from "drizzle-orm/tursodatabase/migrator";
 
+import { listExpenseCategories } from "@velkra/core/cash";
 import type { Actor, Clock, IdGenerator, Ports } from "@velkra/core/events";
 
 import { ensureTursodb } from "../scripts/tursodb";
@@ -114,5 +115,23 @@ export async function inMemoryCore(
 export const seller: Actor = {
   userId: "user-seller",
   role: "seller",
+  deviceId: "device-a",
+};
+
+/** The id of the active Expense Category named `name`, such as the starting "Transporte". */
+export async function expenseCategoryId(
+  ports: Pick<Ports, "events">,
+  name: string,
+) {
+  const category = (await listExpenseCategories(ports)).find(
+    (candidate) => candidate.active && candidate.name === name,
+  );
+  if (!category) throw new Error(`No active Expense Category ${name}.`);
+  return category.id;
+}
+
+export const administrator: Actor = {
+  userId: "user-administrator",
+  role: "administrator",
   deviceId: "device-a",
 };
