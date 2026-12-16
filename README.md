@@ -89,6 +89,10 @@ Any User counts any subset of Products under **Contar** on Home, or **Contar aho
 
 A Serialized Product's units carry their serials, kept in capitals. A count records the serial of each unit or leaves it pending, and the count that sets the Product's Stock sets its known serials; a Sale takes each unit's serial, required before it confirms, and a phone refuses a serial it knows was sold. Typing part of a sold serial on **Productos** lists its Sale under **Seriales vendidos**, for a warranty claim. Two phones offline can sell one serial: both Sales stay, and **Revisión** lists the later one once as **Serial vendido dos veces**.
 
+## Purchases
+
+The Administrator manages Suppliers (a name, a phone, an optional NIT, and notes, with their change history) under **Compras** → **Proveedores**, and records a Purchase under **Compras** → **Recibir compra** when goods arrive: each Product's quantity and unit cost, shown beside its previous cost and Reference Price, which she may update there, a serial for each serialized unit or pending, and an optional due date for the one Payable the Purchase creates. Stock rises at once. A Product created on the spot in a Purchase starts with the Stock received; one that was never counted stays an Uncounted Product, and Home suggests counting it. Purchases and costs are hidden from Sellers.
+
 ## Cash Movements
 
 Any User records an Expense under **Gasto**. The Administrator alone records the other Cash Movements under **Movimiento**: Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers (from one payment method to another), and Other Income, each with one payment method and an optional evidence photo. Tapping one on Home opens it, and the User who recorded it voids it with a reason; the void is recorded beside it. A photo is compressed on the Device to a JPEG of at most 1280 pixels and kept as its own Business Event, so lists never load photos ([photos](./packages/core/src/photos/index.ts)).

@@ -2,8 +2,10 @@
  * Stock: the quantity of each Product the Store has available to sell, known
  * or unknown. A Product is an Uncounted Product, its Stock unknown rather
  * than zero and still sellable, until its first confirmed Stock Count. Stock
- * changes through confirmed counts, reasoned Stock Adjustments, and Sales,
- * which take known Stock down, below zero too, and never refuse a Sale.
+ * changes through confirmed counts, reasoned Stock Adjustments, Sales, which
+ * take known Stock down, below zero too, and never refuse a Sale, and
+ * Purchases, which raise it; a Product first created in a Purchase starts
+ * with the Stock received.
  * A Serialized Product's units carry their serials, which may stay pending
  * until a unit is sold.
  */
