@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 
 import { productSearch } from "@velkra/core/catalog";
 import { byName } from "@velkra/core/customers";
+import { holdLapsed } from "@velkra/core/layaways";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
 
@@ -97,6 +98,10 @@ export function OpeningLayawayForm({
       return setError("Escribe el precio guardado de cada producto.");
     if (!holdUntil)
       return setError("Escribe hasta qué fecha se guarda el precio.");
+    if (holdLapsed(holdUntil, new Date()))
+      return setError(
+        "Ese precio guardado ya venció: solo entran separados activos.",
+      );
     if (Number(paid || 0) > total)
       return setError("Lo abonado no puede superar el total del separado.");
     onAdd({ key: crypto.randomUUID(), customerId, lines, holdUntil, paid });

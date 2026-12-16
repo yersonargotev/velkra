@@ -14,6 +14,7 @@ import { createProduct, listProducts, type Product } from "../catalog";
 import { type Customer, listCustomers } from "../customers";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import {
+  holdLapsed,
   OPENING_LAYAWAY_RECORDED,
   type OpeningLayawayRecorded,
 } from "../layaways";
@@ -85,6 +86,8 @@ export type OpeningLayawayProblem =
   /** A Product created on the fly needs its name. */
   | "NameMissing"
   | "HoldDateInvalid"
+  /** Only active Layaways come in: its hold date has already passed. */
+  | "HoldDatePassed"
   | "PaidNotPesos"
   /** What was paid goes beyond what the lines add up to. */
   | "PaidBeyondTotal";
@@ -136,24 +139,36 @@ export type OpeningState = OpeningStateConfirmed & {
 };
 
 /**
+ * Every confirmation of the Opening State, oldest first in Device time. There
+ * is one, unless two Devices confirmed it offline: everything each recorded
+ * stands, and the Review List flags the later one.
+ */
+export async function listOpeningStates({
+  events,
+}: Pick<Ports, "events">): Promise<OpeningState[]> {
+  return (await events.ofType(OPENING_STATE_CONFIRMED))
+    .toSorted(
+      (a, b) =>
+        a.deviceTime.getTime() - b.deviceTime.getTime() ||
+        a.id.localeCompare(b.id),
+    )
+    .map((event) =>
+      Object.assign(openingStateConfirmed(event), {
+        id: event.id,
+        confirmedAt: event.deviceTime,
+        confirmedBy: event.userId,
+      }),
+    );
+}
+
+/**
  * The Opening State the Administrator confirmed, or null before she does.
  * Should two Devices confirm one offline, the first in Device time is it.
  */
-export async function openingState({
-  events,
-}: Pick<Ports, "events">): Promise<OpeningState | null> {
-  const [first] = (await events.ofType(OPENING_STATE_CONFIRMED)).toSorted(
-    (a, b) =>
-      a.deviceTime.getTime() - b.deviceTime.getTime() ||
-      a.id.localeCompare(b.id),
-  );
-  if (!first) return null;
-  return {
-    ...openingStateConfirmed(first),
-    id: first.id,
-    confirmedAt: first.deviceTime,
-    confirmedBy: first.userId,
-  };
+export async function openingState(
+  ports: Pick<Ports, "events">,
+): Promise<OpeningState | null> {
+  return (await listOpeningStates(ports))[0] ?? null;
 }
 
 /**
@@ -195,7 +210,12 @@ export async function confirmOpeningState(
 
   const layaways: CheckedLayaway[] = [];
   for (const [index, layaway] of input.layaways.entries()) {
-    const checked = checkLayaway(layaway, productsById, customersById);
+    const checked = checkLayaway(
+      layaway,
+      productsById,
+      customersById,
+      ports.clock.now(),
+    );
     if (!checked.ok)
       return fail({ kind: "Layaway", index, problem: checked.problem });
     layaways.push(checked.layaway);
@@ -359,6 +379,7 @@ function checkLayaway(
   layaway: OpeningLayawayInput,
   products: ReadonlyMap<string, Product>,
   customers: ReadonlyMap<string, Customer>,
+  now: Date,
 ):
   | { ok: true; layaway: CheckedLayaway }
   | { ok: false; problem: OpeningLayawayProblem } {
@@ -382,6 +403,7 @@ function checkLayaway(
     lines.push({ product, quantity, heldPrice });
   }
   if (!isDate(layaway.holdUntil)) return fail("HoldDateInvalid");
+  if (holdLapsed(layaway.holdUntil, now)) return fail("HoldDatePassed");
   const { paid } = layaway;
   if (!isPesos(paid) || paid < 0) return fail("PaidNotPesos");
   const total = lines.reduce((sum, l) => sum + l.quantity * l.heldPrice, 0);

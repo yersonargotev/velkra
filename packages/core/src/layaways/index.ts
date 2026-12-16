@@ -17,6 +17,7 @@ export {
   convertLayaway,
   type ConvertLayawayError,
   HOLD_MONTHS,
+  holdLapsed,
   holdUntilDate,
   type Installment,
   INSTALLMENT_RECORDED,

@@ -44,8 +44,19 @@ const LAYAWAY_PROBLEMS: Record<OpeningLayawayProblem, string> = {
   ProductNotFound: "un producto no existe en este teléfono.",
   NameMissing: "un producto nuevo no tiene nombre.",
   HoldDateInvalid: "la fecha del precio guardado no es válida.",
+  HoldDatePassed:
+    "su precio guardado ya venció: solo entran separados activos.",
   PaidNotPesos: "lo abonado no es válido.",
   PaidBeyondTotal: "lo abonado supera su total.",
+};
+
+const UNIT_COST_PROBLEMS: Record<
+  Extract<ConfirmOpeningStateError, { kind: "UnitCost" }>["problem"],
+  string
+> = {
+  ProductNotCounted: "el costo es solo para productos contados.",
+  UnitCostNotPositivePesos: "el costo unitario debe ser mayor que cero.",
+  CostRepeated: "tiene más de un costo.",
 };
 
 function message(
@@ -76,11 +87,7 @@ function message(
           : "el monto debe ser mayor que cero."
       }`;
   }
-  return `${productName(error.productId)}: ${
-    error.problem === "ProductNotCounted"
-      ? "el costo es solo para productos contados."
-      : "el costo unitario debe ser mayor que cero."
-  }`;
+  return `${productName(error.productId)}: ${UNIT_COST_PROBLEMS[error.problem]}`;
 }
 
 const card =

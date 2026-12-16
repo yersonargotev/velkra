@@ -303,6 +303,11 @@ export function holdUntilDate(openedAt: Date) {
   return `${heldYear}-${pad(heldMonth + 1)}-${pad(Math.min(day ?? 1, lastDay))}`;
 }
 
+/** Whether a hold until `holdUntil` has lapsed at `now`, by Bogota date. */
+export function holdLapsed(holdUntil: string, now: Date) {
+  return dateOf(now) > holdUntil;
+}
+
 /**
  * Where the Layaway stands at `now`: its conversion outranks being paid in
  * full, which outranks its hold.
@@ -310,7 +315,7 @@ export function holdUntilDate(openedAt: Date) {
 export function layawayState(layaway: Layaway, now: Date): LayawayState {
   if (layaway.saleId !== null) return "completed";
   if (layaway.balance <= 0) return "paidInFull";
-  return dateOf(now) > layaway.holdUntil ? "expired" : "active";
+  return holdLapsed(layaway.holdUntil, now) ? "expired" : "active";
 }
 
 /** What the lines add up to at their held prices. */

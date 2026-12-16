@@ -23,6 +23,7 @@ import {
   openingState,
   type OpeningStateInput,
 } from "@velkra/core/opening-state";
+import { reviewList } from "@velkra/core/oversight";
 import {
   applySupplierAdvance,
   listPayables,
@@ -39,7 +40,8 @@ import {
   recordStockCount,
 } from "@velkra/core/stock";
 
-import { fixedClock, inMemoryCore } from "./support";
+import { businessEvents } from "../src/schema";
+import { fixedClock, inMemoryCore, sequentialIds } from "./support";
 
 const blank: NewProductInput = {
   name: "",
@@ -70,7 +72,8 @@ const nothing: OpeningStateInput = {
  */
 async function store() {
   const clock = fixedClock("2026-12-15T14:00:00Z");
-  const { ports } = await inMemoryCore(clock);
+  const device = await inMemoryCore(clock);
+  const { ports } = device;
   const created = await createFirstAdministrator(ports, "device-a", {
     name: "Marta",
     pin: "4821",
@@ -124,6 +127,7 @@ async function store() {
     return recorded.customer.id;
   };
   return {
+    device,
     ports,
     clock,
     marta,
@@ -237,6 +241,29 @@ describe("the Opening State", () => {
       }),
     ).toEqual({ ok: false, error: { kind: "AlreadyConfirmed" } });
     expect(await openingState(s.ports)).toMatchObject({ openingCash: 850_000 });
+  });
+
+  test("confirmed on two Devices offline keeps both and flags the later one", async () => {
+    const s = await store();
+    const b = await inMemoryCore(s.clock, sequentialIds(2));
+    await exchange(s.device, b);
+
+    await confirm(s, { openingCash: 850_000 });
+    s.clock.set("2026-12-15T15:00:00Z");
+    const later = await confirmOpeningState(
+      b.ports,
+      { ...s.marta, deviceId: "device-b" },
+      { ...nothing, openingCash: 900_000 },
+    );
+    if (!later.ok) throw new Error("Device B refused it.");
+    await exchange(b, s.device);
+
+    expect(await openingState(s.ports)).toMatchObject({ openingCash: 850_000 });
+    expect(
+      (await reviewList(s.ports)).filter(
+        ({ flag }) => flag.reason === "OpeningStateConfirmedTwice",
+      ),
+    ).toMatchObject([{ record: { eventId: later.openingState.id } }]);
   });
 
   test("records nothing when any part of it is wrong", async () => {
@@ -429,7 +456,7 @@ describe("the Opening State's Layaways", () => {
     });
   });
 
-  test("refuse a payment beyond their total and a date that does not exist", async () => {
+  test("refuse a payment beyond their total, a date that does not exist, and a lapsed hold", async () => {
     const s = await store();
     const layaway = {
       customerId: s.laura,
@@ -455,6 +482,15 @@ describe("the Opening State's Layaways", () => {
     ).toEqual({
       ok: false,
       error: { kind: "Layaway", index: 0, problem: "HoldDateInvalid" },
+    });
+    expect(
+      await confirmOpeningState(s.ports, s.marta, {
+        ...nothing,
+        layaways: [{ ...layaway, holdUntil: "2026-12-14" }],
+      }),
+    ).toEqual({
+      ok: false,
+      error: { kind: "Layaway", index: 0, problem: "HoldDatePassed" },
     });
   });
 
@@ -703,3 +739,16 @@ describe("the first Daily Close", () => {
     expect((await openDailyClose(s.ports)).openingCash).toBe(840_000);
   });
 });
+
+type Device = Awaited<ReturnType<typeof inMemoryCore>>;
+
+/** Copies what one Device recorded to another, as sync would. */
+async function exchange(from: Device, to: Device) {
+  const have = new Set(
+    (await to.db.select().from(businessEvents)).map((row) => row.id),
+  );
+  const missing = (await from.db.select().from(businessEvents)).filter(
+    (row) => !have.has(row.id),
+  );
+  if (missing.length > 0) await to.db.insert(businessEvents).values(missing);
+}
