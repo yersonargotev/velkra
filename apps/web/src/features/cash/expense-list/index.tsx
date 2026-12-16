@@ -37,10 +37,14 @@ export function ExpenseList() {
               </span>
               <span className="min-w-0 flex-1">
                 <strong className="block text-sm">
-                  Gasto · {expense.category}
+                  Gasto · {expense.category.name}
                 </strong>
                 <span className="block truncate text-xs text-quiet">
-                  {formatBogotaTime(expense.recordedAt)} · {expense.description}
+                  {formatBogotaTime(expense.recordedAt)} ·{" "}
+                  {expense.paidWith === "cash"
+                    ? ""
+                    : `${expense.paidWith.name} · `}
+                  {expense.description}
                 </span>
               </span>
               <span className="text-sm font-semibold whitespace-nowrap text-outflow">

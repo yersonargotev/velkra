@@ -13,7 +13,7 @@ import { STAMP_ARRIVALS } from "../src/arrivals";
 import { fixedClock, inMemoryCore } from "./support";
 
 const taxi = {
-  category: "Transporte",
+  expenseCategoryId: "starting-transporte",
   amount: 12_000,
   description: "Taxi al banco",
   paidWith: "cash",

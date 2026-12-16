@@ -74,6 +74,10 @@ function HomeComponent() {
               <Icon name="devices" size={22} />
               Teléfonos
             </Link>
+            <Link to="/cuentas" className={tile}>
+              <Icon name="bank" size={22} />
+              Cuentas
+            </Link>
             <Link to="/actividad" className={tile}>
               <Icon name="history" size={22} />
               Actividad
