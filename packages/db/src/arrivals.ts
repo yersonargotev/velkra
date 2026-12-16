@@ -33,11 +33,6 @@ export const STAMP_ARRIVALS = [
   END`,
 ] as const;
 
-/**
- * Runs the statements on the Store's database itself, over its HTTP API, as
- * `turso db shell` does: a local `tursodb` sync server needs no token, Turso
- * Cloud a database token.
- */
 const pipelineAnswer = z.object({
   results: z.array(z.object({ type: z.string() })),
 });
@@ -52,6 +47,11 @@ function executed(body: string) {
   }
 }
 
+/**
+ * Runs the statements on the Store's database itself, over its HTTP API, as
+ * `turso db shell` does: a local `tursodb` sync server needs no token, Turso
+ * Cloud a database token.
+ */
 export async function stampArrivals(url: string, authToken?: string) {
   for (const sql of STAMP_ARRIVALS) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- the trigger needs the table

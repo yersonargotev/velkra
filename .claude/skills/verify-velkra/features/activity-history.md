@@ -8,7 +8,7 @@ The Administrator's `Actividad` screen lists every Business Event the Device hol
 - `activity-row` shows, for each record, its kind (`Gasto registrado`, `Usuario creado`, `Cliente registrado`…), `<User> · Teléfono <prefix>`, `Registrado: <Bogota day and time>`, and `Sincronizado: <Bogota day and time>` or `Sincronización sin confirmar`.
 - `activity-arrival` turns `Sincronización sin confirmar` into `Sincronizado: <time>` once the Device syncs with a Store that stamps arrivals.
 - `activity-filter` narrows the list by `Persona`, `Tipo`, and `Fecha`, together, offline too; `Quitar filtros` shows everything again.
-- `activity-corrections` shows `Corrección · Motivo: <reason>` and `Autorizó: <Administrator> · Motivo: <reason>`.
+- `activity-corrections` shows `Corrige: <corrected record's kind>, <its time> · Motivo: <reason>` and `Autorizó: <Administrator> · Motivo: <reason>`.
 - `activity-seller` hides the tile from Sellers and sends `/actividad` to Home.
 
 ## How to get to it (user POV)

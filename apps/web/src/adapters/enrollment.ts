@@ -201,14 +201,7 @@ export async function listDevices(): Promise<
   if (!answer.ok) return answer;
   localStorage.setItem(
     DEVICE_PREFIXES_KEY,
-    JSON.stringify(
-      Object.fromEntries(
-        answer.value.devices.map((device) => [
-          device.deviceId,
-          device.receiptPrefix,
-        ]),
-      ),
-    ),
+    JSON.stringify(prefixesOf(answer.value.devices)),
   );
   return { ok: true, devices: answer.value.devices } as const;
 }
@@ -236,10 +229,14 @@ export function devicePrefixes(
   return {
     ...cached,
     ...(own ? { [own.deviceId]: own.receiptPrefix } : {}),
-    ...Object.fromEntries(
-      (listed ?? []).map((device) => [device.deviceId, device.receiptPrefix]),
-    ),
+    ...prefixesOf(listed ?? []),
   };
+}
+
+function prefixesOf(devices: StoreDevice[]): Record<string, string> {
+  return Object.fromEntries(
+    devices.map((device) => [device.deviceId, device.receiptPrefix]),
+  );
 }
 
 const REVOKE_ERRORS = [

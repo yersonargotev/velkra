@@ -1,4 +1,3 @@
-import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -10,7 +9,7 @@ import {
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
-import { activityCollection } from "../../../adapters/activity-collection";
+import { useActivityHistory } from "../../../adapters/activity-history";
 import { devicePrefixes, listDevices } from "../../../adapters/enrollment";
 
 /** What each kind of Business Event is called; an unknown kind shows as stored. */
@@ -43,11 +42,9 @@ const inputClass =
  * it works offline.
  */
 export function ActivityHistory({ onBack }: { onBack: () => void }) {
-  const { data: entries, isReady } = useLiveQuery((q) =>
-    q
-      .from({ entry: activityCollection })
-      .orderBy(({ entry }) => entry.deviceTime, "desc"),
-  );
+  const history = useActivityHistory();
+  const entries = history.data?.ok ? history.data.entries : [];
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
   // Online, the Store's list names every Device; offline, the last one fetched.
   const devices = useQuery({
     queryKey: ["devices"],
@@ -59,18 +56,18 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
     devices.data?.ok ? devices.data.devices : null,
   );
   const [userId, setUserId] = useState("");
-  const [kind, setKind] = useState("");
+  const [type, setType] = useState("");
   const [date, setDate] = useState("");
 
   const people = new Map<string, string>();
   for (const entry of entries)
     for (const person of [entry.by, entry.authorization?.by])
       if (person) people.set(person.id, personName(person));
-  const kinds = [...new Set(entries.map((entry) => entry.kind))].toSorted(
+  const types = [...new Set(entries.map((entry) => entry.type))].toSorted(
     (a, b) => kindLabel(a).localeCompare(kindLabel(b), "es"),
   );
-  const shown = filterActivity(entries, { userId, kind, date });
-  const filtered = Boolean(userId || kind || date);
+  const shown = filterActivity(entries, { userId, type, date });
+  const filtered = Boolean(userId || type || date);
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -115,11 +112,11 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
             <span className={labelClass}>Tipo</span>
             <select
               className={inputClass}
-              value={kind}
-              onChange={(event) => setKind(event.target.value)}
+              value={type}
+              onChange={(event) => setType(event.target.value)}
             >
               <option value="">Todos</option>
-              {kinds.map((value) => (
+              {types.map((value) => (
                 <option key={value} value={value}>
                   {kindLabel(value)}
                 </option>
@@ -141,7 +138,7 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
               className="col-span-2 min-h-11 rounded-xl bg-sunk text-[14px] font-semibold"
               onClick={() => {
                 setUserId("");
-                setKind("");
+                setType("");
                 setDate("");
               }}
             >
@@ -157,7 +154,7 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
           >
             Registros ({shown.length})
           </h2>
-          {isReady && shown.length === 0 ? (
+          {history.isSuccess && shown.length === 0 ? (
             <p className="px-3 py-5 text-center text-[13px] leading-[1.45] text-quiet">
               {filtered
                 ? "Ningún registro coincide con los filtros."
@@ -171,7 +168,7 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
                   className="rounded-xl bg-surface px-3 py-[11px] text-xs leading-[1.5] text-quiet shadow-[0_0_0_1px_var(--color-line)]"
                 >
                   <strong className="block text-sm text-ink">
-                    {kindLabel(entry.kind)}
+                    {kindLabel(entry.type)}
                   </strong>
                   <span className="block">
                     {personName(entry.by)} ·{" "}
@@ -183,8 +180,8 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
                   <span className="block">{arrival(entry)}</span>
                   {entry.correction ? (
                     <span className="block text-ink">
-                      Corrección · Motivo:{" "}
-                      {entry.correction.reason ?? "sin motivo"}
+                      Corrige: {corrected(byId.get(entry.correction.corrects))}{" "}
+                      · Motivo: {entry.correction.reason ?? "sin motivo"}
                     </span>
                   ) : null}
                   {entry.authorization ? (
@@ -206,6 +203,13 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
 function deviceName(prefixes: Record<string, string>, deviceId: string) {
   const prefix = prefixes[deviceId];
   return prefix ? `Teléfono ${prefix}` : "Teléfono sin identificar";
+}
+
+/** The record a correction corrects, as its own row names it. */
+function corrected(entry: ActivityEntry | undefined) {
+  return entry
+    ? `${kindLabel(entry.type)}, ${formatBogotaDateTime(entry.deviceTime)}`
+    : "un registro que este teléfono no tiene";
 }
 
 /** When the Store acknowledged the event, once this Device has the stamp. */

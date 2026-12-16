@@ -192,23 +192,16 @@ async function knownUsers({ events }: Pick<Ports, "events">) {
 }
 
 /**
- * Every User ever created, removed ones included, by name, so what a removed
- * User recorded stays attributed to them.
+ * Every User ever created, removed ones included, so what a removed User
+ * recorded stays attributed to them.
  */
 export async function listAllUsers({
   events,
-}: Pick<Ports, "events">): Promise<(User & { removed: boolean })[]> {
-  const removed = new Set(
-    (await events.ofType(USER_REMOVED)).map(
-      (event) => userRemoved(event).userId,
-    ),
-  );
-  return (await events.ofType(USER_CREATED))
-    .map((event) => {
-      const { name, role } = userCreated(event);
-      return { id: event.id, name, role, removed: removed.has(event.id) };
-    })
-    .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
+}: Pick<Ports, "events">): Promise<User[]> {
+  return (await events.ofType(USER_CREATED)).map((event) => {
+    const { name, role } = userCreated(event);
+    return { id: event.id, name, role };
+  });
 }
 
 /** Every User, by name. */

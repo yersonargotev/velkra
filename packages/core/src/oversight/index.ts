@@ -13,8 +13,7 @@ export type ActivityEntry = {
   /** The Business Event. */
   id: string;
   /** Its type, such as `ExpenseRecorded`. */
-  kind: string;
-  domain: string;
+  type: string;
   /** Who recorded it. */
   by: ActivityPerson;
   deviceId: string;
@@ -33,7 +32,7 @@ export type ActivityEntry = {
 export type ActivityFilter = {
   /** Who recorded, corrected, or authorized it. */
   userId?: string;
-  kind?: string;
+  type?: string;
   /** A date in America/Bogota, as `2026-12-15`. */
   date?: string;
 };
@@ -75,14 +74,14 @@ export async function activityHistory(
 /** The entries that match every filter given. */
 export function filterActivity(
   entries: ActivityEntry[],
-  { userId, kind, date }: ActivityFilter,
+  { userId, type, date }: ActivityFilter,
 ) {
   return entries.filter(
     (entry) =>
       (!userId ||
         entry.by.id === userId ||
         entry.authorization?.by.id === userId) &&
-      (!kind || entry.kind === kind) &&
+      (!type || entry.type === type) &&
       (!date || entry.date === date),
   );
 }
@@ -93,8 +92,7 @@ function toEntry(
 ): ActivityEntry {
   return {
     id: event.id,
-    kind: event.type,
-    domain: event.domain,
+    type: event.type,
     by: person(event.userId),
     deviceId: event.deviceId,
     deviceTime: event.deviceTime,

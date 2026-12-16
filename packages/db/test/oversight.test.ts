@@ -60,8 +60,8 @@ describe("the Activity History", () => {
 
     if (!result.ok) throw new Error("Marta was refused.");
     expect(
-      result.entries.map(({ kind, by, deviceId, deviceTime, arrivedAt }) => ({
-        kind,
+      result.entries.map(({ type, by, deviceId, deviceTime, arrivedAt }) => ({
+        type,
         by: by.name,
         deviceId,
         deviceTime,
@@ -69,21 +69,21 @@ describe("the Activity History", () => {
       })),
     ).toEqual([
       {
-        kind: "ExpenseRecorded",
+        type: "ExpenseRecorded",
         by: "Beto",
         deviceId: "device-b",
         deviceTime: new Date("2026-12-15T20:41:00Z"),
         arrivedAt: null,
       },
       {
-        kind: "UserCreated",
+        type: "UserCreated",
         by: "Marta",
         deviceId: "device-a",
         deviceTime: new Date("2026-12-15T15:00:00Z"),
         arrivedAt: null,
       },
       {
-        kind: "UserCreated",
+        type: "UserCreated",
         by: "Marta",
         deviceId: "device-a",
         deviceTime: new Date("2026-12-15T15:00:00Z"),
@@ -101,7 +101,7 @@ describe("the Activity History", () => {
 
     if (!result.ok) throw new Error("Marta was refused.");
     const expense = result.entries.find(
-      (entry) => entry.kind === "ExpenseRecorded",
+      (entry) => entry.type === "ExpenseRecorded",
     );
     expect(expense?.by).toEqual({ id: beto.userId, name: "Beto" });
   });
@@ -198,10 +198,10 @@ describe("filtering the Activity History", () => {
     const { entries, marta, beto } = await history();
 
     expect(
-      filterActivity(entries, { userId: beto.userId }).map((e) => e.kind),
+      filterActivity(entries, { userId: beto.userId }).map((e) => e.type),
     ).toEqual(["ExpenseVoided", "ExpenseRecorded"]);
     expect(
-      filterActivity(entries, { userId: marta.userId }).map((e) => e.kind),
+      filterActivity(entries, { userId: marta.userId }).map((e) => e.type),
     ).toEqual(["ExpenseVoided", "UserCreated", "UserCreated"]);
   });
 
@@ -209,7 +209,7 @@ describe("filtering the Activity History", () => {
     const { entries } = await history();
 
     expect(
-      filterActivity(entries, { kind: "UserCreated" }).map((e) => e.by.name),
+      filterActivity(entries, { type: "UserCreated" }).map((e) => e.by.name),
     ).toEqual(["Marta", "Marta"]);
   });
 
@@ -217,10 +217,10 @@ describe("filtering the Activity History", () => {
     const { entries } = await history();
 
     expect(
-      filterActivity(entries, { date: "2026-12-15" }).map((e) => e.kind),
+      filterActivity(entries, { date: "2026-12-15" }).map((e) => e.type),
     ).toEqual(["ExpenseRecorded", "UserCreated", "UserCreated"]);
     expect(
-      filterActivity(entries, { date: "2026-12-16" }).map((e) => e.kind),
+      filterActivity(entries, { date: "2026-12-16" }).map((e) => e.type),
     ).toEqual(["ExpenseVoided"]);
   });
 
@@ -230,7 +230,7 @@ describe("filtering the Activity History", () => {
     expect(
       filterActivity(entries, {
         userId: beto.userId,
-        kind: "ExpenseRecorded",
+        type: "ExpenseRecorded",
         date: "2026-12-16",
       }),
     ).toEqual([]);
