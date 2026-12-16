@@ -7,6 +7,7 @@ import {
 } from "@velkra/core/catalog";
 import type { Ports } from "@velkra/core/events";
 import {
+  completePurchaseCosts,
   editSupplier,
   lastUnitCosts,
   listPayables,
@@ -14,6 +15,7 @@ import {
   listSuppliers,
   type PurchaseLineInput,
   recordPurchase,
+  recordReceipt,
   recordSupplier,
   type SupplierDetailsInput,
 } from "@velkra/core/purchasing";
@@ -476,5 +478,233 @@ describe("a Purchase", () => {
     ).toEqual({ ok: false, error: { kind: "DueDateInvalid" } });
     expect(await listPurchases(ports)).toEqual([]);
     expect(await listProducts(ports)).toHaveLength(2);
+  });
+});
+
+describe("a Seller's receipt", () => {
+  test("adds Stock at once and leaves the Purchase pending costs, with no Payable", async () => {
+    const { ports, clock, supplierId, fridge, tv } = await store();
+    await recordStockCount(ports, administrator, {
+      lines: [{ productId: fridge, counted: 3, notedAt: clock.now() }],
+    });
+
+    clock.set("2026-12-15T16:00:00Z");
+    const result = await recordReceipt(ports, seller, {
+      supplierId,
+      lines: [
+        { product: { id: fridge }, quantity: 2 },
+        { product: { id: tv }, quantity: 2, serials: ["tv50-0200"] },
+        {
+          product: { name: "Microondas Samsung", serialized: false },
+          quantity: 4,
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      purchase: {
+        supplierId,
+        recordedBy: seller.userId,
+        recordedAt: new Date("2026-12-15T16:00:00Z"),
+        dueDate: null,
+        pendingCosts: true,
+        total: null,
+        lines: [
+          { productId: fridge, quantity: 2, unitCost: null, serials: [] },
+          {
+            productId: tv,
+            quantity: 2,
+            unitCost: null,
+            serials: ["TV50-0200"],
+          },
+          { quantity: 4, unitCost: null, newProduct: true },
+        ],
+      },
+    });
+    if (!result.ok) return;
+    const oven = result.purchase.lines[2]?.productId ?? "";
+    expect((await stockOf(ports, fridge))?.quantity).toBe(5);
+    expect((await stockOf(ports, oven))?.quantity).toBe(4);
+    expect((await stockOf(ports, tv))?.quantity).toBeNull();
+    expect(
+      (await listProducts(ports)).find((p) => p.id === oven),
+    ).toMatchObject({ referencePrice: null, serialized: false });
+    expect(await listPurchases(ports)).toEqual([result.purchase]);
+    expect(await listPayables(ports)).toEqual([]);
+    expect(lastUnitCosts(await listPurchases(ports)).size).toBe(0);
+  });
+
+  test("refuses what it cannot record, recording nothing", async () => {
+    const { ports, supplierId, fridge } = await store();
+
+    expect(
+      await recordReceipt(ports, seller, { supplierId, lines: [] }),
+    ).toEqual({ ok: false, error: { kind: "NothingReceived" } });
+    expect(
+      await recordReceipt(ports, seller, {
+        supplierId: "nobody",
+        lines: [{ product: { id: fridge }, quantity: 1 }],
+      }),
+    ).toEqual({ ok: false, error: { kind: "SupplierNotFound" } });
+    expect(
+      await recordReceipt(ports, seller, {
+        supplierId,
+        lines: [{ product: { id: fridge }, quantity: 0 }],
+      }),
+    ).toEqual({ ok: false, error: { kind: "QuantityNotWholeNumber" } });
+    // Only the Administrator makes a Product Serialized.
+    expect(
+      await recordReceipt(ports, seller, {
+        supplierId,
+        lines: [
+          { product: { name: "Lavadora", serialized: true }, quantity: 1 },
+        ],
+      }),
+    ).toEqual({ ok: false, error: { kind: "AdministratorOnly" } });
+    expect(await listPurchases(ports)).toEqual([]);
+    expect(await listProducts(ports)).toHaveLength(2);
+  });
+});
+
+/** A Store where a Seller received the Nevera and the Televisor without costs. */
+async function receivedWithoutCosts() {
+  const { ports, clock, supplierId, fridge, tv } = await store();
+  const result = await recordReceipt(ports, seller, {
+    supplierId,
+    lines: [
+      { product: { id: fridge }, quantity: 2 },
+      { product: { id: tv }, quantity: 1 },
+    ],
+  });
+  if (!result.ok) throw new Error("No receipt.");
+  return {
+    ports,
+    clock,
+    supplierId,
+    fridge,
+    tv,
+    purchaseId: result.purchase.id,
+  };
+}
+
+describe("completing a Purchase pending costs", () => {
+  test("records each unit cost and creates its Payable", async () => {
+    const { ports, clock, supplierId, fridge, tv, purchaseId } =
+      await receivedWithoutCosts();
+
+    clock.set("2026-12-16T14:00:00Z");
+    const result = await completePurchaseCosts(ports, administrator, {
+      purchaseId,
+      dueDate: "2027-01-15",
+      lines: [
+        { productId: fridge, unitCost: 1_100_000, referencePrice: 1_600_000 },
+        { productId: tv, unitCost: 1_000_000 },
+      ],
+    });
+
+    expect(result).toEqual({ ok: true });
+    const [purchase] = await listPurchases(ports);
+    expect(purchase).toMatchObject({
+      id: purchaseId,
+      recordedBy: seller.userId,
+      dueDate: "2027-01-15",
+      pendingCosts: false,
+      costsCompleted: {
+        by: administrator.userId,
+        at: new Date("2026-12-16T14:00:00Z"),
+      },
+      lines: [
+        { productId: fridge, unitCost: 1_100_000 },
+        { productId: tv, unitCost: 1_000_000 },
+      ],
+      total: 3_200_000,
+    });
+    expect(await listPayables(ports)).toMatchObject([
+      {
+        purchaseId,
+        supplierId,
+        recordedAt: new Date("2026-12-15T14:00:00Z"),
+        amount: 3_200_000,
+        balance: 3_200_000,
+        dueDate: "2027-01-15",
+      },
+    ]);
+    expect(
+      Object.fromEntries(lastUnitCosts(await listPurchases(ports))),
+    ).toMatchObject({ [fridge]: 1_100_000, [tv]: 1_000_000 });
+    expect(
+      (await listProducts(ports)).find((p) => p.id === fridge),
+    ).toMatchObject({ referencePrice: 1_600_000 });
+    // Stock was added when the goods arrived, not again now.
+    expect((await stockOf(ports, fridge))?.quantity).toBeNull();
+    expect((await countingProgress(ports)).suggested).toContainEqual({
+      productId: fridge,
+      moved: 2,
+    });
+  });
+
+  test("is the Administrator's alone, once, with every unit cost", async () => {
+    const { ports, supplierId, fridge, tv, purchaseId } =
+      await receivedWithoutCosts();
+    const costs = [
+      { productId: fridge, unitCost: 1_100_000 },
+      { productId: tv, unitCost: 1_000_000 },
+    ];
+    const attempt = (
+      extra: Partial<Parameters<typeof completePurchaseCosts>[2]> = {},
+      actor = administrator,
+    ) =>
+      completePurchaseCosts(ports, actor, {
+        purchaseId,
+        dueDate: null,
+        lines: costs,
+        ...extra,
+      });
+
+    expect(await attempt({}, seller)).toEqual({
+      ok: false,
+      error: { kind: "AdministratorOnly" },
+    });
+    expect(await attempt({ purchaseId: "missing" })).toEqual({
+      ok: false,
+      error: { kind: "PurchaseNotFound" },
+    });
+    expect(await attempt({ lines: costs.slice(0, 1) })).toEqual({
+      ok: false,
+      error: { kind: "UnitCostMissing" },
+    });
+    expect(
+      await attempt({ lines: [costs[0]!, { productId: tv, unitCost: 0 }] }),
+    ).toEqual({ ok: false, error: { kind: "UnitCostMissing" } });
+    expect(
+      await attempt({ lines: [...costs, { productId: "other", unitCost: 1 }] }),
+    ).toEqual({ ok: false, error: { kind: "ProductNotFound" } });
+    expect(
+      await attempt({
+        lines: [{ ...costs[0]!, referencePrice: 0 }, costs[1]!],
+      }),
+    ).toEqual({ ok: false, error: { kind: "PriceNotPositivePesos" } });
+    expect(await attempt({ dueDate: "2027-02-30" })).toEqual({
+      ok: false,
+      error: { kind: "DueDateInvalid" },
+    });
+    expect(await listPayables(ports)).toEqual([]);
+
+    expect(await attempt()).toEqual({ ok: true });
+    expect(await attempt()).toEqual({
+      ok: false,
+      error: { kind: "CostsAlreadyComplete" },
+    });
+    const recorded = await recordPurchase(ports, administrator, {
+      supplierId,
+      dueDate: null,
+      lines: [line(fridge, 1, 1_000_000)],
+    });
+    if (!recorded.ok) throw new Error("No Purchase.");
+    expect(await attempt({ purchaseId: recorded.purchase.id })).toEqual({
+      ok: false,
+      error: { kind: "CostsAlreadyComplete" },
+    });
   });
 });

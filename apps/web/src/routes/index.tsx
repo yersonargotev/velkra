@@ -78,6 +78,12 @@ function HomeComponent() {
           <Icon name="truck" size={22} />
           Entregas
         </Link>
+        {isAdministrator ? null : (
+          <Link to="/compras/nueva" className={tile}>
+            <Icon name="inflow" size={22} />
+            Recibir compra
+          </Link>
+        )}
         {isAdministrator ? (
           <>
             <Link to="/nuevo-telefono" className={tile}>

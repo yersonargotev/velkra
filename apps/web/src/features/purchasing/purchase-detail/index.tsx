@@ -1,4 +1,5 @@
 import { useLiveQuery } from "@tanstack/react-db";
+import { useState } from "react";
 
 import { Icon } from "@velkra/ui/components/icon";
 import {
@@ -15,14 +16,18 @@ import {
   purchasesCollection,
   suppliersCollection,
 } from "../../../adapters/purchasing-collection";
+import { useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { CompletePurchaseCosts } from "../complete-purchase-costs";
 
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
 /**
  * A received Purchase: its Supplier, who received it and when, each Product
- * with its quantity, unit cost, and serials, its Payable and due date, and
- * the Products that stayed Uncounted, with a way to count them now.
+ * with its quantity and serials, and the Products that stayed Uncounted, with
+ * a way to count them now. The Administrator also sees each unit cost and the
+ * Payable with its due date, or completes the costs of a receipt recorded
+ * without them; a Seller never sees costs.
  */
 export function PurchaseDetail({
   purchaseId,
@@ -48,6 +53,9 @@ export function PurchaseDetail({
     q.from({ stock: stockCollection }),
   );
   const userName = useUserName();
+  const isAdministrator = useSession()?.actor.role === "administrator";
+  const [completed, setCompleted] = useState<string | null>(null);
+  const status = completed ?? notice;
   const purchase = purchases.find((candidate) => candidate.id === purchaseId);
   const supplier = suppliers.find((s) => s.id === purchase?.supplierId);
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -73,9 +81,9 @@ export function PurchaseDetail({
       </header>
 
       <div className="flex flex-1 flex-col gap-4 px-4 pt-1 pb-8">
-        {notice ? (
+        {status ? (
           <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
-            {notice}
+            {status}
           </output>
         ) : null}
         {!purchase ? (
@@ -91,22 +99,56 @@ export function PurchaseDetail({
               {formatBogotaDateTime(purchase.recordedAt)}
             </p>
 
-            <section
-              aria-labelledby="payable-title"
-              className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
-            >
-              <h2 id="payable-title" className="text-[13px] font-semibold">
-                Por pagar
-              </h2>
-              <p className="text-xl font-semibold">
-                {formatPesos(purchase.total)}
+            {purchase.pendingCosts ? (
+              <p className="rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] font-medium text-warn">
+                {isAdministrator
+                  ? "Pendiente de costos: complétalos para crear lo que se le debe al proveedor."
+                  : "Pendiente de costos: un Administrador la completa desde Revisión."}
               </p>
-              <p className="text-xs text-quiet">
-                {purchase.dueDate
-                  ? `Vence ${formatCalendarDate(purchase.dueDate)}`
-                  : "Sin fecha de pago"}
-              </p>
-            </section>
+            ) : null}
+
+            {!isAdministrator ? null : purchase.pendingCosts ? (
+              <section aria-labelledby="complete-title">
+                <h2
+                  id="complete-title"
+                  className="mb-2 text-[13px] font-semibold text-quiet"
+                >
+                  Completar costos
+                </h2>
+                <CompletePurchaseCosts
+                  purchase={purchase}
+                  onCompleted={(total) =>
+                    setCompleted(
+                      `Compra completada · Por pagar ${formatPesos(total)}`,
+                    )
+                  }
+                />
+              </section>
+            ) : (
+              <section
+                aria-labelledby="payable-title"
+                className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
+              >
+                <h2 id="payable-title" className="text-[13px] font-semibold">
+                  Por pagar
+                </h2>
+                <p className="text-xl font-semibold">
+                  {formatPesos(purchase.total ?? 0)}
+                </p>
+                <p className="text-xs text-quiet">
+                  {purchase.dueDate
+                    ? `Vence ${formatCalendarDate(purchase.dueDate)}`
+                    : "Sin fecha de pago"}
+                </p>
+                {purchase.costsCompleted ? (
+                  <p className="text-xs text-quiet">
+                    Costos completados por{" "}
+                    {userName(purchase.costsCompleted.by)} ·{" "}
+                    {formatBogotaDateTime(purchase.costsCompleted.at)}
+                  </p>
+                ) : null}
+              </section>
+            )}
 
             <section aria-labelledby="received-title">
               <h2
@@ -131,11 +173,13 @@ export function PurchaseDetail({
                           <strong className="block truncate text-sm">
                             {name} × {line.quantity}
                           </strong>
-                          <span className="block text-xs text-quiet">
-                            Costo unitario {formatPesos(line.unitCost)} ·
-                            Subtotal{" "}
-                            {formatPesos(line.quantity * line.unitCost)}
-                          </span>
+                          {isAdministrator && line.unitCost !== null ? (
+                            <span className="block text-xs text-quiet">
+                              Costo unitario {formatPesos(line.unitCost)} ·
+                              Subtotal{" "}
+                              {formatPesos(line.quantity * line.unitCost)}
+                            </span>
+                          ) : null}
                           {line.serials.length > 0 ? (
                             <span className="block font-mono text-xs text-quiet">
                               Seriales: {line.serials.join(", ")}

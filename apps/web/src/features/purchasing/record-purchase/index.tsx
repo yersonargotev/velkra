@@ -7,9 +7,10 @@ import {
   type Purchase,
   recordPurchase,
   type RecordPurchaseError,
+  recordReceipt,
 } from "@velkra/core/purchasing";
 import { Icon } from "@velkra/ui/components/icon";
-import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
+import { formatPesos } from "@velkra/ui/lib/format";
 
 import { devicePorts } from "../../../adapters/device-ports";
 import {
@@ -20,8 +21,9 @@ import {
   purchasesCollection,
   suppliersCollection,
 } from "../../../adapters/purchasing-collection";
-import { currentActor } from "../../../adapters/session";
+import { currentActor, useSession } from "../../../adapters/session";
 import { SerialFields } from "../../catalog/serial-fields";
+import { LineCosts } from "../line-costs";
 
 const MESSAGES: Record<
   Exclude<RecordPurchaseError["kind"], "SerialRepeated">,
@@ -55,8 +57,6 @@ const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
 const inputClass =
   "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
-const moneyClass =
-  "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3";
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
 /**
@@ -72,6 +72,11 @@ type DraftLine = {
   serials: string[];
 };
 
+/** Digits only, at most `max`. */
+function digits(typed: string, max: number) {
+  return typed.replace(/\D/g, "").slice(0, max);
+}
+
 function identityLine(product: Product) {
   const { brand, reference, color } = product.details;
   return [product.category?.name, brand, reference, color]
@@ -79,17 +84,14 @@ function identityLine(product: Product) {
     .join(" · ");
 }
 
-/** Digits only, at most twelve, which stay exact as integer pesos. */
-function digits(typed: string, max = 12) {
-  return typed.replace(/\D/g, "").slice(0, max);
-}
-
 /**
- * The Administrator receives a Purchase as the goods arrive: its Supplier,
- * each Product received (or a new one created on the spot) with its quantity
- * and unit cost beside the previous cost and the Reference Price, which she
- * may update, each serialized unit's serial or pending, and the Payable's
- * optional due date. Stock rises at once.
+ * Receiving a Purchase as the goods arrive: its Supplier, each Product
+ * received (or a new one created on the spot) with its quantity, and each
+ * serialized unit's serial or pending. The Administrator also types each unit
+ * cost beside the previous cost and the Reference Price, which she may
+ * update, and the Payable's optional due date. A Seller never sees costs: her
+ * receipt stays pending costs until an Administrator completes it. Stock
+ * rises at once.
  */
 export function RecordPurchase({
   onBack,
@@ -118,6 +120,7 @@ export function RecordPurchase({
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const isAdministrator = useSession()?.actor.role === "administrator";
 
   const byId = new Map(products.map((product) => [product.id, product]));
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
@@ -176,22 +179,30 @@ export function RecordPurchase({
     }
     setSaving(true);
     setError(null);
-    const result = await recordPurchase(devicePorts, currentActor(), {
-      supplierId,
-      dueDate: dueDate || null,
-      lines: lines.map((line) => {
-        const quantity = Number(line.quantity || 0);
-        return {
-          product: line.product,
-          quantity,
-          unitCost: Number(line.unitCost || 0),
-          serials: line.serials.slice(0, quantity),
-          referencePrice: line.referencePrice
-            ? Number(line.referencePrice)
-            : null,
-        };
-      }),
+    const received = lines.map((line) => {
+      const quantity = Number(line.quantity || 0);
+      return {
+        product: line.product,
+        quantity,
+        serials: line.serials.slice(0, quantity),
+      };
     });
+    const result = isAdministrator
+      ? await recordPurchase(devicePorts, currentActor(), {
+          supplierId,
+          dueDate: dueDate || null,
+          lines: received.map((line, index) => ({
+            ...line,
+            unitCost: Number(lines[index]?.unitCost || 0),
+            referencePrice: lines[index]?.referencePrice
+              ? Number(lines[index]?.referencePrice)
+              : null,
+          })),
+        })
+      : await recordReceipt(devicePorts, currentActor(), {
+          supplierId,
+          lines: received,
+        });
     setSaving(false);
     if (result.ok) onRecorded(result.purchase);
     else setError(message(result.error));
@@ -247,13 +258,17 @@ export function RecordPurchase({
         {suppliersReady && suppliers.length === 0 ? (
           <p className="text-[13px] leading-[1.45] text-quiet">
             Aún no hay proveedores.{" "}
-            <button
-              type="button"
-              className="font-semibold text-brand"
-              onClick={onSuppliers}
-            >
-              Crear proveedor
-            </button>
+            {isAdministrator ? (
+              <button
+                type="button"
+                className="font-semibold text-brand"
+                onClick={onSuppliers}
+              >
+                Crear proveedor
+              </button>
+            ) : (
+              "Pide a un Administrador que lo cree."
+            )}
           </p>
         ) : null}
 
@@ -418,7 +433,7 @@ export function RecordPurchase({
                         terminar.
                       </p>
                     ) : null}
-                    {"name" in line.product ? (
+                    {"name" in line.product && isAdministrator ? (
                       <label className="mt-2 flex items-center gap-3">
                         <input
                           type="checkbox"
@@ -438,49 +453,19 @@ export function RecordPurchase({
                         </span>
                       </label>
                     ) : null}
-                    <p className="mt-2 text-xs text-quiet">
-                      {previous === undefined
-                        ? "Sin costo anterior"
-                        : `Costo anterior ${formatPesos(previous)}`}{" "}
-                      ·{" "}
-                      {price === null
-                        ? "Sin precio de referencia"
-                        : `Precio de referencia ${formatPesos(price)}`}
-                    </p>
-                    <div className="mt-1.5 flex gap-2">
-                      <span className={moneyClass}>
-                        <span className="font-semibold text-faint">$</span>
-                        <input
-                          aria-label={`Costo unitario de ${name}`}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          placeholder="Costo unitario"
-                          className="h-11 min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-0"
-                          value={formatDigits(line.unitCost)}
-                          onChange={(event) =>
-                            change(index, {
-                              unitCost: digits(event.target.value),
-                            })
-                          }
-                        />
-                      </span>
-                      <span className={moneyClass}>
-                        <span className="font-semibold text-faint">$</span>
-                        <input
-                          aria-label={`Nuevo precio de referencia de ${name}`}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          placeholder="Nuevo precio (opcional)"
-                          className="h-11 min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-0"
-                          value={formatDigits(line.referencePrice)}
-                          onChange={(event) =>
-                            change(index, {
-                              referencePrice: digits(event.target.value),
-                            })
-                          }
-                        />
-                      </span>
-                    </div>
+                    {isAdministrator ? (
+                      <LineCosts
+                        name={name}
+                        previousCost={previous}
+                        referencePrice={price}
+                        unitCost={line.unitCost}
+                        newPrice={line.referencePrice}
+                        onUnitCost={(unitCost) => change(index, { unitCost })}
+                        onNewPrice={(referencePrice) =>
+                          change(index, { referencePrice })
+                        }
+                      />
+                    ) : null}
                     {serialized && quantity > 0 ? (
                       <div className="mt-2 flex flex-col gap-1.5">
                         <SerialFields
@@ -506,21 +491,29 @@ export function RecordPurchase({
           )}
         </section>
 
-        <label className="block">
-          <span className="mb-1.5 block text-[13px] font-semibold">
-            Fecha límite de pago
-            <span className="font-normal text-quiet"> (opcional)</span>
-          </span>
-          <input
-            type="date"
-            className={inputClass}
-            value={dueDate}
-            onChange={(event) => {
-              setDueDate(event.target.value);
-              setError(null);
-            }}
-          />
-        </label>
+        {isAdministrator ? (
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-semibold">
+              Fecha límite de pago
+              <span className="font-normal text-quiet"> (opcional)</span>
+            </span>
+            <input
+              type="date"
+              className={inputClass}
+              value={dueDate}
+              onChange={(event) => {
+                setDueDate(event.target.value);
+                setError(null);
+              }}
+            />
+          </label>
+        ) : lines.length > 0 ? (
+          <p className="flex items-start gap-1.5 text-xs leading-[1.45] text-quiet">
+            <Icon name="lock" size={14} />
+            No ves costos: la compra queda pendiente de costos para un
+            Administrador.
+          </p>
+        ) : null}
 
         {error ? (
           <p role="alert" className={alertClass}>
@@ -529,8 +522,14 @@ export function RecordPurchase({
         ) : null}
         <div className="mt-auto flex items-center gap-3">
           <span className="flex-1 text-[13px] text-quiet">
-            {units === 1 ? "1 unidad" : `${units} unidades`} · Por pagar{" "}
-            <strong className="text-ink">{formatPesos(total)}</strong>
+            {units === 1 ? "1 unidad" : `${units} unidades`}
+            {isAdministrator ? (
+              <>
+                {" "}
+                · Por pagar{" "}
+                <strong className="text-ink">{formatPesos(total)}</strong>
+              </>
+            ) : null}
           </span>
           <button
             type="submit"
