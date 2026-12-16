@@ -110,3 +110,72 @@ test("the Administrator records a Supplier and receives a Purchase that raises S
   await page.goto("/compras");
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
+
+test("a Seller receives goods without seeing costs, and the Administrator completes them from the Review List", async ({
+  page,
+}) => {
+  await enroll(page);
+  const supplier = `Surtidora ${run}`;
+  const fridge = `Nevera pendiente ${run}`;
+  await createProduct(page, fridge);
+  await page.getByRole("link", { name: "Compras" }).click();
+  await page.getByRole("button", { name: "Proveedores" }).click();
+  await page.getByLabel("Nombre").fill(supplier);
+  await page.getByLabel("Teléfono").fill("310 555 9876");
+  await page.getByRole("button", { name: "Crear proveedor" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    `Proveedor creado · ${supplier}`,
+  );
+
+  // The Seller records products and quantities only.
+  await page.goto("/");
+  const seller = {
+    name: `Sara ${run}`,
+    role: "Vendedor",
+    pin: "4837",
+  } as const;
+  await createUser(page, seller);
+  await page.getByRole("button", { name: "Cambiar usuario" }).click();
+  await unlockAs(page, seller);
+  await page.getByRole("link", { name: "Recibir compra" }).click();
+  await page.getByLabel("Proveedor").selectOption({ label: supplier });
+  await addLine(page, fridge, new RegExp(`^${fridge}`));
+  await page.getByLabel(`Cantidad de ${fridge}`).fill("3");
+  await expect(page.getByLabel(`Costo unitario de ${fridge}`)).toHaveCount(0);
+  await expect(page.getByText(/No ves costos/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar recepción" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Compra recibida · Stock actualizado",
+  );
+  await expect(
+    page.getByText(
+      "Pendiente de costos: un Administrador la completa desde Revisión.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Por pagar" })).toHaveCount(0);
+  await expect(page.getByText(/Costo unitario/)).toHaveCount(0);
+
+  // The Administrator completes it from the Review List.
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cambiar usuario" }).click();
+  await unlockAs(page);
+  await page.getByRole("link", { name: /Revisión/ }).click();
+  const item = page
+    .getByRole("listitem")
+    .filter({ hasText: "Compra pendiente de costos" })
+    .filter({ hasText: supplier });
+  await expect(item).toContainText(`Compra · ${supplier} · 3 unidades`);
+  await item.getByRole("button", { name: "Completar costos" }).click();
+  await page.getByLabel(`Costo unitario de ${fridge}`).fill("1100000");
+  await page.getByLabel("Fecha límite de pago").fill("2027-01-15");
+  await page.getByRole("button", { name: "Completar compra" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Compra completada · Por pagar $ 3.300.000",
+  );
+  const payable = page.getByRole("region", { name: "Por pagar" });
+  await expect(payable).toContainText("3.300.000");
+  await expect(payable).toContainText("Vence 15/01/2027");
+
+  await page.goto("/revision");
+  await expect(item).toHaveCount(0);
+});

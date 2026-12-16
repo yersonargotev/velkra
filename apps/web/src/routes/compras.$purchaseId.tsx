@@ -1,26 +1,26 @@
-import { createFileRoute, Navigate, useLocation } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 
-import { AdministratorOnly } from "../features/access/unlock-session";
+import { useSession } from "../adapters/session";
 import { PurchaseDetail } from "../features/purchasing/purchase-detail";
 
 export const Route = createFileRoute("/compras/$purchaseId")({
   component: PurchaseScreen,
 });
 
+/** Any User opens a Purchase; only an Administrator sees its costs. */
 function PurchaseScreen() {
   const navigate = Route.useNavigate();
   const { purchaseId } = Route.useParams();
   const notice = useLocation({ select: (location) => location.state.notice });
+  const isAdministrator = useSession()?.actor.role === "administrator";
   return (
-    <AdministratorOnly otherwise={<Navigate to="/" />}>
-      <PurchaseDetail
-        purchaseId={purchaseId}
-        notice={notice}
-        onBack={() => void navigate({ to: "/compras" })}
-        onCount={(productId) =>
-          void navigate({ to: "/conteo", search: { producto: productId } })
-        }
-      />
-    </AdministratorOnly>
+    <PurchaseDetail
+      purchaseId={purchaseId}
+      notice={notice}
+      onBack={() => void navigate({ to: isAdministrator ? "/compras" : "/" })}
+      onCount={(productId) =>
+        void navigate({ to: "/conteo", search: { producto: productId } })
+      }
+    />
   );
 }

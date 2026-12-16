@@ -19,6 +19,9 @@ function ReviewScreen() {
         onOpenSale={(saleId) =>
           void navigate({ to: "/ventas/$saleId", params: { saleId } })
         }
+        onOpenPurchase={(purchaseId) =>
+          void navigate({ to: "/compras/$purchaseId", params: { purchaseId } })
+        }
       />
     </AdministratorOnly>
   );

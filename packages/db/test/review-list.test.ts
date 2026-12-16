@@ -20,6 +20,11 @@ import {
   reviewList,
   setExpenseThreshold,
 } from "@velkra/core/oversight";
+import {
+  completePurchaseCosts,
+  recordPurchaseWithoutCosts,
+  recordSupplier,
+} from "@velkra/core/purchasing";
 
 import { businessEvents } from "../src/schema";
 import { fixedClock, inMemoryCore, sequentialIds } from "./support";
@@ -118,6 +123,7 @@ describe("the Expense threshold", () => {
         product: null,
         stockCount: null,
         sale: null,
+        purchase: null,
         reviewed: null,
       },
     ]);
@@ -206,6 +212,7 @@ describe("voided Expenses", () => {
         product: null,
         stockCount: null,
         sale: null,
+        purchase: null,
         reviewed: null,
       },
     ]);
@@ -420,6 +427,7 @@ describe("Products without a Reference Price", () => {
         product: created.product,
         stockCount: null,
         sale: null,
+        purchase: null,
         reviewed: null,
       },
     ]);
@@ -450,5 +458,65 @@ describe("Products without a Reference Price", () => {
       error: { kind: "SetReferencePriceInstead" },
     });
     expect((await reviewList(a.ports))[0]?.reviewed).toBeNull();
+  });
+});
+
+describe("Purchases pending costs", () => {
+  test("are listed until the Administrator completes their costs", async () => {
+    const { a, clock, marta, beto } = await store();
+    const supplier = await recordSupplier(a.ports, marta, {
+      name: "Distribuidora Andina",
+      phone: "3105551234",
+      nit: "",
+      notes: "",
+    });
+    const created = await createProduct(a.ports, marta, {
+      ...sofa,
+      referencePrice: 1_200_000,
+    });
+    if (!supplier.ok || !created.ok) throw new Error("No Store.");
+    const productId = created.product.id;
+
+    clock.set("2026-12-15T15:00:00Z");
+    const receipt = await recordPurchaseWithoutCosts(a.ports, beto, {
+      supplierId: supplier.supplier.id,
+      lines: [{ product: { id: productId }, quantity: 3 }],
+    });
+    if (!receipt.ok) throw new Error("No receipt.");
+    const itemId = `PurchasePendingCosts:${receipt.purchase.id}`;
+
+    expect(await reviewList(a.ports)).toEqual([
+      {
+        id: itemId,
+        flag: { reason: "PurchasePendingCosts" },
+        record: {
+          eventId: receipt.purchase.id,
+          type: "PurchaseRecorded",
+          recordedAt: new Date("2026-12-15T15:00:00Z"),
+          recordedBy: beto.userId,
+          recordedByName: "Beto",
+          deviceId: "device-a",
+        },
+        expense: null,
+        product: null,
+        stockCount: null,
+        sale: null,
+        purchase: receipt.purchase,
+        reviewed: null,
+      },
+    ]);
+    // Marking it reviewed would leave its costs unknown.
+    expect(await markReviewed(a.ports, marta, { itemId })).toEqual({
+      ok: false,
+      error: { kind: "CompleteCostsInstead" },
+    });
+
+    await completePurchaseCosts(a.ports, marta, {
+      purchaseId: receipt.purchase.id,
+      dueDate: null,
+      lines: [{ productId, unitCost: 900_000 }],
+    });
+
+    expect(await reviewList(a.ports)).toEqual([]);
   });
 });

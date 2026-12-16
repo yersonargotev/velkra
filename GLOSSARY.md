@@ -127,7 +127,7 @@ The Administrator's view of who recorded, corrected, or authorized each record, 
 _Avoid_: Log, audit table
 
 **Review List**:
-The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Three items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, and a Product with negative Stock once a count or a Stock Adjustment raises it.
+The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Four items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, a Product with negative Stock once a count or a Stock Adjustment raises it, and a Purchase pending costs once she completes its costs.
 _Avoid_: Inbox, approvals queue
 
 ### Stock and money
