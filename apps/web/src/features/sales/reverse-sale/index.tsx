@@ -265,9 +265,10 @@ export function ReverseSale({
               </p>
             )}
             <p className="text-xs leading-[1.45] text-quiet">
-              La venta queda registrada; la reversión se anota a su lado. El
-              reembolso queda pendiente hasta que registres que entregaste el
-              dinero.
+              La venta queda registrada; la reversión se anota a su lado.
+              {fromLayaway
+                ? null
+                : " El reembolso queda pendiente hasta que registres que entregaste el dinero."}
             </p>
           </>
         ) : null}
