@@ -1,5 +1,5 @@
 import { useLiveQuery } from "@tanstack/react-db";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { type Product, productSearch } from "@velkra/core/catalog";
 import { Icon } from "@velkra/ui/components/icon";
@@ -83,13 +83,15 @@ export function ProductList({
     q.from({ stock: stockCollection }),
   );
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
-  // React Compiler keeps the index until the Products change, so typing
-  // only scans it; the 300 ms target relies on that. Unit serials join it
-  // once Stock Counts and Purchases record them (#29, #42).
-  const search = productSearch(
-    products.toSorted((a, b) =>
-      a.details.name.localeCompare(b.details.name, "es"),
-    ),
+  // Indexed only when the Products change, so typing only scans the index.
+  const search = useMemo(
+    () =>
+      productSearch(
+        products.toSorted((a, b) =>
+          a.details.name.localeCompare(b.details.name, "es"),
+        ),
+      ),
+    [products],
   );
   const [query, setQuery] = useState("");
   const found = search(query);
