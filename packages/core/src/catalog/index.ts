@@ -37,3 +37,9 @@ export {
   type SetReferencePriceError,
 } from "./products";
 export { productSearch } from "./search";
+export {
+  isStoredSerials,
+  normalizeSerial,
+  unitSerials,
+  type UnitSerialsError,
+} from "./serials";

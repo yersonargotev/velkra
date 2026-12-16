@@ -5,7 +5,7 @@
  *
  *   bun packages/db/scripts/tursodb.ts sync.db --sync-server 127.0.0.1:8081
  */
-import { chmodSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const VERSION = "0.8.4";
@@ -34,9 +34,20 @@ const repoRoot = join(import.meta.dir, "../../..");
 const cacheDir = join(repoRoot, "node_modules/.cache/tursodb", VERSION);
 const binary = join(cacheDir, "tursodb");
 
-/** The path to tursodb, downloading and verifying it on first use. */
-export async function ensureTursodb() {
-  if (existsSync(binary)) return binary;
+let downloading: Promise<string> | undefined;
+
+/**
+ * The path to tursodb, downloading and verifying it on first use. Callers
+ * share one download, and the binary appears only once it is whole: running
+ * it while it is still being written fails with ETXTBSY.
+ */
+export function ensureTursodb() {
+  if (existsSync(binary)) return Promise.resolve(binary);
+  downloading ??= download();
+  return downloading;
+}
+
+async function download() {
   const release = RELEASES[`${process.platform}-${process.arch}`];
   if (!release)
     throw new Error(
@@ -62,11 +73,9 @@ export async function ensureTursodb() {
   const tar = Bun.spawnSync(["tar", "xf", archive], { cwd: unpack });
   if (tar.exitCode !== 0)
     throw new Error(`Unpacking ${archive} failed: ${tar.stderr.toString()}`);
-  await Bun.write(
-    binary,
-    Bun.file(join(unpack, `turso_cli-${release.target}`, "tursodb")),
-  );
-  chmodSync(binary, 0o755);
+  const unpacked = join(unpack, `turso_cli-${release.target}`, "tursodb");
+  chmodSync(unpacked, 0o755);
+  renameSync(unpacked, binary);
   rmSync(unpack, { recursive: true, force: true });
   return binary;
 }

@@ -1,14 +1,16 @@
 /**
  * Sales: Sale Lines at agreed unit prices beside each Reference Price, paid
- * exactly with cash and any Transfer Accounts, each with a Sales Receipt
- * numbered in its Device's own sequence. So far: recording a Sale, adding its
- * Fiscal Document Reference, and listing Sales.
+ * exactly with cash and any Transfer Accounts, each unit of a Serialized
+ * Product with its serial, and each Sale with a Sales Receipt numbered in its
+ * Device's own sequence. So far: recording a Sale, adding its Fiscal Document
+ * Reference, listing Sales, and finding a sold unit by its serial.
  */
 export {
   addFiscalDocumentReference,
   type AddFiscalDocumentReferenceError,
   type AddFiscalDocumentReferenceResult,
   discountPercent,
+  findSoldSerials,
   FISCAL_DOCUMENT_REFERENCE_MAX,
   type FiscalDocumentReferenceInput,
   listSales,
@@ -24,5 +26,8 @@ export {
   type SalePayment,
   type SalePaymentInput,
   saleTotal,
+  type SerialSoldTwice,
+  serialsSoldTwice,
+  type SoldSerial,
   soldUnits,
 } from "./sales";

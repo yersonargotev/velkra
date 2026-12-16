@@ -24,6 +24,7 @@ import {
   draftTotal,
   emptyDraft,
   linePrice,
+  missingSerial,
   paymentProblem,
   saleInput,
   startingPayments,
@@ -34,7 +35,10 @@ import { PaymentStep } from "./payment-step";
 import { ProductsStep } from "./products-step";
 
 const MESSAGES: Record<
-  Exclude<RecordSaleError["kind"], "PaymentsDoNotMatchTotal">,
+  Exclude<
+    RecordSaleError["kind"],
+    "PaymentsDoNotMatchTotal" | "SerialRepeated" | "SerialAlreadySold"
+  >,
   string
 > = {
   NoLines: "Añade al menos un producto.",
@@ -43,6 +47,9 @@ const MESSAGES: Record<
   ProductNotFound: "Un producto de la venta no existe en este teléfono.",
   ReferencePriceMissing:
     "Un producto no tiene precio de referencia: el Administrador debe fijarlo.",
+  SerialRequired: "Cada unidad serializada necesita su serial.",
+  MoreSerialsThanUnits: "Hay más seriales que unidades.",
+  ProductNotSerialized: "Un producto de la venta no lleva serial.",
   NoPayments: "Falta la forma de pago.",
   PaymentNotPositivePesos: "Cada forma de pago necesita un monto.",
   PaymentMethodRepeated: "Cada forma de pago va una sola vez.",
@@ -52,9 +59,13 @@ const MESSAGES: Record<
 };
 
 function message(error: RecordSaleError) {
-  return error.kind === "PaymentsDoNotMatchTotal"
-    ? balanceProblem(error.total, error.paid)
-    : MESSAGES[error.kind];
+  if (error.kind === "PaymentsDoNotMatchTotal")
+    return balanceProblem(error.total, error.paid);
+  if (error.kind === "SerialRepeated")
+    return `El serial ${error.serial} está dos veces en la venta.`;
+  if (error.kind === "SerialAlreadySold")
+    return `El serial ${error.serial} ya se vendió en otra venta.`;
+  return MESSAGES[error.kind];
 }
 
 type Step =
@@ -114,6 +125,11 @@ export function RecordSale({
     }
     if (draft.lines.some((line) => linePrice(line) <= 0)) {
       setError(MESSAGES.PriceNotPositivePesos);
+      return;
+    }
+    const lacking = missingSerial(draft.lines);
+    if (lacking) {
+      setError(`Falta el serial de ${lacking}.`);
       return;
     }
     update({ ...draft, payments: startingPayments(draft.payments, total) });
