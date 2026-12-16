@@ -29,6 +29,8 @@ export type CustomerDetailsInput = {
 };
 
 export type CustomerChange = {
+  /** The Business Event that made the change. */
+  id: string;
   change: "recorded" | "edited" | "anonymized";
   by: string;
   at: Date;
@@ -42,7 +44,8 @@ export type Customer = {
   details: CustomerDetails | null;
   /** Who captured the Customer's permission to keep their data, and when. */
   dataConsent: { capturedBy: string; capturedAt: Date };
-  anonymized: { by: string; at: Date } | null;
+  /** Whether the Customer's personal data was erased on their request. */
+  anonymized: boolean;
   /** Every change, oldest first. */
   history: CustomerChange[];
 };
@@ -100,15 +103,15 @@ export async function recordCustomer(
 ): Promise<
   { ok: true; customer: Customer } | { ok: false; error: RecordCustomerError }
 > {
-  const read = readDetails(input);
-  if (!read.ok) return read;
+  const checked = readDetails(input);
+  if (!checked.ok) return checked;
   if (!input.dataConsent)
     return { ok: false, error: { kind: "DataConsentMissing" } };
 
   const id = ids.next();
   const payload: CustomerRecorded = {
     dataConsent: true,
-    details: read.details,
+    details: checked.details,
   };
   const event = await events.append({
     id,
@@ -121,7 +124,7 @@ export async function recordCustomer(
     deviceTime: clock.now(),
     authorization: null,
   });
-  return { ok: true, customer: newCustomer(event, read.details) };
+  return { ok: true, customer: newCustomer(event, checked.details) };
 }
 
 /** Any User corrects a Customer's details; the earlier ones stay in the history. */
@@ -134,14 +137,14 @@ export async function editCustomer(
   if (!customer) return { ok: false, error: { kind: "CustomerNotFound" } };
   if (customer.anonymized)
     return { ok: false, error: { kind: "CustomerAnonymized" } };
-  const read = readDetails(input);
-  if (!read.ok) return read;
-  if (sameDetails(read.details, customer.details))
+  const checked = readDetails(input);
+  if (!checked.ok) return checked;
+  if (sameDetails(checked.details, customer.details))
     return { ok: false, error: { kind: "NothingChanged" } };
 
   const payload: CustomerEdited = {
     customerId: customer.id,
-    details: read.details,
+    details: checked.details,
   };
   await ports.events.append({
     id: ports.ids.next(),
@@ -199,21 +202,19 @@ export async function anonymizeCustomer(
 export async function eraseAnonymizedCustomerData({
   events,
 }: Pick<Ports, "events">) {
-  const [recorded, edited, anonymized] = await Promise.all([
-    events.ofType(CUSTOMER_RECORDED),
-    events.ofType(CUSTOMER_EDITED),
-    events.ofType(CUSTOMER_ANONYMIZED),
-  ]);
-  const gone = new Set(anonymized.map((e) => customerAnonymized(e).customerId));
+  const { recorded, edited, anonymized } = await customerEvents(events);
+  const anonymizedIds = new Set(
+    anonymized.map((event) => customerAnonymized(event).customerId),
+  );
   for (const event of recorded) {
     const payload = customerRecorded(event);
-    if (gone.has(event.id) && payload.details)
+    if (anonymizedIds.has(event.id) && payload.details)
       // oxlint-disable-next-line eslint/no-await-in-loop -- one write at a time
       await events.redact(event.id, { ...payload, details: null });
   }
   for (const event of edited) {
     const payload = customerEdited(event);
-    if (gone.has(payload.customerId) && payload.details)
+    if (anonymizedIds.has(payload.customerId) && payload.details)
       // oxlint-disable-next-line eslint/no-await-in-loop -- one write at a time
       await events.redact(event.id, { ...payload, details: null });
   }
@@ -240,19 +241,37 @@ function newCustomer(
     id: event.id,
     details,
     dataConsent: { capturedBy: event.userId, capturedAt: event.deviceTime },
-    anonymized: null,
-    history: [
-      { change: "recorded", by: event.userId, at: event.deviceTime, details },
-    ],
+    anonymized: false,
+    history: [change(event, "recorded", details)],
   };
 }
 
-async function knownCustomers(events: EventStore) {
+function change(
+  event: BusinessEvent,
+  kind: CustomerChange["change"],
+  details: CustomerDetails | null,
+): CustomerChange {
+  return {
+    id: event.id,
+    change: kind,
+    by: event.userId,
+    at: event.deviceTime,
+    details,
+  };
+}
+
+/** Every Customer event this Device holds, by type, oldest first. */
+async function customerEvents(events: EventStore) {
   const [recorded, edited, anonymized] = await Promise.all([
     events.ofType(CUSTOMER_RECORDED),
     events.ofType(CUSTOMER_EDITED),
     events.ofType(CUSTOMER_ANONYMIZED),
   ]);
+  return { recorded, edited, anonymized };
+}
+
+async function knownCustomers(events: EventStore) {
+  const { recorded, edited, anonymized } = await customerEvents(events);
   const customers = new Map<string, Customer>();
   for (const event of recorded)
     customers.set(
@@ -267,29 +286,19 @@ async function knownCustomers(events: EventStore) {
     const customer = customers.get(customerId);
     if (!customer) continue;
     customer.details = details;
-    customer.history.push({
-      change: "edited",
-      by: event.userId,
-      at: event.deviceTime,
-      details,
-    });
+    customer.history.push(change(event, "edited", details));
   }
   // An anonymization outranks any edit, whichever Device time it carries.
   for (const event of anonymized) {
     const customer = customers.get(customerAnonymized(event).customerId);
     if (!customer || customer.anonymized) continue;
-    customer.anonymized = { by: event.userId, at: event.deviceTime };
-    customer.history.push({
-      change: "anonymized",
-      by: event.userId,
-      at: event.deviceTime,
-      details: null,
-    });
+    customer.anonymized = true;
+    customer.history.push(change(event, "anonymized", null));
   }
   for (const customer of customers.values())
     if (customer.anonymized) {
       customer.details = null;
-      for (const change of customer.history) change.details = null;
+      for (const entry of customer.history) entry.details = null;
     }
   return customers;
 }

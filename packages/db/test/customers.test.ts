@@ -46,9 +46,10 @@ describe("recording a Customer", () => {
           capturedBy: "user-seller",
           capturedAt: new Date("2026-12-15T20:41:00Z"),
         },
-        anonymized: null,
+        anonymized: false,
         history: [
           {
+            id: expect.any(String),
             change: "recorded",
             by: "user-seller",
             at: new Date("2026-12-15T20:41:00Z"),
@@ -160,12 +161,14 @@ describe("editing a Customer keeps the change history", () => {
     });
     expect(customer?.history).toEqual([
       {
+        id: expect.any(String),
         change: "recorded",
         by: "user-seller",
         at: new Date("2026-12-15T15:00:00Z"),
         details: lauraDetails,
       },
       {
+        id: expect.any(String),
         change: "edited",
         by: "user-administrator",
         at: new Date("2026-12-16T13:00:00Z"),
@@ -243,24 +246,24 @@ describe("anonymizing a Customer", () => {
           capturedBy: "user-seller",
           capturedAt: new Date("2026-12-15T15:00:00Z"),
         },
-        anonymized: {
-          by: "user-administrator",
-          at: new Date("2026-12-16T13:00:00Z"),
-        },
+        anonymized: true,
         history: [
           {
+            id: expect.any(String),
             change: "recorded",
             by: "user-seller",
             at: new Date("2026-12-15T15:00:00Z"),
             details: null,
           },
           {
+            id: expect.any(String),
             change: "edited",
             by: "user-seller",
             at: new Date("2026-12-15T15:00:00Z"),
             details: null,
           },
           {
+            id: expect.any(String),
             change: "anonymized",
             by: "user-administrator",
             at: new Date("2026-12-16T13:00:00Z"),
@@ -324,12 +327,25 @@ afterAll(scratch.cleanUp);
 
 type Device = Awaited<ReturnType<typeof scratch.device>>;
 
-/** Every payload a Device holds, as its database stores it. */
-async function payloadsOn(device: Device) {
-  const statement = await device.client.prepare(
-    "SELECT payload FROM business_events",
-  );
-  return JSON.stringify(await statement.all());
+/**
+ * Everything a Device stores about its events: their payloads, and Turso
+ * Sync's log of changes, which keeps each row's values until a pull confirms
+ * the Store has them.
+ */
+async function storedOn(device: Device) {
+  const read = async (sql: string) =>
+    (await (await device.client.prepare(sql)).all()) as Record<
+      string,
+      unknown
+    >[];
+  const decoder = new TextDecoder();
+  const text = (value: unknown) =>
+    value instanceof Uint8Array ? decoder.decode(value) : String(value);
+  const rows = [
+    ...(await read("SELECT payload FROM business_events")),
+    ...(await read("SELECT before, after FROM turso_cdc")),
+  ];
+  return rows.map((row) => Object.values(row).map(text).join(" ")).join("\n");
 }
 
 async function twoDevicesWithLaura() {
@@ -345,14 +361,16 @@ async function twoDevicesWithLaura() {
 describe("an anonymization reaches every Device through Turso Sync", () => {
   test("the other Device loses the personal data at its next sync", async () => {
     const { a, b, lauraId } = await twoDevicesWithLaura();
-    expect(await payloadsOn(b)).toContain("Laura");
+    expect(await storedOn(b)).toContain("Laura");
 
     await anonymizeCustomer(a.ports, administrator, { customerId: lauraId });
     await a.client.push();
+    await a.client.pull();
     await b.client.pull();
 
-    expect((await listCustomers(b.ports))[0]?.anonymized).not.toBeNull();
-    expect(await payloadsOn(b)).not.toContain("Laura");
+    expect((await listCustomers(b.ports))[0]?.anonymized).toBe(true);
+    expect(await storedOn(a)).not.toContain("Laura");
+    expect(await storedOn(b)).not.toContain("Laura");
   });
 
   test("an edit made offline before the anonymization arrived is erased too", async () => {
@@ -370,11 +388,12 @@ describe("an anonymization reaches every Device through Turso Sync", () => {
     await b.client.pull();
     await eraseAnonymizedCustomerData(b.ports);
     await b.client.push();
+    await b.client.pull();
     await a.client.pull();
 
     for (const device of [a, b]) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
-      const stored = await payloadsOn(device);
+      const stored = await storedOn(device);
       expect(stored).not.toContain("Laura");
       expect(stored).not.toContain("3105550000");
     }

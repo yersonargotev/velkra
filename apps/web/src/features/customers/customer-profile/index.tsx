@@ -176,10 +176,7 @@ export function CustomerProfile({
             </h2>
             <ol className="flex flex-col gap-1.5">
               {customer.history.toReversed().map((change) => (
-                <li
-                  key={`${change.change}-${change.at.getTime()}-${change.by}`}
-                  className={card}
-                >
+                <li key={change.id} className={card}>
                   <strong className="block text-sm">
                     {CHANGES[change.change]} por {userName(change.by)}
                   </strong>

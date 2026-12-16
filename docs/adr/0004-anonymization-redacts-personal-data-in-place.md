@@ -14,4 +14,5 @@ A redaction never conflicts in a way that matters: the only write to an event af
 
 - `EventStore.redact` exists only for this. Any other correction is still a new, linked event.
 - The count of records not yet sent includes one per event an anonymization redacts.
-- Daily backups made before an anonymization still hold the data until they expire after 90 days.
+- Turso Sync's change log on each Device keeps a row's earlier values until that Device's next pull, which follows every push; `packages/db/test/customers.test.ts` proves nothing remains on either Device after both sync.
+- Daily backups made before an anonymization still hold the data until they expire after 90 days, and so does Turso Cloud's point-in-time restore history for its retention window.

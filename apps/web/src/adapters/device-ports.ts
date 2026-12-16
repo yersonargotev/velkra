@@ -212,6 +212,15 @@ async function syncNow(): Promise<void> {
   return syncing;
 }
 
+/** Tells subscribers of a write here, and sends it on when the Device syncs. */
+async function afterWrite(database: DeviceDatabase, syncs: boolean) {
+  announceChange();
+  if (syncs) {
+    await refreshStats(database).catch(() => undefined);
+    void syncNow();
+  }
+}
+
 /** This Device's state, for screens to subscribe to. Reading it never opens the database. */
 export const deviceStatus = {
   current: () => status,
@@ -231,21 +240,13 @@ export const deviceEvents = {
   async append(event) {
     const { store, database, syncs } = await device();
     const stored = await store.append(event);
-    announceChange();
-    if (syncs) {
-      await refreshStats(database).catch(() => undefined);
-      void syncNow();
-    }
+    await afterWrite(database, syncs);
     return stored;
   },
   async redact(id, payload) {
     const { store, database, syncs } = await device();
     await store.redact(id, payload);
-    announceChange();
-    if (syncs) {
-      await refreshStats(database).catch(() => undefined);
-      void syncNow();
-    }
+    await afterWrite(database, syncs);
   },
   async ofType(type) {
     return (await device()).store.ofType(type);
