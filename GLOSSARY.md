@@ -157,7 +157,7 @@ What the Store paid for a product: the exact Purchase cost of a serialized unit,
 _Avoid_: Price, landed cost
 
 **Estimated Margin**:
-The agreed unit price of a Sale Line minus its Product Cost. It excludes Expenses, freight, and every other cost, and is unknown when the Product Cost is unknown.
+What a Sale Line's units bring in at their agreed unit price, minus their Product Cost. It excludes Expenses, freight, and every other cost, and is unknown when the Product Cost is unknown.
 _Avoid_: Profit, earnings, utility
 
 **Stock Adjustment**:

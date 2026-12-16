@@ -32,7 +32,8 @@ import { beyondDiscountLimit, discountLimit } from "./discount-limit";
 import {
   isStoredCost,
   lineCost,
-  productCosts,
+  lineCoster,
+  type PurchaseCosts,
   purchaseCosts,
   type StoredCost,
 } from "./product-cost";
@@ -258,7 +259,7 @@ export async function recordSale(
     ),
   );
   // Each line's Product Cost is fixed as the Sale is recorded.
-  const costOf = productCosts(
+  const costLine = lineCoster(
     purchases,
     sales.map((event) => ({
       at: event.deviceTime,
@@ -297,7 +298,7 @@ export async function recordSale(
       unitPrice,
       serials,
       pendingDelivery: line.pendingDelivery === true,
-      cost: costOf({ productId, quantity, serials }),
+      cost: costLine({ productId, quantity, serials }),
     });
   }
   const customerId = input.customerId ?? null;
@@ -577,7 +578,7 @@ function toSale(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
-  costs: ReturnType<typeof purchaseCosts>,
+  costs: PurchaseCosts,
 ): Sale {
   const { customerId, lines, payments, receiptSeq } = saleRecorded(event);
   return {

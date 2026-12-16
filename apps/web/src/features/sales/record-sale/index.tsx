@@ -156,8 +156,9 @@ export function RecordSale({
   );
   const limit = limits[0]?.percent ?? 0;
   // The Administrator's own Discounts need no Authorization.
-  const isSeller = useSession()?.actor.role === "seller";
-  const isAdministrator = useSession()?.actor.role === "administrator";
+  const role = useSession()?.actor.role;
+  const isSeller = role === "seller";
+  const isAdministrator = role === "administrator";
   const beyondLimit = isSeller ? linesBeyondLimit(draft.lines, limit) : [];
   const total = draftTotal(draft.lines);
   const discounts = draftDiscounts(draft.lines);

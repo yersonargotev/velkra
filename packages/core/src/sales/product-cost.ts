@@ -37,13 +37,19 @@ type Average = {
 };
 
 /** What a Sale already recorded moves, for the averages. */
-export type SoldLine = { productId: string; quantity: number };
+type SoldLine = { productId: string; quantity: number };
+
+/** Each Purchase's unit cost per Product, by Purchase id; null while pending costs. */
+export type PurchaseCosts = ReadonlyMap<
+  string,
+  ReadonlyMap<string, Pesos | null>
+>;
 
 /**
  * Fixes the Product Cost of new Sale Lines from the Purchases and earlier
  * Sales this Device knows, folded in Device time.
  */
-export function productCosts(
+export function lineCoster(
   purchases: readonly Purchase[],
   sales: readonly { at: Date; id: string; lines: readonly SoldLine[] }[],
 ) {
@@ -111,7 +117,7 @@ export function productCosts(
     const addPending = (purchaseId: string, units: number) =>
       pending.set(purchaseId, (pending.get(purchaseId) ?? 0) + units);
     const averaged = (units: number) => {
-      if (current.cost !== null) known += costOf(units, current.cost);
+      if (current.cost !== null) known += atUnitCost(units, current.cost);
       else if (current.pendingPurchaseId !== null)
         addPending(current.pendingPurchaseId, units);
       else unknown += units;
@@ -145,7 +151,7 @@ export function productCosts(
 export function lineCost(
   cost: StoredCost | null,
   productId: string,
-  completedCosts: ReadonlyMap<string, ReadonlyMap<string, Pesos | null>>,
+  completedCosts: PurchaseCosts,
 ): Pesos | null {
   if (cost === null || cost.unknown > 0) return null;
   let total: number = cost.known;
@@ -158,7 +164,7 @@ export function lineCost(
 }
 
 /** Each Purchase's unit cost per Product, null while pending costs. */
-export function purchaseCosts(purchases: readonly Purchase[]) {
+export function purchaseCosts(purchases: readonly Purchase[]): PurchaseCosts {
   return new Map(
     purchases.map((purchase) => [
       purchase.id,
@@ -212,7 +218,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** What `units` units cost at a unit cost, rounded to whole pesos. */
-function costOf(units: number, cost: UnitCost) {
+function atUnitCost(units: number, cost: UnitCost) {
   const twice = 2n * BigInt(units) * cost.pesos;
   return Number((twice + cost.units) / (2n * cost.units));
 }
