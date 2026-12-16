@@ -94,10 +94,13 @@ function identityLine(product: Product) {
  * rises at once.
  */
 export function RecordPurchase({
+  copyOf,
   onBack,
   onSuppliers,
   onRecorded,
 }: {
+  /** A voided Purchase recorded again: its Supplier, due date, and lines to start from. */
+  copyOf?: Purchase;
   onBack: () => void;
   onSuppliers: () => void;
   onRecorded: (purchase: Purchase) => void;
@@ -114,9 +117,18 @@ export function RecordPurchase({
   const { data: purchases } = useLiveQuery((q) =>
     q.from({ purchase: purchasesCollection }),
   );
-  const [supplierId, setSupplierId] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([]);
+  const [supplierId, setSupplierId] = useState(copyOf?.supplierId ?? "");
+  const [dueDate, setDueDate] = useState(copyOf?.dueDate ?? "");
+  const [lines, setLines] = useState<DraftLine[]>(() =>
+    (copyOf?.lines ?? []).map((line) => ({
+      key: line.productId,
+      product: { id: line.productId },
+      quantity: String(line.quantity),
+      unitCost: line.unitCost === null ? "" : String(line.unitCost),
+      referencePrice: "",
+      serials: line.serials,
+    })),
+  );
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

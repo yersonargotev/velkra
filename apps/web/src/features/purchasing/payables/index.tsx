@@ -167,6 +167,9 @@ export function Payables({
                           <span className="block truncate text-xs text-quiet">
                             Valor {formatPesos(payable.amount)} · Pagado{" "}
                             {formatPesos(payable.paid)}
+                            {payable.returned > 0
+                              ? ` · Devuelto ${formatPesos(payable.returned)}`
+                              : ""}
                           </span>
                           {payable.dueDate ? (
                             <span className="block truncate text-xs text-quiet">

@@ -135,7 +135,11 @@ export function PurchaseList({
                             : "Sin fecha de pago"}
                         </span>
                       </span>
-                      {purchase.total === null ? (
+                      {purchase.voided ? (
+                        <span className="flex-none rounded-full bg-bad-soft px-2 text-[11px] leading-5 font-semibold text-bad">
+                          Anulada
+                        </span>
+                      ) : purchase.total === null ? (
                         <span className="flex-none rounded-full bg-warn-soft px-2 text-[11px] leading-5 font-semibold text-warn">
                           Pendiente de costos
                         </span>

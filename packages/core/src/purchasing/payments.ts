@@ -6,7 +6,11 @@
  * beyond the balance is held as a Supplier Advance too. A Supplier Advance is
  * applied later to the Purchase that receives the products. A payment from
  * the Register is a Cash Movement the Daily Close counts; one paid outside it
- * records who paid and stays out of the close.
+ * records who paid and stays out of the close. A Supplier Return lowers its
+ * Purchase's Payable by what the products sent back cost, never below zero:
+ * money the Supplier hands back beyond it enters only when received, as Other
+ * Income. A Purchase's void closes its Payable, and what was paid toward it
+ * is held as the Supplier's advance, for the Purchase recorded again.
  */
 import {
   accountsById,
@@ -19,8 +23,8 @@ import {
 } from "../cash";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { listPurchases } from "./purchases";
-import { append, inDeviceTime, invalid, isObject, pesos } from "./records";
+import { listPurchases, type Purchase, type SupplierReturn } from "./purchases";
+import { append, invalid, isObject, pesos } from "./records";
 import { knownSuppliers } from "./suppliers";
 
 const SUPPLIER_PAYMENT_RECORDED = "SupplierPaymentRecorded";
@@ -74,6 +78,18 @@ export type PayablePayment = {
   source: SupplierPaymentSource | { kind: "advance" };
 };
 
+/** A Supplier Return's effect on its Purchase's Payable. */
+export type PayableReturn = {
+  /** The Supplier Return's id. */
+  id: string;
+  at: Date;
+  by: string;
+  /** What the products sent back cost. */
+  value: Pesos;
+  /** What it took off the Payable: its value, up to the balance then. */
+  credited: Pesos;
+};
+
 /** The unpaid balance of one Purchase, with at most one due date. */
 export type Payable = {
   /** The Purchase's id, which is the Payable's too. */
@@ -84,12 +100,22 @@ export type Payable = {
   amount: Pesos;
   /** What has been paid toward it. */
   paid: Pesos;
-  /** What is still owed. */
+  /** What Supplier Returns took off it. */
+  returned: Pesos;
+  /** What is still owed: zero once its Purchase is voided. */
   balance: Pesos;
   /** As a Bogota date "YYYY-MM-DD"; null for none. */
   dueDate: string | null;
   /** Oldest first. */
   payments: PayablePayment[];
+  /** Oldest first. */
+  returns: PayableReturn[];
+  /**
+   * Its Purchase's void: what was paid toward it is held as the Supplier's
+   * advance, less what Supplier Returns left the Supplier owing back beyond
+   * it, which enters only as Other Income; null while it stands.
+   */
+  voided: { heldAsAdvance: Pesos } | null;
 };
 
 /** What a Supplier holds from Supplier Advances not yet applied. */
@@ -102,6 +128,8 @@ export type RecordSupplierPaymentError =
   | { kind: "PayableNotFound" }
   /** Its balance is zero: a payment before new products arrive is an advance. */
   | { kind: "PayableSettled" }
+  /** Its Purchase was voided: pay the one recorded again. */
+  | { kind: "PurchaseVoided" }
   | { kind: "AmountNotPositivePesos" }
   /** No Device knows the Transfer Account, or it was deactivated. */
   | { kind: "TransferAccountUnavailable" }
@@ -112,6 +140,7 @@ export type ApplySupplierAdvanceError =
   | { kind: "AdministratorOnly" }
   | { kind: "PayableNotFound" }
   | { kind: "PayableSettled" }
+  | { kind: "PurchaseVoided" }
   | { kind: "AmountNotPositivePesos" }
   | { kind: "AmountAboveBalance"; balance: Pesos }
   | { kind: "AmountAboveAdvance"; held: Pesos };
@@ -151,6 +180,7 @@ export async function recordSupplierPayment(
     const payable = current.payables.get(input.payableId);
     if (payable?.supplierId !== input.supplierId)
       return { ok: false, error: { kind: "PayableNotFound" } };
+    if (payable.voided) return { ok: false, error: { kind: "PurchaseVoided" } };
     if (payable.balance === 0)
       return { ok: false, error: { kind: "PayableSettled" } };
   }
@@ -197,6 +227,7 @@ export async function applySupplierAdvance(
   const current = await ledger(ports);
   const payable = current.payables.get(input.payableId);
   if (!payable) return { ok: false, error: { kind: "PayableNotFound" } };
+  if (payable.voided) return { ok: false, error: { kind: "PurchaseVoided" } };
   if (payable.balance === 0)
     return { ok: false, error: { kind: "PayableSettled" } };
   if (!isPesos(input.amount) || input.amount <= 0)
@@ -218,7 +249,7 @@ export async function applySupplierAdvance(
   return { ok: true };
 }
 
-/** Each Purchase's Payable, newest first, with what has paid it down. */
+/** Each Purchase's Payable, newest first, with what has paid it down, voided ones included. */
 export async function listPayables(
   ports: Pick<Ports, "events">,
 ): Promise<Payable[]> {
@@ -243,11 +274,12 @@ export async function listSupplierAdvances(
 
 /**
  * Every Payable, Supplier Payment, and held Supplier Advance, from the
- * payments and applications in Device time. Two offline Devices may pay the
- * same balance: the later payment's excess is held as an advance, so no
- * Payable goes below zero, and an application never takes more than is held.
+ * payments, applications, Supplier Returns, and voids in Device time. Two
+ * offline Devices may pay the same balance: the later payment's excess is
+ * held as an advance, so no Payable goes below zero, and an application
+ * never takes more than is held.
  */
-async function ledger(ports: Pick<Ports, "events">) {
+export async function ledger(ports: Pick<Ports, "events">) {
   const [purchases, paymentEvents, applicationEvents, accounts] =
     await Promise.all([
       listPurchases(ports),
@@ -269,9 +301,12 @@ async function ledger(ports: Pick<Ports, "events">) {
                 recordedAt,
                 amount: total,
                 paid: pesos(0),
+                returned: pesos(0),
                 balance: total,
                 dueDate,
                 payments: [],
+                returns: [],
+                voided: null,
               },
             ],
           ],
@@ -297,11 +332,70 @@ async function ledger(ports: Pick<Ports, "events">) {
     });
   };
 
+  // A Supplier Return lowers its Payable, never below zero; a void closes it
+  // and holds what was paid as the Supplier's advance.
+  const returnProducts = (
+    purchase: Purchase,
+    supplierReturn: SupplierReturn,
+  ) => {
+    const payable = payables.get(purchase.id);
+    if (!payable || payable.voided) return;
+    const value = returnValue(purchase, supplierReturn.lines);
+    const credited = pesos(Math.min(value, payable.balance));
+    payable.returned = pesos(payable.returned + credited);
+    payable.balance = pesos(payable.balance - credited);
+    payable.returns.push({
+      id: supplierReturn.id,
+      at: supplierReturn.at,
+      by: supplierReturn.by,
+      value,
+      credited,
+    });
+  };
+  const voidPayable = (purchase: Purchase) => {
+    const payable = payables.get(purchase.id);
+    if (!payable || payable.voided) return;
+    const owedBack = payable.returns.reduce(
+      (sum, { value, credited }) => sum + value - credited,
+      0,
+    );
+    const heldAsAdvance = pesos(Math.max(0, payable.paid - owedBack));
+    payable.voided = { heldAsAdvance };
+    payable.balance = pesos(0);
+    if (heldAsAdvance > 0) hold(payable.supplierId, heldAsAdvance);
+  };
+
   const payments: SupplierPayment[] = [];
-  const events = [...paymentEvents, ...applicationEvents].toSorted(
-    inDeviceTime,
+  const timeline: ({ at: Date; id: string } & (
+    { event: BusinessEvent } | { correct: () => void }
+  ))[] = [...paymentEvents, ...applicationEvents].map((event) => ({
+    at: event.deviceTime,
+    id: event.id,
+    event,
+  }));
+  for (const purchase of purchases) {
+    for (const supplierReturn of purchase.returns)
+      timeline.push({
+        at: supplierReturn.at,
+        id: supplierReturn.id,
+        correct: () => returnProducts(purchase, supplierReturn),
+      });
+    if (purchase.voided)
+      timeline.push({
+        at: purchase.voided.at,
+        id: purchase.voided.id,
+        correct: () => voidPayable(purchase),
+      });
+  }
+  timeline.sort(
+    (a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id),
   );
-  for (const event of events) {
+  for (const timed of timeline) {
+    if ("correct" in timed) {
+      timed.correct();
+      continue;
+    }
+    const { event } = timed;
     if (event.type === SUPPLIER_ADVANCE_APPLIED) {
       const { payableId, amount } = supplierAdvanceApplied(event);
       const payable = payables.get(payableId);
@@ -350,6 +444,23 @@ async function ledger(ports: Pick<Ports, "events">) {
     });
   }
   return { payables, payments, advances };
+}
+
+/** What units sent back from a Purchase cost, at its unit costs. */
+export function returnValue(
+  purchase: Purchase,
+  lines: readonly { productId: string; quantity: number }[],
+): Pesos {
+  const costs = new Map(
+    purchase.lines.map(({ productId, unitCost }) => [productId, unitCost ?? 0]),
+  );
+  return pesos(
+    lines.reduce(
+      (sum, { productId, quantity }) =>
+        sum + quantity * (costs.get(productId) ?? 0),
+      0,
+    ),
+  );
 }
 
 function isSupplierPaymentSourceInput(
