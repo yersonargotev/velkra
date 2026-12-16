@@ -42,9 +42,11 @@ export function AuthorizationSheet({
 }) {
   const [reason, setReason] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  // Modal, so the screen behind it takes no taps until it closes.
+  // Modal, so the screen behind it takes no taps until it closes. Focus
+  // stays on the sheet, so no keyboard covers the usual reasons.
   useEffect(() => {
     dialog.current?.showModal();
+    dialog.current?.focus();
   }, []);
 
   async function check(pin: string) {
@@ -60,6 +62,7 @@ export function AuthorizationSheet({
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       aria-labelledby="authorization-title"
       className="mx-auto mt-auto mb-0 max-h-svh w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-4 pt-4 pb-6 text-ink backdrop:bg-ink/40"
       onCancel={(event) => {
