@@ -7,6 +7,7 @@ import { SyncStatus } from "../features/access/device-status";
 import { RoleLabel } from "../features/access/unlock-session";
 import { CashMovementList } from "../features/cash/cash-movement-list";
 import { PendingReviews } from "../features/oversight/review-list";
+import { PendingDeliveryCount } from "../features/sales/pending-deliveries";
 import { CountingProgress } from "../features/stock/counting-progress";
 
 export const Route = createFileRoute("/")({
@@ -73,6 +74,13 @@ function HomeComponent() {
         <Link to="/conteo" className={tile}>
           <Icon name="clip" size={22} />
           Contar
+        </Link>
+        <Link to="/entregas" className={tile}>
+          <Icon name="truck" size={22} />
+          <span className="flex items-center gap-1.5">
+            Entregas
+            <PendingDeliveryCount />
+          </span>
         </Link>
         {isAdministrator ? (
           <>

@@ -81,6 +81,7 @@ export function ProductsStep({
               referencePrice,
               quantity: 1,
               unitPrice: String(referencePrice),
+              pendingDelivery: false,
             },
           ]
         : lines.map((line, i) =>
@@ -345,6 +346,28 @@ function Line({
         <span className="ml-auto">
           <StockBadge quantity={quantity} />
         </span>
+      </div>
+      <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
+        <label className="flex min-h-10 flex-1 items-center gap-2 text-[13px] font-semibold">
+          <input
+            type="checkbox"
+            aria-label={`Se entrega después: ${line.name}`}
+            className="size-5 flex-none accent-brand"
+            checked={line.pendingDelivery}
+            onChange={(event) =>
+              onChange({ pendingDelivery: event.target.checked })
+            }
+          />
+          Se entrega después
+        </label>
+        {line.pendingDelivery ? (
+          <span
+            className={`${badge} inline-flex items-center gap-1 bg-sunk text-quiet`}
+          >
+            <Icon name="truck" size={14} />
+            Pendiente
+          </span>
+        ) : null}
       </div>
     </li>
   );

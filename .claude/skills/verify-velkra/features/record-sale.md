@@ -44,5 +44,5 @@ Preconditions:
 
 - The draft lives only on the screen: leaving it, discarding it, or reloading records nothing. There is no list of Sales yet; prove a Sale through Stock, `Revisión`, and `Actividad`.
 - `Cobrar` and `Confirmar venta` stay tappable while incomplete, on purpose: the tap explains what is missing.
-- The Discount Limit and Authorization, Pending Delivery, serials, and Customers on a Sale are not built yet; do not report their absence (the prototype's `Se entrega después`, the Authorization sheet) as a failure of this feature. Its receipt is [Sales Receipt](./sales-receipt.md).
+- The Discount Limit and Authorization and serials are not built yet; do not report their absence (the Authorization sheet) as a failure of this feature. Its receipt is [Sales Receipt](./sales-receipt.md). `Se entrega después` and the Customer it requires belong to [Pending Deliveries](./pending-deliveries.md).
 - `apps/web/e2e/sale.e2e.ts` drives `sale-lines`, `sale-discount`, `sale-unpriced`, `sale-split`, `sale-cash-change`, `sale-confirm`, `sale-next`, `sale-discard`, and `sale-stock` offline on every CI build. `packages/db/test/sync.test.ts` proves two Devices' concurrent Sales drive Stock negative into the Review List.

@@ -63,6 +63,9 @@ export function receiptRows(
         left: `${line.quantity} x ${formatPesos(line.unitPrice)}`,
         right: formatPesos(line.quantity * line.unitPrice),
       },
+      ...(line.pendingDelivery
+        ? [{ kind: "text", text: "* Pendiente de entrega" } as const]
+        : []),
     ]),
     { kind: "rule" },
     { kind: "pair", left: "TOTAL", right: formatPesos(sale.total), bold: true },

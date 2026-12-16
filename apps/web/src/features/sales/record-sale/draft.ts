@@ -11,6 +11,8 @@ export type DraftLine = {
   referencePrice: number;
   quantity: number;
   unitPrice: string;
+  /** "Se entrega después": paid now, handed over later. */
+  pendingDelivery: boolean;
 };
 
 export type DraftPayment = {
@@ -21,13 +23,25 @@ export type DraftPayment = {
 
 /** A Sale before it is confirmed: nothing of it is recorded. */
 export type Draft = {
+  /** Who buys; required once a line is delivered later. */
+  customerId: string | null;
   lines: DraftLine[];
   payments: DraftPayment[];
   /** The cash the Customer hands over, as digits; only to show the change. */
   received: string;
 };
 
-export const emptyDraft: Draft = { lines: [], payments: [], received: "" };
+export const emptyDraft: Draft = {
+  customerId: null,
+  lines: [],
+  payments: [],
+  received: "",
+};
+
+/** The lines to hand over later, as Pending Deliveries. */
+export function pendingLines(draft: Draft) {
+  return draft.lines.filter((line) => line.pendingDelivery);
+}
 
 export function linePrice(line: DraftLine) {
   return Number(line.unitPrice || 0);
@@ -148,10 +162,12 @@ export function digits(value: string) {
 /** The command's input for the draft. */
 export function saleInput(draft: Draft): SaleInput {
   return {
+    customerId: draft.customerId,
     lines: draft.lines.map((line) => ({
       productId: line.productId,
       quantity: line.quantity,
       unitPrice: linePrice(line),
+      pendingDelivery: line.pendingDelivery,
     })),
     payments: draft.payments.map((payment) => ({
       method:

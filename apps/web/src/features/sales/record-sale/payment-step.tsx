@@ -8,6 +8,7 @@ import {
   digits,
   type Draft,
   type DraftPayment,
+  pendingLines,
   quickCash,
   withAmount,
 } from "./draft";
@@ -21,13 +22,16 @@ const amountInput =
  * Step 2 of a Sale: the Customer pays the total in one method, or split
  * across cash and Transfer Accounts with the amounts kept balanced. Cash
  * received shows the change, which is not recorded; a transfer may carry a
- * photo of its evidence.
+ * photo of its evidence. A line delivered later names the Customer who
+ * receives it.
  */
 export function PaymentStep({
   draft,
   total,
   summary,
   methods,
+  customers,
+  onNewCustomer,
   error,
   saving,
   onDraft,
@@ -40,6 +44,10 @@ export function PaymentStep({
   summary: string;
   /** Cash, then each active Transfer Account. */
   methods: { id: string; name: string }[];
+  /** Customers who can receive a Pending Delivery, by name. */
+  customers: { id: string; name: string; phone: string }[];
+  /** Records a new Customer, keeping the draft. */
+  onNewCustomer: () => void;
   error: string | null;
   saving: boolean;
   onDraft: (draft: Draft) => void;
@@ -71,6 +79,8 @@ export function PaymentStep({
       ),
     );
   }
+
+  const later = pendingLines(draft);
 
   const unused = methods.find(
     (method) => !payments.some((payment) => payment.method === method.id),
@@ -255,6 +265,49 @@ export function PaymentStep({
             <p className="mt-2 text-xs leading-[1.45] text-quiet">
               El vuelto se muestra para entregarlo; no queda registrado.
             </p>
+          </section>
+        ) : null}
+
+        {later.length > 0 ? (
+          <section
+            aria-labelledby="delivery-title"
+            className="flex flex-col gap-2 rounded-xl bg-surface p-3 shadow-[0_0_0_1px_var(--color-line)]"
+          >
+            <h2
+              id="delivery-title"
+              className="flex items-center gap-2 text-[13px] font-semibold"
+            >
+              <Icon name="truck" size={18} />
+              Se entrega después: {later.map((line) => line.name).join(", ")}.
+            </h2>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] text-quiet">
+                Cliente que recibe la entrega
+              </span>
+              <select
+                aria-label="Cliente"
+                className="min-h-11 rounded-[10px] bg-sunk px-3 text-[15px] font-semibold"
+                value={draft.customerId ?? ""}
+                onChange={(event) =>
+                  onDraft({ ...draft, customerId: event.target.value || null })
+                }
+              >
+                <option value="">Elige el cliente</option>
+                {customers.map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name} · {customer.phone}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold text-brand shadow-[inset_0_0_0_1.5px_var(--color-line)]"
+              onClick={onNewCustomer}
+            >
+              <Icon name="plus" size={18} />
+              Nuevo cliente
+            </button>
           </section>
         ) : null}
       </div>

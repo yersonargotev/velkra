@@ -16,6 +16,7 @@ import {
   usable,
 } from "../cash";
 import { listProducts } from "../catalog";
+import { listCustomers } from "../customers";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
@@ -32,6 +33,8 @@ export type SaleLineInput = {
   quantity: number;
   /** The unit price agreed with the Customer, in whole pesos. */
   unitPrice: number;
+  /** Paid now, handed over later: it stays at the Store until delivered. */
+  pendingDelivery?: boolean;
 };
 
 export type SalePaymentInput = {
@@ -43,6 +46,8 @@ export type SalePaymentInput = {
 };
 
 export type SaleInput = {
+  /** Required when a line is a Pending Delivery, optional otherwise. */
+  customerId?: string | null;
   lines: SaleLineInput[];
   payments: SalePaymentInput[];
 };
@@ -55,6 +60,8 @@ export type SaleLine = {
   referencePrice: Pesos;
   /** The unit price agreed with the Customer, above or below the Reference Price. */
   unitPrice: Pesos;
+  /** Whether its units left Stock at Sale time but stay at the Store until delivered. */
+  pendingDelivery: boolean;
 };
 
 export type SalePayment = {
@@ -66,6 +73,8 @@ export type SalePayment = {
 
 export type Sale = {
   id: string;
+  /** The Customer who bought it; null for a walk-in Sale. */
+  customerId: string | null;
   lines: SaleLine[];
   payments: SalePayment[];
   /** What the lines add up to, which the payments equal. */
@@ -89,6 +98,10 @@ export type RecordSaleError =
   | { kind: "ProductNotFound" }
   /** A Product is sold only once the Administrator sets its Reference Price. */
   | { kind: "ReferencePriceMissing"; productId: string }
+  /** A Pending Delivery is handed to someone: the Sale names its Customer. */
+  | { kind: "CustomerRequired" }
+  | { kind: "CustomerNotFound" }
+  | { kind: "CustomerAnonymized" }
   | { kind: "NoPayments" }
   | { kind: "PaymentNotPositivePesos" }
   /** Each payment method pays once: cash once, each Transfer Account once. */
@@ -109,6 +122,8 @@ type SaleLinePayload = {
   quantity: number;
   referencePrice: Pesos;
   unitPrice: Pesos;
+  /** Absent on Sales recorded before Pending Deliveries existed. */
+  pendingDelivery?: boolean;
 };
 type SalePaymentPayload = {
   method: PaymentMethod;
@@ -116,6 +131,8 @@ type SalePaymentPayload = {
   evidencePhotoId: string | null;
 };
 type SaleRecorded = {
+  /** Absent on Sales recorded before Customers joined Sales. */
+  customerId?: string | null;
   lines: SaleLinePayload[];
   payments: SalePaymentPayload[];
   receiptSeq: number;
@@ -183,13 +200,14 @@ export async function recordSale(
     )
   )
     return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
-  const [products, accounts] = await Promise.all([
+  const [products, accounts, customers] = await Promise.all([
     listProducts(ports),
     accountsById(ports),
+    listCustomers(ports),
   ]);
   const prices = new Map(products.map((p) => [p.id, p.referencePrice]));
   const saleLines: SaleLinePayload[] = [];
-  for (const { productId, quantity, unitPrice } of lines) {
+  for (const { productId, quantity, unitPrice, pendingDelivery } of lines) {
     if (!isPesos(unitPrice) || unitPrice <= 0)
       return { ok: false, error: { kind: "PriceNotPositivePesos" } };
     const referencePrice = prices.get(productId);
@@ -197,7 +215,23 @@ export async function recordSale(
       return { ok: false, error: { kind: "ProductNotFound" } };
     if (referencePrice === null)
       return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
-    saleLines.push({ productId, quantity, referencePrice, unitPrice });
+    saleLines.push({
+      productId,
+      quantity,
+      referencePrice,
+      unitPrice,
+      pendingDelivery: pendingDelivery === true,
+    });
+  }
+  const customerId = input.customerId ?? null;
+  if (customerId === null) {
+    if (saleLines.some((line) => line.pendingDelivery))
+      return { ok: false, error: { kind: "CustomerRequired" } };
+  } else {
+    const customer = customers.find(({ id }) => id === customerId);
+    if (!customer) return { ok: false, error: { kind: "CustomerNotFound" } };
+    if (customer.anonymized)
+      return { ok: false, error: { kind: "CustomerAnonymized" } };
   }
 
   if (payments.length === 0)
@@ -237,6 +271,7 @@ export async function recordSale(
             await storePhoto(ports, actor, evidencePhoto),
     });
   const payload: SaleRecorded = {
+    customerId,
     lines: saleLines,
     payments: salePayments,
     receiptSeq: await nextReceiptSeq(ports, actor.deviceId),
@@ -351,9 +386,10 @@ function toSale(
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
 ): Sale {
-  const { lines, payments, receiptSeq } = saleRecorded(event);
+  const { customerId, lines, payments, receiptSeq } = saleRecorded(event);
   return {
     id: event.id,
+    customerId,
     lines,
     payments: payments.map((payment) => ({
       method: namedMethod(payment.method, accounts, event.id),
@@ -376,7 +412,9 @@ function isLine(value: unknown): value is SaleLinePayload {
     typeof value.productId === "string" &&
     Number.isSafeInteger(value.quantity) &&
     isPesos(value.referencePrice) &&
-    isPesos(value.unitPrice)
+    isPesos(value.unitPrice) &&
+    (value.pendingDelivery === undefined ||
+      typeof value.pendingDelivery === "boolean")
   );
 }
 
@@ -390,10 +428,15 @@ function isPayment(value: unknown): value is SalePaymentPayload {
   );
 }
 
-function saleRecorded(event: BusinessEvent): SaleRecorded {
+function saleRecorded(event: BusinessEvent): Required<SaleRecorded> & {
+  lines: Required<SaleLinePayload>[];
+} {
   const { payload } = event;
   if (
     isRecord(payload) &&
+    (payload.customerId === undefined ||
+      payload.customerId === null ||
+      typeof payload.customerId === "string") &&
     Array.isArray(payload.lines) &&
     payload.lines.every(isLine) &&
     Array.isArray(payload.payments) &&
@@ -401,12 +444,20 @@ function saleRecorded(event: BusinessEvent): SaleRecorded {
     Number.isSafeInteger(payload.receiptSeq)
   )
     return {
+      customerId: payload.customerId ?? null,
       lines: payload.lines.map(
-        ({ productId, quantity, referencePrice, unitPrice }) => ({
+        ({
           productId,
           quantity,
           referencePrice,
           unitPrice,
+          pendingDelivery,
+        }) => ({
+          productId,
+          quantity,
+          referencePrice,
+          unitPrice,
+          pendingDelivery: pendingDelivery === true,
         }),
       ),
       payments: payload.payments.map(({ method, amount, evidencePhotoId }) => ({

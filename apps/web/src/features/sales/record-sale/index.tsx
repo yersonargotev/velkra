@@ -1,6 +1,7 @@
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
+import { byName } from "@velkra/core/customers";
 import {
   recordSale,
   type RecordSaleError,
@@ -9,9 +10,12 @@ import {
 import { Icon } from "@velkra/ui/components/icon";
 import { formatPesos } from "@velkra/ui/lib/format";
 
+import { customersCollection } from "../../../adapters/customers-collection";
 import { devicePorts } from "../../../adapters/device-ports";
+import { productsCollection } from "../../../adapters/products-collection";
 import { currentActor } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
+import { RecordCustomer } from "../../customers/record-customer";
 import { FiscalDocumentReference } from "../fiscal-document-reference";
 import { SalesReceipt } from "../sales-receipt";
 import { methodName, salesReceiptNumber } from "../sales-receipt/receipt";
@@ -25,6 +29,7 @@ import {
   emptyDraft,
   linePrice,
   paymentProblem,
+  pendingLines,
   saleInput,
   startingPayments,
   unitCount,
@@ -49,6 +54,9 @@ const MESSAGES: Record<
   TransferAccountUnavailable: "Esa cuenta ya no está disponible.",
   EvidenceOnCash: "El comprobante va solo con transferencias.",
   PhotoInvalid: "La foto no se pudo guardar. Tómala de nuevo.",
+  CustomerRequired: "Elige el cliente que recibe la entrega.",
+  CustomerNotFound: "Ese cliente no existe en este teléfono.",
+  CustomerAnonymized: "Ese cliente fue anonimizado: elige otro.",
 };
 
 function message(error: RecordSaleError) {
@@ -93,7 +101,16 @@ export function RecordSale({
     { id: CASH, name: "Efectivo" },
     ...accounts.map(({ id, name }) => ({ id, name })),
   ];
+  const { data: knownCustomers } = useLiveQuery((q) =>
+    q.from({ customer: customersCollection }),
+  );
+  const customers = knownCustomers
+    .toSorted(byName)
+    .flatMap(({ id, details }) =>
+      details ? [{ id, name: details.name, phone: details.phone }] : [],
+    );
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [step, setStep] = useState<Step>({ name: "products" });
   const [error, setError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
@@ -124,6 +141,10 @@ export function RecordSale({
     const problem = paymentProblem(draft, total);
     if (problem) {
       setError(problem);
+      return;
+    }
+    if (pendingLines(draft).length > 0 && draft.customerId === null) {
+      setError(MESSAGES.CustomerRequired);
       return;
     }
     setSaving(true);
@@ -160,6 +181,17 @@ export function RecordSale({
     if (draft.lines.length === 0) onHome();
     else setDiscarding(true);
   }
+
+  if (addingCustomer)
+    return (
+      <RecordCustomer
+        onBack={() => setAddingCustomer(false)}
+        onRecorded={(customer) => {
+          update({ ...draft, customerId: customer.id });
+          setAddingCustomer(false);
+        }}
+      />
+    );
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -245,6 +277,8 @@ export function RecordSale({
           total={total}
           summary={summary}
           methods={methods}
+          customers={customers}
+          onNewCustomer={() => setAddingCustomer(true)}
           error={error}
           saving={saving}
           onDraft={update}
@@ -282,9 +316,19 @@ function Confirmed({
   onNewSale: () => void;
   onHome: () => void;
 }) {
+  const { data: products } = useLiveQuery((q) =>
+    q.from({ product: productsCollection }),
+  );
   const paidWith = sale.payments
     .map(({ method }) => methodName(method))
     .join(" + ");
+  const later = sale.lines
+    .filter((line) => line.pendingDelivery)
+    .map(
+      (line) =>
+        products.find((product) => product.id === line.productId)?.details
+          .name ?? "Producto",
+    );
   return (
     <>
       <div className="flex flex-1 flex-col gap-3 px-4 pt-4 pb-5">
@@ -303,6 +347,12 @@ function Confirmed({
           <p className="flex items-center justify-between rounded-xl bg-ok-soft px-3.5 py-2.5 text-ok">
             <span className="text-[13px] font-semibold">Entregar vuelto</span>
             <strong className="text-lg">{formatPesos(change)}</strong>
+          </p>
+        ) : null}
+        {later.length > 0 ? (
+          <p className="flex items-center gap-2 rounded-xl bg-sunk px-3.5 py-2.5 text-[13px] font-semibold">
+            <Icon name="truck" size={18} />
+            Pendiente de entrega: {later.join(", ")}.
           </p>
         ) : null}
         <SalesReceipt sale={sale} />
