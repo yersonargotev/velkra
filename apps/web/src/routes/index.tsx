@@ -102,6 +102,10 @@ function HomeComponent() {
               <Icon name="bank" size={22} />
               Cuentas
             </Link>
+            <Link to="/compras" className={tile}>
+              <Icon name="inflow" size={22} />
+              Compras
+            </Link>
             <Link to="/movimientos/nuevo" className={tile}>
               <Icon name="transfer" size={22} />
               Movimiento

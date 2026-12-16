@@ -1,14 +1,17 @@
 /**
  * The Stock ledger: every Stock Count and Stock Adjustment, read from the
  * Business Events and folded in Device time into each Product's Stock.
- * Sales join the fold as movements, as Purchases will: a count applied after
- * them still adds what they moved since it was noted. A Sale takes known
- * Stock down, below zero too, and leaves an Uncounted Product unknown.
- * A Serialized Product's units in Stock keep their serials, as the count
- * that set its Stock recorded them, less the serials sold since.
+ * Sales and Purchases join the fold as movements: a count applied after them
+ * still adds what they moved since it was noted. A Sale takes known Stock
+ * down, below zero too, and a Purchase raises it; both leave an Uncounted
+ * Product unknown, but a Product first created in a Purchase starts with the
+ * Stock received. A Serialized Product's units in Stock keep their serials,
+ * as the count that set its Stock recorded them, plus the serials received
+ * and less the serials sold since.
  */
 import { isStoredSerials, listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
+import { PURCHASE_RECORDED, receivedUnits } from "../purchasing";
 import { SALE_RECORDED, soldUnits } from "../sales";
 
 export const STOCK_COUNT_RECORDED = "StockCountRecorded";
@@ -102,14 +105,14 @@ export type LedgerSource = {
   /** The Products whose units are identified by their serials. */
   serializedIds: Set<string>;
   counts: BusinessEvent[];
-  /** Confirmations, discards, adjustments, and Sales, oldest first in Device time. */
+  /** Confirmations, discards, adjustments, Sales, and Purchases, oldest first in Device time. */
   timeline: BusinessEvent[];
 };
 
 export async function readLedgerSource({
   events,
 }: Pick<Ports, "events">): Promise<LedgerSource> {
-  const [products, counts, confirmed, discarded, adjusted, sold] =
+  const [products, counts, confirmed, discarded, adjusted, sold, received] =
     await Promise.all([
       listProducts({ events }),
       events.ofType(STOCK_COUNT_RECORDED),
@@ -117,6 +120,7 @@ export async function readLedgerSource({
       events.ofType(STOCK_COUNT_LINE_DISCARDED),
       events.ofType(STOCK_ADJUSTED),
       events.ofType(SALE_RECORDED),
+      events.ofType(PURCHASE_RECORDED),
     ]);
   return {
     productIds: products.map((product) => product.id),
@@ -126,9 +130,13 @@ export async function readLedgerSource({
     counts,
     // Devices share no other clock. Counts are read first, so clock skew
     // cannot put a confirmation before the count it confirms.
-    timeline: [...confirmed, ...discarded, ...adjusted, ...sold].toSorted(
-      inDeviceTime,
-    ),
+    timeline: [
+      ...confirmed,
+      ...discarded,
+      ...adjusted,
+      ...sold,
+      ...received,
+    ].toSorted(inDeviceTime),
   };
 }
 
@@ -172,6 +180,30 @@ export function fold(source: LedgerSource, until?: Date) {
         if (product.quantity === null) product.movedWhileUncounted += quantity;
         else setQuantity(product, product.quantity - quantity, event);
       }
+    } else if (event.type === PURCHASE_RECORDED) {
+      // A movement: known Stock goes up. A Product first created in this
+      // Purchase, with nothing moved before, starts with the Stock received;
+      // any other Uncounted Product stays unknown until it is counted.
+      for (const { productId, quantity, serials, newProduct } of receivedUnits(
+        event,
+      )) {
+        const product = stock.get(productId);
+        if (!product) continue;
+        const bornHere =
+          newProduct &&
+          product.quantity === null &&
+          product.movements.length === 0;
+        product.movements.push({
+          at: event.deviceTime,
+          delta: quantity,
+          serials,
+        });
+        for (const serial of serials) product.serials.add(serial);
+        if (bornHere) setQuantity(product, quantity, event);
+        else if (product.quantity === null)
+          product.movedWhileUncounted += quantity;
+        else setQuantity(product, product.quantity + quantity, event);
+      }
     } else if (event.type === STOCK_ADJUSTED) {
       // A correction of recorded Stock, not a movement: a count noted before
       // it and applied after it replaces it.
@@ -193,14 +225,13 @@ export function fold(source: LedgerSource, until?: Date) {
         const quantity = line.counted + movedSince(product, line.notedAt);
         setQuantity(product, quantity, event);
         product.countedAt = line.notedAt;
-        const movedOut = new Set(
-          product.movements
-            .filter((movement) => movement.at > line.notedAt)
-            .flatMap((movement) => movement.serials),
-        );
-        product.serials = new Set(
-          line.serials.filter((serial) => !movedOut.has(serial)),
-        );
+        // The units counted, then the serials received and sold since.
+        product.serials = new Set(line.serials);
+        for (const movement of product.movements)
+          if (movement.at > line.notedAt)
+            for (const serial of movement.serials)
+              if (movement.delta > 0) product.serials.add(serial);
+              else product.serials.delete(serial);
         line.status = { state: "applied", stock: quantity };
       }
       count.confirmed = { by: event.userId, at: event.deviceTime };

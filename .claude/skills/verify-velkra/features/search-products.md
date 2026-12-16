@@ -32,6 +32,6 @@ Preconditions:
 
 ## Gotchas
 
-- Serials come from Stock Counts and Sales; Purchases (#42) will add those received. `Seriales vendidos` needs three characters, so a short query lists only Products.
+- Serials come from Stock Counts, Purchases, and Sales. `Seriales vendidos` needs three characters, so a short query lists only Products.
 - `db:seed-catalog` names its Products `<kind> <brand> M<n>` with the reference `VK-<n>`; its header documents the pattern. Use it only on a Store of the run's own.
 - `apps/web/e2e/search.e2e.ts` proves `search-scale` on every CI build: 5,000 Products, offline, with Chrome's CPU slowed 4×, timed on the phone's clock from the input to the frame that shows the results.
