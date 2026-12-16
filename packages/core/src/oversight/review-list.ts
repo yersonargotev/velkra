@@ -4,6 +4,7 @@
  */
 import { listAllUsers, listRevokedDevices } from "../access";
 import { type Expense, listExpenses } from "../cash";
+import { listProducts, type Product } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 
@@ -14,6 +15,7 @@ const REVIEW_ITEM_REVIEWED = "ReviewItemReviewed";
 export type ReviewFlag =
   | { reason: "ExpenseAboveThreshold"; threshold: Pesos }
   | { reason: "ExpenseVoidedBySeller"; voidReason: string }
+  | { reason: "ProductWithoutReferencePrice" }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -39,6 +41,8 @@ export type ReviewItem = {
   record: FlaggedRecord;
   /** The Expense the record is or voids; null for any other record. */
   expense: Expense | null;
+  /** The Product the record created; null for any other record. */
+  product: Product | null;
   /** Who marked the item reviewed, and when; null while it awaits her. */
   reviewed: { by: string; at: Date } | null;
 };
@@ -52,7 +56,9 @@ export type SetExpenseThresholdError =
 export type MarkReviewedError =
   | AdministratorOnly
   | { kind: "ReviewItemNotFound" }
-  | { kind: "AlreadyReviewed" };
+  | { kind: "AlreadyReviewed" }
+  /** A Product without a Reference Price leaves the list once she sets one. */
+  | { kind: "SetReferencePriceInstead" };
 
 type ExpenseThresholdSet = { amount: Pesos };
 type ReviewItemReviewed = { itemId: string };
@@ -98,18 +104,20 @@ export async function expenseThreshold({
  * Every flagged record, oldest first, reviewed or not:
  * - an Expense above the threshold in effect when it was recorded;
  * - a Seller's void of an Expense;
+ * - a Product without a Reference Price, until the Administrator sets one;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
  */
 export async function reviewList({
   events,
 }: Pick<Ports, "events">): Promise<ReviewItem[]> {
-  const [all, users, revokedDevices, expenses, limits, reviews] =
+  const [all, users, revokedDevices, expenses, products, limits, reviews] =
     await Promise.all([
       events.all(),
       listAllUsers({ events }),
       listRevokedDevices({ events }),
       listExpenses({ events }),
+      listProducts({ events }),
       thresholds(events),
       events.ofType(REVIEW_ITEM_REVIEWED),
     ]);
@@ -122,6 +130,8 @@ export async function reviewList({
     expenseOf.set(expense.id, expense);
     if (expense.voided) expenseOf.set(expense.voided.id, expense);
   }
+  // A Product's id is the id of the event that created it.
+  const productOf = new Map(products.map((product) => [product.id, product]));
   const reviewed = new Map<string, { by: string; at: Date }>();
   for (const event of reviews) {
     const { itemId } = reviewItemReviewed(event);
@@ -146,6 +156,7 @@ export async function reviewList({
         deviceId: event.deviceId,
       },
       expense: expenseOf.get(eventId) ?? null,
+      product: productOf.get(eventId) ?? null,
       reviewed: reviewed.get(id) ?? null,
     });
   };
@@ -161,6 +172,9 @@ export async function reviewList({
         voidReason: voided.reason,
       });
   }
+  for (const product of products)
+    if (product.referencePrice === null)
+      flag(product.id, { reason: "ProductWithoutReferencePrice" });
   for (const event of all) {
     const removedAt = usersById.get(event.userId)?.removedAt;
     if (removedAt && event.deviceTime >= removedAt)
@@ -193,6 +207,8 @@ export async function markReviewed(
   );
   if (!item) return { ok: false, error: { kind: "ReviewItemNotFound" } };
   if (item.reviewed) return { ok: false, error: { kind: "AlreadyReviewed" } };
+  if (item.flag.reason === "ProductWithoutReferencePrice")
+    return { ok: false, error: { kind: "SetReferencePriceInstead" } };
 
   const payload: ReviewItemReviewed = { itemId: item.id };
   await ports.events.append({

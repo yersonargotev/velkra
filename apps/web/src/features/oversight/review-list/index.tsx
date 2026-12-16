@@ -14,6 +14,7 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { reviewListCollection } from "../../../adapters/review-list-collection";
 import { currentActor } from "../../../adapters/session";
 import { usersCollection } from "../../../adapters/users-collection";
+import { ReferencePriceForm } from "../../catalog/set-reference-price";
 import { kindLabel } from "../activity-history/kinds";
 import { ExpenseThreshold } from "../expense-threshold";
 
@@ -21,6 +22,7 @@ const MESSAGES: Record<MarkReviewedError["kind"], string> = {
   AdministratorOnly: "Solo un Administrador puede hacerlo.",
   ReviewItemNotFound: "Eso ya no está en la lista.",
   AlreadyReviewed: "Ya estaba revisado.",
+  SetReferencePriceInstead: "Fija su precio de referencia.",
 };
 
 const alertClass =
@@ -41,6 +43,10 @@ const FLAGS: {
     headline: "Gasto anulado por un vendedor",
     detail: (flag) => `Motivo: ${flag.voidReason}`,
   },
+  ProductWithoutReferencePrice: {
+    headline: "Producto sin precio de referencia",
+    detail: () => "Fija su precio para venderlo.",
+  },
   RecordedAfterUserRemoved: {
     headline: "Registrado después de quitar al usuario",
     detail: (flag) => `Quitado el ${formatBogotaDateTime(flag.removedAt)}`,
@@ -59,9 +65,18 @@ function flagDetail<R extends ReviewFlag["reason"]>(
 }
 
 function summary(item: ReviewItem) {
-  const { expense, record } = item;
+  const { expense, product, record } = item;
   if (expense)
     return `Gasto · ${expense.category.name} · ${formatPesos(expense.amount)} · ${expense.description}`;
+  if (product)
+    return [
+      `Producto · ${product.details.name}`,
+      product.details.brand,
+      product.details.reference,
+      product.details.color,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return kindLabel(record.type);
 }
 
@@ -96,6 +111,7 @@ export function ReviewList({ onBack }: { onBack: () => void }) {
   const names = new Map(users.map((user) => [user.id, user.name]));
   const pending = items.filter((item) => !item.reviewed);
   const reviewed = items.filter((item) => item.reviewed);
+  const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -115,6 +131,11 @@ export function ReviewList({ onBack }: { onBack: () => void }) {
       </header>
 
       <div className="flex flex-1 flex-col gap-6 px-4 pt-1 pb-8">
+        {notice ? (
+          <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
+            {notice}
+          </output>
+        ) : null}
         <ExpenseThreshold />
 
         <section aria-labelledby="pending-title">
@@ -131,7 +152,7 @@ export function ReviewList({ onBack }: { onBack: () => void }) {
           ) : (
             <ul className="flex flex-col gap-1.5">
               {pending.map((item) => (
-                <Item key={item.id} item={item} />
+                <Item key={item.id} item={item} onNotice={setNotice} />
               ))}
             </ul>
           )}
@@ -164,9 +185,11 @@ export function ReviewList({ onBack }: { onBack: () => void }) {
 function Item({
   item,
   reviewerName,
+  onNotice,
 }: {
   item: ReviewItem;
   reviewerName?: string | undefined;
+  onNotice?: (notice: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
@@ -221,7 +244,19 @@ function Item({
           {error}
         </p>
       ) : null}
-      {reviewed ? null : (
+      {item.product && item.flag.reason === "ProductWithoutReferencePrice" ? (
+        // Setting the price resolves the item, which then leaves the list.
+        <div className="mt-2 ml-[46px]">
+          <ReferencePriceForm
+            product={item.product}
+            onSet={(price) =>
+              onNotice?.(
+                `Precio fijado · ${item.product?.details.name} · ${formatPesos(price)}`,
+              )
+            }
+          />
+        </div>
+      ) : reviewed ? null : (
         <button
           type="button"
           disabled={marking}

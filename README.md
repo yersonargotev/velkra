@@ -79,6 +79,10 @@ Events that reached the Store before then read **Sincronización sin confirmar**
 
 Any User records a Customer under **Clientes** with a name, a phone number, and Data Consent, which the Customer gives after reading the privacy text the screen shows ([privacy-notice.ts](./apps/web/src/features/customers/record-customer/privacy-notice.ts), to be replaced with the Store adviser's wording). Address and identity document are optional. Edits are change events, so each Customer shows its change history. On a Customer's request, an Administrator anonymizes them: their personal data is erased from every event on each Device as it syncs, while the Customer and their Sales remain ([ADR 0004](./docs/adr/0004-anonymization-redacts-personal-data-in-place.md)).
 
+## Catalog
+
+Any User creates Products under **Productos**: a name, which is all a Product needs, plus brand, reference, color, a Category and the attributes it suggests, and one photo compressed on the Device. **Duplicar** opens the same form filled in for another color or size. Edits and photo changes are change events, so each Product shows its change history. The Administrator alone sets or changes a Reference Price and overrides whether a Product is Serialized; a Product without a price stays in her **Revisión**, where she prices it inline. Under **Productos** → **Categorías** she manages Categories: their suggested attributes and whether their Products are Serialized by default. A new Product is an Uncounted Product: its Stock is unknown, never zero.
+
 ## Cash Movements
 
 Any User records an Expense under **Gasto**. The Administrator alone records the other Cash Movements under **Movimiento**: Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers (from one payment method to another), and Other Income, each with one payment method and an optional evidence photo. Tapping one on Home opens it, and the User who recorded it voids it with a reason; the void is recorded beside it. A photo is compressed on the Device to a JPEG of at most 1280 pixels and kept as its own Business Event, so lists never load photos ([photos](./packages/core/src/photos/index.ts)).

@@ -1,6 +1,6 @@
 # Review List
 
-The Administrator's `Revisión` screen lists records flagged for her attention: Expenses above her Expense threshold, Expenses a Seller voided, and anything a removed User or a revoked Device recorded after the removal or revocation, before that Device synced it. She marks each item reviewed; the record never changes. Sellers never see the screen. The list is derived from the Device's Business Events, so it works offline and fills in as Devices sync.
+The Administrator's `Revisión` screen lists records flagged for her attention: Expenses above her Expense threshold, Expenses a Seller voided, Products without a Reference Price, and anything a removed User or a revoked Device recorded after the removal or revocation, before that Device synced it. She marks each item reviewed; the record never changes. Sellers never see the screen. The list is derived from the Device's Business Events, so it works offline and fills in as Devices sync.
 
 ## Sub-features
 
@@ -10,6 +10,7 @@ The Administrator's `Revisión` screen lists records flagged for her attention: 
 - `review-seller-void` a Seller's void of her Expense is listed as `Gasto anulado por un vendedor` with `Motivo: <reason>`. An Administrator's own void is not listed.
 - `review-removed-user` an Expense a removed User recorded after the removal, on a Device that had not synced it, is listed as `Registrado después de quitar al usuario` with the User's name.
 - `review-revoked-device` an Expense a revoked Device recorded after its revocation, sent at its last sync, is listed as `Registrado en un teléfono desvinculado` with `Teléfono <prefix> · desvinculado el <Bogota time>`.
+- `review-unpriced-product` a Product without a Reference Price is listed as `Producto sin precio de referencia` with `Producto · <name> · <brand> · <reference> · <color>` and an inline `Precio de referencia de <name>` with `Fijar precio`. Setting the price reads `Precio fijado · <name> · $ <amount>` and removes the item; it never goes to `Revisados`.
 - `review-mark` `Marcar revisado` moves an item to `Revisados` with `Revisado por <name> · <Bogota time>`; the Expense on Home is unchanged.
 - `review-persist` the list, the threshold, and reviewed marks survive a reload, offline included.
 
@@ -32,6 +33,7 @@ Preconditions:
 - **Void.** As Beto, void `Agua` with the reason `Repetido` as in [Void an Expense](./void-expense.md).
 - **List.** Switch to Marta. The tile reads `Revisión 2 por revisar`. Open it: `Por revisar` lists `Gasto sobre el tope` with `Nevera` and `Tope: $ 300.000`, and `Gasto anulado por un vendedor` with `Agua` and `Motivo: Repetido`, each with `Beto · <Bogota time>`.
 - **Mark.** On the `Nevera` item, click `Marcar revisado`. It moves to the region `Revisados` with `Revisado por Marta · <Bogota time>`; the header reads `1 por revisar`. Back on Home, `Nevera` still shows `− $ 450.000` and no `Anulado`.
+- **Unpriced Product.** Create a Product without a price as in [Create and duplicate a Product](./record-product.md). `Revisión` lists it under `Por revisar` as `Producto sin precio de referencia`, with no `Marcar revisado`. Fill `getByLabel('Precio de referencia de <name>')` with `1450000` and click `Fijar precio`: the status reads `Precio fijado · <name> · $ 1.450.000` and the item leaves the list; the Product on `Productos` shows `$ 1.450.000`.
 - **Persist.** Still offline, `reload`, unlock as Marta, and reopen `Revisión`: the threshold text, both items, and the reviewed mark are unchanged.
 - **Removed User.** With sync: unlock Beto on B, put B offline, remove Beto on A as in [Manage Users](./manage-users.md), then record an Expense on B (its session is still open). Put B online. Within 30 seconds A's `Revisión` lists that Expense as `Registrado después de quitar al usuario` with `Beto`; an Expense B recorded before the removal is not listed.
 - **Revoked Device.** With sync: put B offline, revoke B on A as in [Manage Devices](./manage-devices.md), then record an Expense on B. Put B online: B shows `Este teléfono fue desvinculado`, and within 30 seconds A's `Revisión` lists that Expense as `Registrado en un teléfono desvinculado` with `Teléfono B`.
@@ -43,4 +45,5 @@ Preconditions:
 - Flags compare Device times: what a removed User or revoked Device recorded at or after the removal or revocation is flagged. A record made before it is kept and not flagged, even when it arrives later.
 - A revocation reaches other Devices as a Business Event the Administrator's Device records once the API confirms it, so other Devices learn of it at their next sync.
 - Marking reviewed records a new Business Event; the flagged record is never changed.
+- A Product without a price is resolved only by setting its price; the tile count includes it until then.
 - `apps/web/e2e/review-list.e2e.ts` drives `review-threshold`, `review-above-threshold`, `review-seller-void`, and `review-mark`; `apps/web/e2e/revocation.e2e.ts` drives `review-removed-user` and `review-revoked-device` on every CI build.

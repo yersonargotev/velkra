@@ -18,6 +18,8 @@ const PATHS = {
   check: "M5 13l4 4L19 7",
   inflow: "M12 3v12M7 10l5 5 5-5M4 21h16",
   transfer: "M4 8h15l-4-4M20 16H5l4 4",
+  box: "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
 } as const;
 
 /** A decorative stroke icon from the Variant A prototype. */

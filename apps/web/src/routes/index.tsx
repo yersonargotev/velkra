@@ -61,6 +61,10 @@ function HomeComponent() {
           <Icon name="customer" size={22} />
           Clientes
         </Link>
+        <Link to="/productos" className={tile}>
+          <Icon name="box" size={22} />
+          Productos
+        </Link>
         {isAdministrator ? (
           <>
             <Link to="/nuevo-telefono" className={tile}>

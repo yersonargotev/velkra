@@ -1,0 +1,162 @@
+import { useLiveQuery } from "@tanstack/react-db";
+
+import type { Product } from "@velkra/core/catalog";
+import { Icon } from "@velkra/ui/components/icon";
+import { formatPesos } from "@velkra/ui/lib/format";
+
+import {
+  productsCollection,
+  stockCollection,
+} from "../../../adapters/products-collection";
+import { useSession } from "../../../adapters/session";
+
+const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
+
+/** Brand, reference, and color, as one line. */
+function identityLine(product: Product) {
+  const { brand, reference, color } = product.details;
+  return [brand, reference, color].filter(Boolean).join(" · ");
+}
+
+/** A Product's Stock, as a badge: an Uncounted Product reads "Sin contar", never zero. */
+export function StockBadge({
+  quantity,
+}: {
+  quantity: number | null | undefined;
+}) {
+  if (quantity === null || quantity === undefined)
+    return <span className={`${badge} bg-sunk text-quiet`}>Sin contar</span>;
+  return (
+    <span className={`${badge} bg-sunk text-quiet`}>{quantity} en Stock</span>
+  );
+}
+
+/** Its Reference Price, or "Sin precio" until the Administrator sets it. */
+export function PriceBadge({ price }: { price: number | null }) {
+  if (price === null)
+    return <span className={`${badge} bg-bad-soft text-bad`}>Sin precio</span>;
+  return <span className={`${badge} bg-sunk`}>{formatPesos(price)}</span>;
+}
+
+/**
+ * The Products screen: every Product this Device knows, by name, with its
+ * Stock and Reference Price. The Administrator also reaches the Categories.
+ */
+export function ProductList({
+  notice,
+  onBack,
+  onNew,
+  onOpen,
+  onCategories,
+}: {
+  notice: string | undefined;
+  onBack: () => void;
+  onNew: () => void;
+  onOpen: (productId: string) => void;
+  onCategories: () => void;
+}) {
+  const { data: products, isReady } = useLiveQuery((q) =>
+    q.from({ product: productsCollection }),
+  );
+  const { data: stock } = useLiveQuery((q) =>
+    q.from({ stock: stockCollection }),
+  );
+  const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
+  const sorted = products.toSorted((a, b) =>
+    a.details.name.localeCompare(b.details.name, "es"),
+  );
+  const session = useSession();
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 pt-0.5 pb-2">
+        <button
+          type="button"
+          aria-label="Volver"
+          className="inline-flex size-11 items-center justify-center rounded-xl text-ink"
+          onClick={onBack}
+        >
+          <Icon name="back" />
+        </button>
+        <div className="text-center">
+          <h1 className="text-base font-bold">Productos</h1>
+          <p className="text-xs text-quiet">
+            {products.length === 1
+              ? "1 producto"
+              : `${products.length} productos`}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-4 px-4 pt-1 pb-8">
+        {notice ? (
+          <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
+            {notice}
+          </output>
+        ) : null}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-brand px-[18px] text-[15px] font-semibold text-white"
+            onClick={onNew}
+          >
+            Nuevo producto
+          </button>
+          {session?.actor.role === "administrator" ? (
+            <button
+              type="button"
+              className="inline-flex min-h-12 flex-none items-center justify-center rounded-xl bg-surface px-4 text-[14px] font-semibold shadow-[0_0_0_1px_var(--color-line)]"
+              onClick={onCategories}
+            >
+              Categorías
+            </button>
+          ) : null}
+        </div>
+
+        <section aria-labelledby="catalog-title">
+          <h2
+            id="catalog-title"
+            className="mb-2 text-[13px] font-semibold text-quiet"
+          >
+            Catálogo
+          </h2>
+          {isReady && sorted.length === 0 ? (
+            <p className="px-3 py-5 text-center text-[13px] leading-[1.45] text-quiet">
+              Aún no hay productos.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {sorted.map((product) => (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-surface px-3 py-[11px] text-left shadow-[0_0_0_1px_var(--color-line)]"
+                    onClick={() => onOpen(product.id)}
+                  >
+                    <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
+                      <Icon name="box" size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate text-sm">
+                        {product.details.name}
+                      </strong>
+                      <span className="block truncate text-xs text-quiet">
+                        {[product.category?.name, identityLine(product)]
+                          .filter(Boolean)
+                          .join(" · ") || "Sin marca, referencia ni color"}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        <StockBadge quantity={quantities.get(product.id)} />
+                        <PriceBadge price={product.referencePrice} />
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
