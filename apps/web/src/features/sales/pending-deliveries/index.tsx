@@ -1,11 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import {
-  receiptNumber,
-  recordDelivery,
-  type RecordDeliveryError,
-} from "@velkra/core/sales";
+import { receiptNumber } from "@velkra/core/receipts";
+import { recordDelivery, type RecordDeliveryError } from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDate, formatBogotaDateTime } from "@velkra/ui/lib/format";
 

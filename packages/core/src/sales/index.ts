@@ -17,10 +17,23 @@ export {
 } from "./deliveries";
 export {
   beyondDiscountLimit,
+  discountAuthorization,
+  type DiscountBeyondLimit,
   discountLimit,
   setDiscountLimit,
   type SetDiscountLimitError,
 } from "./discount-limit";
+export {
+  checkPayments,
+  type CheckedPayments,
+  isStoredPayment,
+  namedPayment,
+  type PaymentError,
+  type SalePayment,
+  type SalePaymentInput,
+  storePayments,
+  type StoredPayment,
+} from "./payments";
 export {
   addFiscalDocumentReference,
   type AddFiscalDocumentReferenceError,
@@ -30,7 +43,6 @@ export {
   FISCAL_DOCUMENT_REFERENCE_MAX,
   type FiscalDocumentReferenceInput,
   listSales,
-  receiptNumber,
   recordSale,
   type RecordSaleError,
   type RecordSaleResult,
@@ -39,8 +51,6 @@ export {
   type SaleInput,
   type SaleLine,
   type SaleLineInput,
-  type SalePayment,
-  type SalePaymentInput,
   saleTotal,
   type SerialSoldTwice,
   serialsSoldTwice,

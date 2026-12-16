@@ -24,7 +24,6 @@ export function SalesReceipt({ sale }: { sale: Sale }) {
   const { data: products } = useLiveQuery((q) =>
     q.from({ product: productsCollection }),
   );
-  const [notice, setNotice] = useState<string | null>(null);
   const number = salesReceiptNumber(sale);
   const names = new Map(
     products.map((product) => [product.id, product.details.name]),
@@ -34,19 +33,40 @@ export function SalesReceipt({ sale }: { sale: Sale }) {
     number,
     (productId) => names.get(productId) ?? "Producto",
   );
+  return (
+    <ReceiptDocument
+      label={`Recibo de venta ${number}`}
+      name={`Recibo ${number}`}
+      rows={rows}
+    />
+  );
+}
+
+/**
+ * A non-fiscal receipt, Sales Receipt or Installment Receipt, shown as it
+ * prints at 58 mm through the phone's print service, or shared as a PDF
+ * named `name`, offline too. Only one is on screen at a time.
+ */
+export function ReceiptDocument({
+  label,
+  name,
+  rows,
+}: {
+  /** The region's accessible name, as "Recibo de venta A-000001". */
+  label: string;
+  /** The PDF's name, as "Recibo A-000001". */
+  name: string;
+  rows: ReceiptRow[];
+}) {
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function share() {
-    const shared = await shareFile(receiptPdf(`Recibo ${number}`, rows));
-    setNotice(
-      shared === "downloaded" ? `PDF descargado · Recibo ${number}` : null,
-    );
+    const shared = await shareFile(receiptPdf(name, rows));
+    setNotice(shared === "downloaded" ? `PDF descargado · ${name}` : null);
   }
 
   return (
-    <section
-      aria-label={`Recibo de venta ${number}`}
-      className="flex flex-col gap-3"
-    >
+    <section aria-label={label} className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"

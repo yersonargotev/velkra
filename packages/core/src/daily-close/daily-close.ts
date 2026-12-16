@@ -1,9 +1,9 @@
 /**
  * The Daily Close: on the Register Device, a User reconciles everything the
  * Register received since the previous close, possibly over several days.
- * Each record that moves money through the Register (Sales, Expenses, the
- * Administrator's Cash Movements, their voids, and Supplier Payments from
- * the Register) belongs to exactly one
+ * Each record that moves money through the Register (Sales, Installments,
+ * Expenses, the Administrator's Cash Movements, their voids, and Supplier
+ * Payments from the Register) belongs to exactly one
  * close: the first confirmed after it reached the Register Device. A
  * confirmed close never changes; a record that syncs after it lands in the
  * next one, marked with its original date.
@@ -21,6 +21,7 @@ import {
   type PaymentMethod,
 } from "../cash";
 import type { Actor, BusinessEvent, Ports } from "../events";
+import { listLayaways } from "../layaways";
 import { isPesos } from "../money";
 import { listSupplierPayments } from "../purchasing";
 import { listSales } from "../sales";
@@ -28,15 +29,16 @@ import { listSales } from "../sales";
 const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
 /**
- * Where a record's money comes from: Sales, Expenses, Supplier Payments, or
- * another kind of Cash Movement.
+ * Where a record's money comes from: Sales, Installments on Layaways,
+ * Expenses, Supplier Payments, or another kind of Cash Movement.
  */
 export type RegisterSource =
-  "sales" | "expenses" | "supplierPayments" | CashMovementKind;
+  "sales" | "installments" | "expenses" | "supplierPayments" | CashMovementKind;
 
 /** The order sources are listed in, per payment method. */
 const REGISTER_SOURCES: readonly RegisterSource[] = [
   "sales",
+  "installments",
   "expenses",
   "supplierPayments",
   ...CASH_MOVEMENT_KINDS,
@@ -72,6 +74,8 @@ export type CloseDate = {
   saleCount: number;
   /** What that date's Sales add up to. */
   sales: number;
+  /** What that date's Installments add up to. */
+  installments: number;
   /** The net of that date's Expenses and Cash Movements, all payment methods. */
   movements: number;
 };
@@ -208,12 +212,14 @@ function key(method: "cash" | PaymentMethod | Named) {
 
 /** Every record that moves money through the Register, oldest first. */
 async function registerEntries(ports: Pick<Ports, "events">) {
-  const [sales, expenses, movements, supplierPayments] = await Promise.all([
-    listSales(ports),
-    listExpenses(ports),
-    listCashMovements(ports),
-    listSupplierPayments(ports),
-  ]);
+  const [sales, layaways, expenses, movements, supplierPayments] =
+    await Promise.all([
+      listSales(ports),
+      listLayaways(ports),
+      listExpenses(ports),
+      listCashMovements(ports),
+      listSupplierPayments(ports),
+    ]);
   const entries: (RegisterEntry & { sale?: (typeof sales)[number] })[] = [];
   const entry = (
     id: string,
@@ -231,6 +237,15 @@ async function registerEntries(ports: Pick<Ports, "events">) {
       ),
       sale,
     });
+  for (const installment of layaways.flatMap((l) => l.installments))
+    entries.push(
+      entry(
+        installment.id,
+        "installments",
+        installment.recordedAt,
+        installment.payments.map(({ method, amount }) => ({ method, amount })),
+      ),
+    );
   for (const expense of expenses) {
     const { paidWith: method, amount } = expense;
     entries.push(
@@ -330,6 +345,7 @@ function period(
       date,
       saleCount: 0,
       sales: 0,
+      installments: 0,
       movements: 0,
     };
     dates.set(date, day);
@@ -339,6 +355,7 @@ function period(
       if (line) line.amount += amount;
       else totals.sources.push({ source, amount });
       if (source === "sales") day.sales += amount;
+      else if (source === "installments") day.installments += amount;
       else day.movements += amount;
     }
     if (sale) {

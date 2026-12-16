@@ -15,13 +15,13 @@ import { createProduct, type NewProductInput } from "@velkra/core/catalog";
 import type { Actor, Ports } from "@velkra/core/events";
 import { activityHistory } from "@velkra/core/oversight";
 import { readPhoto } from "@velkra/core/photos";
+import { receiptNumber } from "@velkra/core/receipts";
 import {
   addFiscalDocumentReference,
   type AddFiscalDocumentReferenceError,
   discountLimit,
   discountPercent,
   listSales,
-  receiptNumber,
   recordSale,
   type RecordSaleError,
   type SaleInput,
