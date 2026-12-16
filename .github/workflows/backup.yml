@@ -35,7 +35,13 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: sudo apt-get update && sudo apt-get install -y age
+      # age 1.4, which encrypts for post-quantum (age1pq1…) keys; Ubuntu's is older.
+      - name: Install age
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
       - name: Mint a read-only database token for one hour
         env:
           TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
