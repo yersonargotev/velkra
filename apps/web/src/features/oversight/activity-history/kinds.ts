@@ -35,6 +35,7 @@ const KINDS: Record<string, string> = {
   SaleRecorded: "Venta registrada",
   DiscountLimitSet: "Tope de descuento fijado",
   FiscalDocumentReferenceAdded: "Documento fiscal anotado",
+  DeliveryRecorded: "Entrega registrada",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */

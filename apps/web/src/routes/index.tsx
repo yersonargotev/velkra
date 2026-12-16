@@ -74,6 +74,10 @@ function HomeComponent() {
           <Icon name="clip" size={22} />
           Contar
         </Link>
+        <Link to="/entregas" className={tile}>
+          <Icon name="truck" size={22} />
+          Entregas
+        </Link>
         {isAdministrator ? (
           <>
             <Link to="/nuevo-telefono" className={tile}>

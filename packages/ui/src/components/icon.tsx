@@ -30,6 +30,8 @@ const PATHS = {
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
   printer: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
   share: "M4 12v8h16v-8M12 3v12M7 8l5-5 5 5",
+  truck:
+    "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
 } as const;
 
 /** A decorative stroke icon from the Variant A prototype. */
