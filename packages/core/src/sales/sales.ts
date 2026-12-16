@@ -2,7 +2,8 @@
  * Sales: a Seller or the Administrator records the Sale Lines agreed with the
  * Customer, each at its agreed unit price beside the Product's Reference
  * Price, and the payments that settle it exactly, in cash and any Transfer
- * Accounts. Stock never blocks a Sale: it only moves Stock (see stock).
+ * Accounts; a Layaway paid in full becomes a Sale its Installments paid.
+ * Stock never blocks a Sale: it only moves Stock (see stock).
  */
 import { accountsById, isRecord } from "../cash";
 import {
@@ -86,7 +87,13 @@ export type Sale = {
   /** The Customer who bought it; null for a walk-in Sale. */
   customerId: string | null;
   lines: SaleLine[];
+  /** None for a Sale from a Layaway, which its Installments paid. */
   payments: SalePayment[];
+  /**
+   * The Layaway converted into this Sale, whose Installments paid it, so it
+   * brings no money into the Register; null for any other Sale.
+   */
+  layawayId: string | null;
   /** What the lines add up to, which the payments equal. */
   total: Pesos;
   /**
@@ -129,6 +136,33 @@ export type RecordSaleError =
   /** The payments must exactly equal the total: no Sale is left partly paid. */
   | { kind: "PaymentsDoNotMatchTotal"; total: Pesos; paid: Pesos };
 
+/** A Layaway paid in full, as the Sale it becomes. */
+export type LayawaySaleInput = {
+  layawayId: string;
+  customerId: string;
+  lines: {
+    productId: string;
+    quantity: number;
+    /** The Reference Price the Layaway held its price beside. */
+    referencePrice: Pesos;
+    /** The Layaway's held price. */
+    unitPrice: Pesos;
+    /** A Serialized Product's serial for each unit; none for any other. */
+    serials?: readonly string[];
+    /** Paid already, handed over later. */
+    pendingDelivery?: boolean;
+  }[];
+};
+
+/** Why the serials typed for a Sale's units are refused. */
+type SaleSerialError =
+  | { kind: "SerialRequired"; productId: string }
+  | UnitSerialsError
+  | { kind: "SerialAlreadySold"; serial: string };
+
+export type RecordLayawaySaleError =
+  { kind: "ProductNotFound" } | SaleSerialError;
+
 export type RecordSaleResult =
   { ok: true; sale: Sale } | { ok: false; error: RecordSaleError };
 
@@ -149,6 +183,8 @@ type SaleRecorded = {
   lines: SaleLinePayload[];
   payments: StoredPayment[];
   receiptSeq: number;
+  /** Only on a Sale from a Layaway. */
+  layawayId?: string;
 };
 type FiscalDocumentReferenceAdded = { saleId: string; reference: string };
 
@@ -207,30 +243,13 @@ export async function recordSale(
     )
   )
     return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
-  const [products, accounts, sales, purchases] = await Promise.all([
+  const [products, accounts, serialsOf, costs] = await Promise.all([
     listProducts(ports),
     accountsById(ports),
-    ports.events.ofType(SALE_RECORDED),
-    listPurchases(ports),
+    serialChecker(ports),
+    productCosts(ports),
   ]);
   const byId = new Map(products.map((p) => [p.id, p]));
-  const sold = new Set(
-    sales.flatMap((event) =>
-      saleRecorded(event).lines.flatMap((line) =>
-        line.serials.map((serial) => unitKey(line.productId, serial)),
-      ),
-    ),
-  );
-  // Each line's Product Cost is fixed as the Sale is recorded.
-  const costLine = lineCoster(
-    purchases,
-    sales.map((event) => ({
-      at: event.deviceTime,
-      id: event.id,
-      lines: saleRecorded(event).lines,
-    })),
-  );
-  const inSale = new Set<string>();
   const saleLines: SaleLinePayload[] = [];
   for (const line of lines) {
     const { productId, quantity, unitPrice } = line;
@@ -241,19 +260,9 @@ export async function recordSale(
     const { referencePrice } = product;
     if (referencePrice === null)
       return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
-    const checked = unitSerials(product, quantity, line.serials);
+    const checked = serialsOf(product, quantity, line.serials);
     if (!checked.ok) return checked;
     const { serials } = checked;
-    if (product.serialized && serials.length < quantity)
-      return { ok: false, error: { kind: "SerialRequired", productId } };
-    for (const serial of serials) {
-      const key = unitKey(productId, serial);
-      if (inSale.has(key))
-        return { ok: false, error: { kind: "SerialRepeated", serial } };
-      if (sold.has(key))
-        return { ok: false, error: { kind: "SerialAlreadySold", serial } };
-      inSale.add(key);
-    }
     saleLines.push({
       productId,
       quantity,
@@ -261,7 +270,7 @@ export async function recordSale(
       unitPrice,
       serials,
       pendingDelivery: line.pendingDelivery === true,
-      cost: costLine({ productId, quantity, serials }),
+      cost: costs.costLine({ productId, quantity, serials }),
     });
   }
   const customerId = input.customerId ?? null;
@@ -306,9 +315,129 @@ export async function recordSale(
     deviceTime: ports.clock.now(),
     authorization: approved.authorization,
   });
+  return { ok: true, sale: toSale(event, accounts, null, costs.completed) };
+}
+
+/**
+ * Records the Sale a Layaway paid in full becomes, at its held prices, with
+ * no payments: its Installments paid it, so it brings no money into the
+ * Register. Stock never refuses it, but each unit of a Serialized Product
+ * needs its serial, as in any Sale. The layaways domain checks the Layaway.
+ */
+export async function recordLayawaySale(
+  ports: Ports,
+  actor: Actor,
+  input: LayawaySaleInput,
+): Promise<
+  { ok: true; sale: Sale } | { ok: false; error: RecordLayawaySaleError }
+> {
+  const [products, accounts, serialsOf, costs] = await Promise.all([
+    listProducts(ports),
+    accountsById(ports),
+    serialChecker(ports),
+    productCosts(ports),
+  ]);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const lines: SaleLinePayload[] = [];
+  for (const line of input.lines) {
+    const { productId, quantity, referencePrice, unitPrice } = line;
+    const product = byId.get(productId);
+    if (!product) return { ok: false, error: { kind: "ProductNotFound" } };
+    const checked = serialsOf(product, quantity, line.serials);
+    if (!checked.ok) return checked;
+    lines.push({
+      productId,
+      quantity,
+      referencePrice,
+      unitPrice,
+      serials: checked.serials,
+      pendingDelivery: line.pendingDelivery === true,
+      cost: costs.costLine({
+        productId,
+        quantity,
+        serials: checked.serials,
+      }),
+    });
+  }
+  const payload: SaleRecorded = {
+    customerId: input.customerId,
+    lines,
+    payments: [],
+    receiptSeq: await nextReceiptSeq(ports, actor.deviceId),
+    layawayId: input.layawayId,
+  };
+  const event = await ports.events.append({
+    id: ports.ids.next(),
+    type: SALE_RECORDED,
+    domain: "sales",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true, sale: toSale(event, accounts, null, costs.completed) };
+}
+
+/**
+ * Fixes the Product Cost of a new Sale's lines, one line after another, from
+ * the Purchases and Sales this Device knows; `completed` reads the costs of
+ * Purchases completed since.
+ */
+async function productCosts(ports: Pick<Ports, "events">) {
+  const [purchases, sales] = await Promise.all([
+    listPurchases(ports),
+    ports.events.ofType(SALE_RECORDED),
+  ]);
   return {
-    ok: true,
-    sale: toSale(event, accounts, null, purchaseCosts(purchases)),
+    costLine: lineCoster(
+      purchases,
+      sales.map((event) => ({
+        at: event.deviceTime,
+        id: event.id,
+        lines: saleRecorded(event).lines,
+      })),
+    ),
+    completed: purchaseCosts(purchases),
+  };
+}
+
+/**
+ * Checks the serials typed for one Sale's units, one line after another: a
+ * Serialized Product's units each need one, none repeats within the Sale, and
+ * none was sold by a Sale this Device knows.
+ */
+async function serialChecker(ports: Pick<Ports, "events">) {
+  const sold = new Set(
+    (await ports.events.ofType(SALE_RECORDED)).flatMap((event) =>
+      saleRecorded(event).lines.flatMap((line) =>
+        line.serials.map((serial) => unitKey(line.productId, serial)),
+      ),
+    ),
+  );
+  const inSale = new Set<string>();
+  return (
+    product: { id: string; serialized: boolean },
+    quantity: number,
+    typed: readonly string[] | undefined,
+  ):
+    { ok: true; serials: string[] } | { ok: false; error: SaleSerialError } => {
+    const checked = unitSerials(product, quantity, typed);
+    if (!checked.ok) return checked;
+    const { serials } = checked;
+    const productId = product.id;
+    if (product.serialized && serials.length < quantity)
+      return { ok: false, error: { kind: "SerialRequired", productId } };
+    for (const serial of serials) {
+      const key = unitKey(productId, serial);
+      if (inSale.has(key))
+        return { ok: false, error: { kind: "SerialRepeated", serial } };
+      if (sold.has(key))
+        return { ok: false, error: { kind: "SerialAlreadySold", serial } };
+      inSale.add(key);
+    }
+    return { ok: true, serials };
   };
 }
 
@@ -473,7 +602,8 @@ function toSale(
   fiscalDocumentReference: string | null,
   costs: PurchaseCosts,
 ): Sale {
-  const { customerId, lines, payments, receiptSeq } = saleRecorded(event);
+  const { customerId, lines, payments, receiptSeq, layawayId } =
+    saleRecorded(event);
   return {
     id: event.id,
     customerId,
@@ -484,6 +614,7 @@ function toSale(
     payments: payments.map((payment) =>
       namedPayment(payment, accounts, event.id),
     ),
+    layawayId,
     total: pesos(saleTotal(lines)),
     receiptSeq,
     fiscalDocumentReference,
@@ -518,6 +649,7 @@ type StoredSale = {
   lines: (Omit<SaleLine, "productCost"> & { cost: StoredCost | null })[];
   payments: StoredPayment[];
   receiptSeq: number;
+  layawayId: string | null;
 };
 
 function saleRecorded(event: BusinessEvent): StoredSale {
@@ -531,7 +663,8 @@ function saleRecorded(event: BusinessEvent): StoredSale {
     payload.lines.every(isLine) &&
     Array.isArray(payload.payments) &&
     payload.payments.every(isStoredPayment) &&
-    Number.isSafeInteger(payload.receiptSeq)
+    Number.isSafeInteger(payload.receiptSeq) &&
+    (payload.layawayId === undefined || typeof payload.layawayId === "string")
   )
     return {
       customerId: payload.customerId ?? null,
@@ -560,6 +693,7 @@ function saleRecorded(event: BusinessEvent): StoredSale {
         evidencePhotoId,
       })),
       receiptSeq: Number(payload.receiptSeq),
+      layawayId: payload.layawayId ?? null,
     };
   throw new Error(`Business Event ${event.id} is not a valid Sale.`);
 }

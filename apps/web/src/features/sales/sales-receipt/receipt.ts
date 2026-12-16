@@ -80,6 +80,16 @@ export function receiptRows(
       left: methodName(method),
       right: formatPesos(amount),
     })),
+    // A converted Layaway's Installments paid it, each with its own receipt.
+    ...(sale.layawayId
+      ? [
+          {
+            kind: "pair",
+            left: "Abonos del separado",
+            right: formatPesos(sale.total),
+          } as const,
+        ]
+      : []),
     ...(discounted > 0
       ? [
           {

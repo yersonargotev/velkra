@@ -53,7 +53,7 @@ _Avoid_: Store credit, return
 ### Layaways
 
 **Layaway**:
-An agreement locally called a "separado" that holds agreed prices for one or more products for a set period while the Customer pays Installments; it reserves no Stock, and the products are received only after full payment.
+An agreement locally called a "separado" that holds agreed prices for one or more products for a set period while the Customer pays Installments; it reserves no Stock, and the products are received only after full payment, when it converts into a Sale its Installments paid and is Completed. Money paid beyond its total, as a Product Change to a cheaper product leaves, is a pending Refund.
 _Avoid_: Credit Sale, reservation, installment sale
 
 **Layaway Line**:
@@ -201,7 +201,7 @@ A Cash Movement in which the store owner puts her own money into the business.
 _Avoid_: Sale, loan
 
 **Supplier Payment**:
-A payment to a Supplier toward exactly one Payable or as a Supplier Advance, never exceeding the Payable's balance. It is a Cash Movement when made from the Register; when paid outside the Register it lowers the Payable, records who paid, and stays out of the Daily Close.
+A payment to a Supplier toward exactly one Payable or as a Supplier Advance. It never takes the Payable below zero: what it pays beyond the balance is held as a Supplier Advance. It is a Cash Movement when made from the Register; when paid outside the Register it lowers the Payable, records who paid, and stays out of the Daily Close.
 _Avoid_: Expense, Purchase
 
 **Internal Transfer**:
@@ -247,7 +247,7 @@ Products received from a Supplier in one delivery, recorded when they physically
 _Avoid_: Purchase order, Stock entry, expense
 
 **Supplier Advance**:
-A Supplier Payment made before the products arrive, held for that Supplier and applied as payment to the Purchase that later receives them.
+A Supplier Payment made before the products arrive, or the part of one beyond its Payable's balance, held for that Supplier and applied as payment to the Purchase that later receives them.
 _Avoid_: Deposit, Supplier credit, Expense
 
 **Supplier Return**:

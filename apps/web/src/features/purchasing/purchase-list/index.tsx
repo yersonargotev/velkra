@@ -22,12 +22,14 @@ export function PurchaseList({
   onBack,
   onReceive,
   onSuppliers,
+  onPayables,
   onOpen,
 }: {
   notice: string | undefined;
   onBack: () => void;
   onReceive: () => void;
   onSuppliers: () => void;
+  onPayables: () => void;
   onOpen: (purchaseId: string) => void;
 }) {
   const { data: purchases, isReady } = useLiveQuery((q) =>
@@ -69,7 +71,7 @@ export function PurchaseList({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-3 text-[15px] font-semibold text-white"
+            className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-3 text-[15px] font-semibold text-white"
             onClick={onReceive}
           >
             <Icon name="inflow" size={18} />
@@ -81,6 +83,13 @@ export function PurchaseList({
             onClick={onSuppliers}
           >
             Proveedores
+          </button>
+          <button
+            type="button"
+            className="min-h-12 rounded-xl bg-surface px-3 text-[15px] font-semibold shadow-[0_0_0_1px_var(--color-line)]"
+            onClick={onPayables}
+          >
+            Por pagar
           </button>
         </div>
 

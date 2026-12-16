@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { createProduct, type NewProductInput } from "@velkra/core/catalog";
 import type { Ports } from "@velkra/core/events";
+import type { Pesos } from "@velkra/core/money";
 import {
   completePurchaseCosts,
   recordPurchase,
@@ -11,6 +12,7 @@ import {
 import {
   estimatedMargin,
   listSales,
+  recordLayawaySale,
   recordSale,
   type SaleLineInput,
 } from "@velkra/core/sales";
@@ -424,6 +426,28 @@ describe("Product Cost", () => {
     });
     expect(await productCostOf(ports, sale)).toBe(150_000);
   });
+});
+
+test("of a Layaway converted into a Sale is fixed the same way", async () => {
+  const { ports, blender, buy, tick } = await store();
+  await buy(blender, 2, 100_000);
+  tick();
+
+  const result = await recordLayawaySale(ports, administrator, {
+    layawayId: "layaway-1",
+    customerId: "customer-1",
+    lines: [
+      {
+        productId: blender,
+        quantity: 1,
+        referencePrice: 200_000 as Pesos,
+        unitPrice: 190_000 as Pesos,
+      },
+    ],
+  });
+
+  if (!result.ok) throw new Error("No Sale.");
+  expect(await productCostOf(ports, result.sale.id)).toBe(100_000);
 });
 
 describe("Estimated Margin", () => {

@@ -5,7 +5,7 @@ import type { Installment, Layaway } from "@velkra/core/layaways";
 import { customersCollection } from "../../../adapters/customers-collection";
 import { productsCollection } from "../../../adapters/products-collection";
 import { ReceiptDocument } from "../../sales/sales-receipt";
-import { installmentReceiptNumber } from "../layaway-summary/labels";
+import { receiptNumberOf } from "../layaway-summary/labels";
 import { installmentReceiptRows } from "./receipt";
 
 /**
@@ -26,7 +26,7 @@ export function InstallmentReceipt({
   const { data: customers } = useLiveQuery((q) =>
     q.from({ customer: customersCollection }),
   );
-  const number = installmentReceiptNumber(installment);
+  const number = receiptNumberOf(installment);
   const names = new Map(
     products.map((product) => [product.id, product.details.name]),
   );
