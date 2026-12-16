@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Leases numbered verification slots, so several worktrees verify Velkra at once
+# without sharing ports or browser sessions, and without exhausting memory.
+#
+#   verify-slot acquire <label>      claim a slot; prints its exports (eval them)
+#   verify-slot run <label> -- CMD   claim a slot, run CMD with its exports, release
+#   verify-slot release <slot>       free a slot
+#   verify-slot status               list the verifications in flight
+#
+# acquire waits while every slot is held, or while another slot is held and free
+# memory is under the threshold. It gives up after VELKRA_VERIFY_WAIT seconds
+# with exit 75: run it again. A slot is stale, and reclaimed, when its worktree
+# is gone, or when it is older than the grace period and none of its ports listen.
+set -euo pipefail
+
+DIR="${VELKRA_VERIFY_SLOT_DIR:-$HOME/.cache/velkra/verify-slots}"
+SLOTS="${VELKRA_VERIFY_SLOTS:-3}"
+MIN_FREE="${VELKRA_VERIFY_MIN_FREE:-25}"
+WAIT="${VELKRA_VERIFY_WAIT:-300}"
+GRACE="${VELKRA_VERIFY_GRACE:-600}"
+
+usage() {
+  sed -n '5,8p' "$0" | sed 's/^# *//' >&2
+  exit 64
+}
+
+# Slot N owns the ports N*10 above each base: the verification uses +0, its
+# e2e run +5, so one worktree can run both. The API sits 1000 under the app,
+# which doctor.sh relies on.
+exports_for() {
+  local n=$1 off=$(($1 * 10))
+  cat <<EOF
+export VELKRA_SLOT=$n
+export VELKRA_SESSION=velkra-verify-$n
+export VELKRA_APP_PORT=$((4200 + off))
+export VELKRA_API_PORT=$((3200 + off))
+export VELKRA_SYNC_PORT=$((8200 + off))
+export VELKRA_APP_URL=http://localhost:$((4200 + off))
+export VELKRA_API_URL=http://localhost:$((3200 + off))
+export VELKRA_E2E_APP_PORT=$((4205 + off))
+export VELKRA_E2E_API_PORT=$((3205 + off))
+export VELKRA_E2E_SYNC_PORT=$((8205 + off))
+EOF
+}
+
+free_memory() {
+  if command -v memory_pressure >/dev/null; then
+    memory_pressure | sed -n 's/.*free percentage: \([0-9]*\)%.*/\1/p'
+  else
+    echo 100
+  fi
+}
+
+listening() {
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN -t >/dev/null 2>&1
+}
+
+field() {
+  sed -n "s/^$2=//p" "$DIR/$1/info" 2>/dev/null
+}
+
+any_port_listens() {
+  local off=$(($1 * 10)) base
+  for base in 4200 3200 8200 4205 3205 8205; do
+    listening $((base + off)) && return 0
+  done
+  return 1
+}
+
+stale() {
+  local n=$1 started worktree
+  started="$(field "$n" started)"
+  # A slot just made by mkdir has no info yet; give its owner a moment.
+  if [ -z "$started" ]; then
+    [ -n "$(find "$DIR/$n" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+    return
+  fi
+  worktree="$(field "$n" worktree)"
+  [ -d "$worktree" ] || return 0
+  [ $(($(date +%s) - started)) -gt "$GRACE" ] && ! any_port_listens "$n"
+}
+
+held() {
+  local n count=0
+  for ((n = 0; n < SLOTS; n++)); do [ -d "$DIR/$n" ] && count=$((count + 1)); done
+  echo "$count"
+}
+
+status() {
+  local n started any=
+  echo "memory free $(free_memory)%, $(held)/$SLOTS slots held"
+  for n in $(ls "$DIR" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do
+    any=1
+    started="$(field "$n" started)"
+    printf 'slot %s  %s  %s  %s min%s\n' "$n" "$(field "$n" label)" "$(field "$n" worktree)" \
+      "$((($(date +%s) - ${started:-$(date +%s)}) / 60))" "$(stale "$n" && echo '  (stale)' || true)"
+  done
+  [ -n "$any" ] || echo "no verifications in flight"
+}
+
+acquire() {
+  local label=$1 deadline=$((SECONDS + WAIT)) announced= n count free
+  mkdir -p "$DIR"
+  while :; do
+    for ((n = 0; n < SLOTS; n++)); do
+      [ -d "$DIR/$n" ] && stale "$n" && rm -rf "${DIR:?}/$n"
+    done
+    count="$(held)"
+    free="$(free_memory)"
+    if [ "$count" -eq 0 ] || [ "$free" -ge "$MIN_FREE" ]; then
+      for ((n = 0; n < SLOTS; n++)); do
+        if mkdir "$DIR/$n" 2>/dev/null; then
+          printf 'label=%s\nworktree=%s\nstarted=%s\n' "$label" \
+            "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" "$(date +%s)" >"$DIR/$n/info"
+          echo "verify-slot: holding slot $n for $label" >&2
+          exports_for "$n"
+          return
+        fi
+      done
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "verify-slot: no slot after ${WAIT}s; run acquire again" >&2
+      status >&2
+      exit 75
+    fi
+    if [ -z "$announced" ]; then
+      echo "verify-slot: waiting ($count/$SLOTS held, memory free $free%, needs $MIN_FREE%)" >&2
+      status >&2
+      announced=1
+    fi
+    sleep 5
+  done
+}
+
+release() {
+  [[ "$1" =~ ^[0-9]+$ ]] || usage
+  rm -rf "${DIR:?}/$1"
+  echo "verify-slot: released slot $1" >&2
+}
+
+case "${1:-}" in
+  acquire) [ $# -eq 2 ] || usage; acquire "$2" ;;
+  release) [ $# -eq 2 ] || usage; release "$2" ;;
+  status) status ;;
+  run)
+    [ $# -ge 4 ] && [ "$3" = "--" ] || usage
+    label=$2
+    shift 3
+    eval "$(acquire "$label")"
+    trap 'release "$VELKRA_SLOT"' EXIT
+    "$@"
+    ;;
+  *) usage ;;
+esac

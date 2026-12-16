@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
+import { appUrl } from "./ports";
+
 let devices = 0;
 
 const letter = (i: number) => String.fromCharCode(65 + (i % 26));
@@ -40,7 +42,7 @@ export const ADMINISTRATOR = { name: "Administradora", pin: "1234" };
 export async function newPhone(browser: Browser) {
   const context = await browser.newContext({
     ...test.info().project.use,
-    baseURL: "http://localhost:4173",
+    baseURL: appUrl,
   });
   return context.newPage();
 }

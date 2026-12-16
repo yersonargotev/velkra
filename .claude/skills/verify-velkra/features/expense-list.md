@@ -11,7 +11,7 @@ Home lists every Expense recorded on this Device under `Desde el último cierre`
 
 ## How to get to it (user POV)
 
-- Open Home (`http://localhost:4174/`).
+- Open Home (`$VELKRA_APP_URL/`).
 - Record an Expense; Home opens with it at the top.
 
 ## Driving it with playwright-cli
@@ -20,10 +20,10 @@ Preconditions:
 
 - Baseline from [README.md](./README.md). A fresh session has no Expenses.
 
-- **Empty.** Run `playwright-cli -s=velkra-verify snapshot`. The region `Desde el último cierre` contains the paragraph `Aún no hay movimientos.`.
+- **Empty.** Run `playwright-cli -s=$VELKRA_SESSION snapshot`. The region `Desde el último cierre` contains the paragraph `Aún no hay movimientos.`.
 - **Rows.** Record two Expenses as in [Record an Expense](./record-expense.md), `Taxi al banco` then `Recibo de luz`. The snapshot lists `Recibo de luz` first.
 - **Bogota time.** Run `TZ=America/Bogota date +'%-I:%M'` in a terminal. Each row's time matches it, even though the browser runs in `Asia/Tokyo`.
-- **Persist.** Go offline as in [Offline app](./offline-app.md) if not already, then run `playwright-cli -s=velkra-verify reload` and `snapshot`. Both rows are still listed, in the same order.
+- **Persist.** Go offline as in [Offline app](./offline-app.md) if not already, then run `playwright-cli -s=$VELKRA_SESSION reload` and `snapshot`. Both rows are still listed, in the same order.
 - **Proof.** Save the snapshot and screenshot after the reload.
 
 ## Gotchas

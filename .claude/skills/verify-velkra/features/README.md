@@ -4,10 +4,11 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 
 ## Baseline preconditions
 
-- The production build is current and served by this run at `http://localhost:4174` (see Launch in [SKILL.md](../SKILL.md)).
-- The API is served by this run at `http://localhost:3174` on its own access database, without `SYNC_URL`.
-- `.claude/skills/verify-velkra/scripts/doctor.sh 4174` prints `DOCTOR OK`.
-- A fresh `velkra-verify` session, opened with `--device "Pixel 7"` and the skill's `playwright-cli.json` (time zone `Asia/Tokyo`), enrolled with a bootstrap code as in [Enroll a Device](./enroll-device.md).
+- The run holds a verify slot (see Slot in [SKILL.md](../SKILL.md)); every `$VELKRA_*` name below is its value.
+- The production build is current and served by this run at `$VELKRA_APP_URL` (see Launch in [SKILL.md](../SKILL.md)).
+- The API is served by this run at `$VELKRA_API_URL` on its own access database, without `SYNC_URL`.
+- `.claude/skills/verify-velkra/scripts/doctor.sh $VELKRA_APP_PORT` prints `DOCTOR OK`.
+- A fresh `$VELKRA_SESSION` session, opened with `--device "Pixel 7"` and the skill's `playwright-cli.json` (time zone `Asia/Tokyo`), enrolled with a bootstrap code as in [Enroll a Device](./enroll-device.md).
 - After enrolling, the session's empty Store asks for its first Administrator: create `Marta` with PIN `4821` as in [Unlock a session](./unlock-session.md). Every record then belongs to the unlocked User.
 
 ## Driving conventions

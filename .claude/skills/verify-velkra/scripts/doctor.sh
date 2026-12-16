@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Read-only check: is the Velkra preview on PORT, with its API on PORT-1000, worth driving?
-# Usage: .claude/skills/verify-velkra/scripts/doctor.sh [PORT]   (default 4174)
+# Usage: .claude/skills/verify-velkra/scripts/doctor.sh PORT   (the slot's VELKRA_APP_PORT)
 set -euo pipefail
 
-PORT="${1:-4174}"
+PORT="${1:?usage: doctor.sh PORT, the slot's VELKRA_APP_PORT}"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 WEB="$ROOT/apps/web"
 

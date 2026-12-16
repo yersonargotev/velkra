@@ -12,7 +12,7 @@ A User records a routine Store cost paid in cash: amount first, a category with 
 ## How to get to it (user POV)
 
 - Tap the `Gasto` tile on Home.
-- Open `http://localhost:4174/gasto` directly.
+- Open `$VELKRA_APP_URL/gasto` directly.
 
 ## Driving it with playwright-cli
 
@@ -20,11 +20,11 @@ Preconditions:
 
 - Baseline from [README.md](./README.md). For the offline proof, first go offline as in [Offline app](./offline-app.md).
 
-- **Open.** Run `playwright-cli -s=velkra-verify click "getByRole('link', { name: 'Gasto' })"`. The heading `Gasto` and the text `Una sola forma de pago` appear; `Servicios` is pressed and `Efectivo` is pressed.
-- **Enter the amount.** Run `playwright-cli -s=velkra-verify fill "getByLabel('Monto del gasto')" 12000`. The textbox shows `12.000` and the submit button reads `Registrar gasto · $ 12.000`.
-- **Pick a category.** Run `playwright-cli -s=velkra-verify click "getByRole('button', { name: 'Transporte' })"`. `Transporte` is pressed and `Servicios` is not.
-- **Describe it.** Run `playwright-cli -s=velkra-verify fill "getByLabel('Descripción')" "Taxi al banco"`.
-- **Record.** Save a screenshot, then run `playwright-cli -s=velkra-verify click "getByRole('button', { name: /Registrar gasto/ })"`. Home shows the status `Gasto registrado · $ 12.000` and the list item `Gasto · Transporte`.
+- **Open.** Run `playwright-cli -s=$VELKRA_SESSION click "getByRole('link', { name: 'Gasto' })"`. The heading `Gasto` and the text `Una sola forma de pago` appear; `Servicios` is pressed and `Efectivo` is pressed.
+- **Enter the amount.** Run `playwright-cli -s=$VELKRA_SESSION fill "getByLabel('Monto del gasto')" 12000`. The textbox shows `12.000` and the submit button reads `Registrar gasto · $ 12.000`.
+- **Pick a category.** Run `playwright-cli -s=$VELKRA_SESSION click "getByRole('button', { name: 'Transporte' })"`. `Transporte` is pressed and `Servicios` is not.
+- **Describe it.** Run `playwright-cli -s=$VELKRA_SESSION fill "getByLabel('Descripción')" "Taxi al banco"`.
+- **Record.** Save a screenshot, then run `playwright-cli -s=$VELKRA_SESSION click "getByRole('button', { name: /Registrar gasto/ })"`. Home shows the status `Gasto registrado · $ 12.000` and the list item `Gasto · Transporte`.
 - **Refuse.** Open the Expense screen again, fill only the amount `5000`, and click `Registrar gasto`. An alert reads `Falta la descripción.` and the heading `Gasto` stays. Clear the amount instead and the alert reads `Falta el monto.`.
 - **Back.** Click `getByRole('button', { name: 'Volver' })`. Home appears and the list did not change.
 - **Proof.** Snapshot and screenshot the filled form and Home after recording; reload and snapshot again as in [Expense list](./expense-list.md).
