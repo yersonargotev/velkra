@@ -47,7 +47,7 @@ test("two phones record Expenses offline and converge after reconnecting, with n
   browser,
   page,
 }) => {
-  // Two enrollments plus up to one 30-second sync cycle outlast the default 30 s.
+  // Waiting out one 30-second sync cycle outlasts the default 30 s.
   test.setTimeout(90_000);
   const [phoneA, phoneB] = await twoPhones(browser, page);
   await Promise.all([installed(phoneA), installed(phoneB)]);
@@ -74,11 +74,14 @@ test("two phones record Expenses offline and converge after reconnecting, with n
   await expect(syncRegion(phoneB)).toContainText("1 sin sincronizar");
   await expect(row(phoneA, `Luz ${run}`)).toHaveCount(0);
 
-  await phoneA.context().setOffline(false);
+  // B reconnects and syncs first, so it holds only its own record.
   await phoneB.context().setOffline(false);
+  await expect(syncRegion(phoneB)).toContainText("Sincronizado");
+  await expect(row(phoneB, `Escoba ${run}`)).toHaveCount(0);
 
-  // Whichever phone pushes last pulls the other's records at once; the first
-  // to push receives the other's on its next sync, within 30 seconds.
+  // A pushes and pulls B's record at once; B receives A's on its next
+  // periodic sync, within 30 seconds.
+  await phoneA.context().setOffline(false);
   const everyExpense = [`Escoba ${run}`, `Bolsas ${run}`, `Luz ${run}`];
   await Promise.all(
     [phoneA, phoneB].flatMap((phone) =>
