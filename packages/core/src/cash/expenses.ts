@@ -4,6 +4,7 @@
  */
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
+import { type CashMovementReversal, reversalsById } from "./cash-movements";
 import { expenseCategories, STARTING_EXPENSE_CATEGORIES } from "./lists";
 import {
   accountsById,
@@ -40,6 +41,8 @@ export type Expense = {
   deviceId: string;
   /** The void that cancels this Expense, or null while it stands. */
   voided: ExpenseVoid | null;
+  /** The Administrator's reversal after its Daily Close; null while it stands. */
+  reversed: CashMovementReversal | null;
 };
 
 /** A reasoned void of an Expense, recorded beside it: the Expense is never deleted. */
@@ -129,7 +132,7 @@ export async function recordExpense(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  return { ok: true, expense: toExpense(event, known, null) };
+  return { ok: true, expense: toExpense(event, known, null, null) };
 }
 
 /**
@@ -174,9 +177,10 @@ export async function voidExpense(
  * Transfer Account as they are named now.
  */
 export async function listExpenses(ports: Pick<Ports, "events">) {
-  const [events, voidEvents, known] = await Promise.all([
+  const [events, voidEvents, reversals, known] = await Promise.all([
     ports.events.ofType(EXPENSE_RECORDED),
     ports.events.ofType(EXPENSE_VOIDED),
+    reversalsById(ports),
     references(ports),
   ]);
   const voids = new Map<string, ExpenseVoid>();
@@ -185,7 +189,12 @@ export async function listExpenses(ports: Pick<Ports, "events">) {
     if (event.corrects && !voids.has(event.corrects))
       voids.set(event.corrects, toVoid(event));
   return events.map((event) =>
-    toExpense(event, known, voids.get(event.id) ?? null),
+    toExpense(
+      event,
+      known,
+      voids.get(event.id) ?? null,
+      reversals.get(event.id) ?? null,
+    ),
   );
 }
 
@@ -235,6 +244,7 @@ function toExpense(
   event: BusinessEvent,
   known: References,
   voided: ExpenseVoid | null,
+  reversed: CashMovementReversal | null,
 ): Expense {
   // Payloads arrive through sync from other Devices, so they are checked.
   const payload = expenseRecorded(event.payload);
@@ -250,5 +260,6 @@ function toExpense(
     recordedBy: event.userId,
     deviceId: event.deviceId,
     voided,
+    reversed,
   };
 }

@@ -3,7 +3,9 @@
  * Owner Contributions, Internal Transfers, and Other Income. Each moves money
  * through exactly one payment method, or, for an Internal Transfer, from one
  * to another. Sellers record only Expenses. Before its Daily Close, the User
- * who recorded a Cash Movement may void it with a reason.
+ * who recorded a Cash Movement may void it with a reason; after it, the
+ * Administrator reverses it, or an Expense, with a reason, in the next close
+ * (see daily-close).
  */
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
@@ -22,6 +24,7 @@ import {
 
 const CASH_MOVEMENT_RECORDED = "CashMovementRecorded";
 const CASH_MOVEMENT_VOIDED = "CashMovementVoided";
+const CASH_MOVEMENT_REVERSED = "CashMovementReversed";
 
 export const CASH_MOVEMENT_KINDS = [
   "workerPayment",
@@ -65,6 +68,20 @@ export type CashMovement = {
   recordedBy: string;
   deviceId: string;
   voided: CashMovementVoid | null;
+  /** The Administrator's reversal after its Daily Close; null while it stands. */
+  reversed: CashMovementReversal | null;
+};
+
+/**
+ * A reasoned reversal of a Cash Movement or an Expense a confirmed Daily
+ * Close covered; `id` is the reversal's own Business Event, which moves its
+ * money back in the next close.
+ */
+export type CashMovementReversal = {
+  id: string;
+  reason: string;
+  at: Date;
+  by: string;
 };
 
 /** A reasoned void of a Cash Movement; `id` is the void's own Business Event. */
@@ -165,7 +182,7 @@ export async function recordCashMovement(
   });
   return {
     ok: true,
-    cashMovement: toCashMovement(event, accounts, new Map()),
+    cashMovement: toCashMovement(event, accounts, new Map(), new Map()),
   };
 }
 
@@ -205,13 +222,65 @@ export async function voidCashMovement(
   return { ok: true };
 }
 
-/** Every Cash Movement but Expenses, oldest first, voided ones included. */
+/**
+ * Records the Administrator's reversal of a Cash Movement or an Expense, by
+ * its id, with a reason. The daily-close domain calls it once it has checked
+ * that a confirmed close covered the record.
+ */
+export async function appendCashMovementReversal(
+  ports: Ports,
+  actor: Actor,
+  input: { recordId: string; reason: string },
+): Promise<void> {
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: CASH_MOVEMENT_REVERSED,
+    domain: "cash",
+    payload: { reason: input.reason },
+    corrects: input.recordId,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+}
+
+/**
+ * Each reversal by the record it reverses. Two Devices offline may reverse
+ * the same one; the first in Device time stands.
+ */
+export async function reversalsById(
+  ports: Pick<Ports, "events">,
+): Promise<Map<string, CashMovementReversal>> {
+  const events = (await ports.events.ofType(CASH_MOVEMENT_REVERSED)).toSorted(
+    (a, b) =>
+      a.deviceTime.getTime() - b.deviceTime.getTime() ||
+      a.id.localeCompare(b.id),
+  );
+  const reversals = new Map<string, CashMovementReversal>();
+  for (const event of events) {
+    const reason = isRecord(event.payload) ? event.payload.reason : undefined;
+    if (!event.corrects || typeof reason !== "string")
+      throw new Error(`Business Event ${event.id} is not a valid reversal.`);
+    if (!reversals.has(event.corrects))
+      reversals.set(event.corrects, {
+        id: event.id,
+        reason,
+        at: event.deviceTime,
+        by: event.userId,
+      });
+  }
+  return reversals;
+}
+
+/** Every Cash Movement but Expenses, oldest first, voided and reversed ones included. */
 export async function listCashMovements(
   ports: Pick<Ports, "events">,
 ): Promise<CashMovement[]> {
-  const [recorded, voids, accounts] = await Promise.all([
+  const [recorded, voids, reversals, accounts] = await Promise.all([
     ports.events.ofType(CASH_MOVEMENT_RECORDED),
     ports.events.ofType(CASH_MOVEMENT_VOIDED),
+    reversalsById(ports),
     accountsById(ports),
   ]);
   // Two offline Devices may void the same one; the first void stands.
@@ -228,7 +297,9 @@ export async function listCashMovements(
         by: event.userId,
       });
   }
-  return recorded.map((event) => toCashMovement(event, accounts, voided));
+  return recorded.map((event) =>
+    toCashMovement(event, accounts, voided, reversals),
+  );
 }
 
 function isKind(value: unknown): value is CashMovementKind {
@@ -265,6 +336,7 @@ function toCashMovement(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
   voided: Map<string, CashMovementVoid>,
+  reversals: Map<string, CashMovementReversal>,
 ): CashMovement {
   // Payloads arrive through sync from other Devices, so they are checked.
   const payload = cashMovementRecorded(event.payload);
@@ -285,5 +357,6 @@ function toCashMovement(
     recordedBy: event.userId,
     deviceId: event.deviceId,
     voided: voided.get(event.id) ?? null,
+    reversed: reversals.get(event.id) ?? null,
   };
 }

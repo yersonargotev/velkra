@@ -84,6 +84,17 @@ export type SaleLine = {
   productCost: Pesos | null;
 };
 
+/**
+ * The Sale Line a Product Change replaced with this Sale, and what that line
+ * was paid that this Sale took as payment: its payments cover the rest.
+ */
+export type SaleChangeOf = {
+  saleId: string;
+  /** The replaced line's place in that Sale. */
+  line: number;
+  credit: Pesos;
+};
+
 /** A Sale Line a Sale Reversal undid, and whether its units came back to Stock. */
 export type ReversedLine = {
   /** The line's place in the Sale. */
@@ -94,15 +105,21 @@ export type ReversedLine = {
 
 /**
  * The Administrator's reasoned undoing of some or all of a Sale's lines,
- * recorded beside the Sale.
+ * recorded beside the Sale, or of one line a Product Change replaced.
  */
 export type SaleReversal = {
   id: string;
   reason: string;
   lines: ReversedLine[];
   /**
-   * What it owes the Customer: its lines at their agreed prices. Nothing for
-   * a Sale from a Layaway, whose Installments stay on the Layaway.
+   * The Sale a Product Change made of the replaced line, whose id this
+   * reversal shares; null for a Sale Reversal.
+   */
+  changedTo: string | null;
+  /**
+   * What it owes the Customer: its lines at their agreed prices, less what a
+   * Product Change's new Sale took of them. Nothing for a Sale from a
+   * Layaway, whose Installments stay on the Layaway.
    */
   refund: Pesos;
   /** The Refund handed over for it; null while it is pending or owes nothing. */
@@ -117,13 +134,18 @@ export type Sale = {
   /** The Customer who bought it; null for a walk-in Sale. */
   customerId: string | null;
   lines: SaleLine[];
-  /** None for a Sale from a Layaway, which its Installments paid. */
+  /**
+   * None for a Sale from a Layaway, which its Installments paid; for a
+   * Product Change's Sale, what the replaced line's credit left to pay.
+   */
   payments: SalePayment[];
   /**
    * The Layaway converted into this Sale, whose Installments paid it, so it
    * brings no money into the Register; null for any other Sale.
    */
   layawayId: string | null;
+  /** The line a Product Change replaced with this Sale; null for any other Sale. */
+  changeOf: SaleChangeOf | null;
   /** What the lines add up to, which the payments equal. */
   total: Pesos;
   /**
@@ -198,7 +220,7 @@ export type RecordLayawaySaleError =
 export type RecordSaleResult =
   { ok: true; sale: Sale } | { ok: false; error: RecordSaleError };
 
-type SaleLinePayload = {
+export type SaleLinePayload = {
   productId: string;
   quantity: number;
   referencePrice: Pesos;
@@ -209,7 +231,7 @@ type SaleLinePayload = {
   /** Absent on Sales recorded before Product Cost was fixed on them. */
   cost?: StoredCost;
 };
-type SaleRecorded = {
+export type SaleRecorded = {
   /** Absent on Sales recorded before Customers joined Sales. */
   customerId?: string | null;
   lines: SaleLinePayload[];
@@ -217,7 +239,16 @@ type SaleRecorded = {
   receiptSeq: number;
   /** Only on a Sale from a Layaway. */
   layawayId?: string;
+  /** Only on a Product Change's Sale. */
+  changeOf?: SaleChanged;
+  /** Why a Product Change's Sale replaced the line; only on one. */
+  reason?: string;
 };
+/**
+ * The Sale Line a Product Change replaced, with its units, so Stock reads
+ * them without the Sale, and whether they came back sellable.
+ */
+export type SaleChanged = SaleReversedLine & { saleId: string };
 type FiscalDocumentReferenceAdded = { saleId: string; reference: string };
 export type SaleReversedLine = {
   line: number;
@@ -431,7 +462,7 @@ export async function recordLayawaySale(
  * the Purchases and Sales this Device knows; `completed` reads the costs of
  * Purchases completed since.
  */
-async function productCosts(ports: Pick<Ports, "events">) {
+export async function productCosts(ports: Pick<Ports, "events">) {
   const [purchases, sales] = await Promise.all([
     listPurchases(ports),
     ports.events.ofType(SALE_RECORDED),
@@ -452,15 +483,23 @@ async function productCosts(ports: Pick<Ports, "events">) {
 /**
  * Checks the serials typed for one Sale's units, one line after another: a
  * Serialized Product's units each need one, none repeats within the Sale, and
- * none was sold by a Sale this Device knows, unless a Sale Reversal undid it.
+ * none was sold by a Sale this Device knows, unless a Sale Reversal undid it
+ * or it is the line a Product Change replaces, given as `replaced`.
  */
-async function serialChecker(ports: Pick<Ports, "events">) {
+export async function serialChecker(
+  ports: Pick<Ports, "events">,
+  replaced?: { saleId: string; line: number },
+) {
   const sold = new Set(
-    (await listSales(ports)).flatMap((sale) =>
-      standingLines(sale).flatMap((line) =>
-        line.serials.map((serial) => unitKey(line.productId, serial)),
-      ),
-    ),
+    (await listSales(ports)).flatMap((sale) => {
+      const undone = reversedLines(sale);
+      if (sale.id === replaced?.saleId) undone.add(replaced.line);
+      return sale.lines
+        .filter((_, index) => !undone.has(index))
+        .flatMap((line) =>
+          line.serials.map((serial) => unitKey(line.productId, serial)),
+        );
+    }),
   );
   const inSale = new Set<string>();
   return (
@@ -534,30 +573,92 @@ export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
     listRefundPayments(ports),
   ]);
   const costs = await completedCosts(ports, events);
-  const reversalsOf = new Map<string, BusinessEvent[]>();
+  const sales = events.map((event) =>
+    toSale(event, accounts, references.get(event.id) ?? null, costs),
+  );
+  // A Sale Reversal undoes its lines; a Product Change's Sale, the line it replaced.
+  const undoings: Undoing[] = [
+    ...reversed.map((event) => {
+      const { saleId, reason, lines } = saleReversed(event);
+      return undoing(event, {
+        saleId,
+        reason,
+        lines,
+        changedTo: null,
+        credit: 0,
+      });
+    }),
+    ...events.flatMap((event, i) => {
+      const changeOf = saleRecorded(event).changeOf;
+      return changeOf
+        ? [
+            undoing(event, {
+              saleId: changeOf.saleId,
+              reason: changeOf.reason,
+              lines: [changeOf],
+              changedTo: event.id,
+              credit: sales[i]?.changeOf?.credit ?? 0,
+            }),
+          ]
+        : [];
+    }),
+  ];
+  const reversalsOf = new Map<string, Undoing[]>();
   // Devices share no other clock; reversals fall into place by when they were made.
-  for (const event of reversed.toSorted(byDeviceTime)) {
-    const { saleId } = saleReversed(event);
-    reversalsOf.set(saleId, [...(reversalsOf.get(saleId) ?? []), event]);
-  }
+  for (const item of undoings.toSorted(
+    (a, b) =>
+      a.recordedAt.getTime() - b.recordedAt.getTime() ||
+      a.id.localeCompare(b.id),
+  ))
+    reversalsOf.set(item.saleId, [
+      ...(reversalsOf.get(item.saleId) ?? []),
+      item,
+    ]);
   // Two Devices offline may each pay the same Refund: the first one paid it.
   const paidFor = new Map<string, RefundPayment>();
   for (const refund of refunds)
     if (!paidFor.has(refund.owedBy)) paidFor.set(refund.owedBy, refund);
-  return events.map((event) => {
-    const sale = toSale(
-      event,
-      accounts,
-      references.get(event.id) ?? null,
-      costs,
-    );
+  for (const sale of sales)
     sale.reversals = saleReversals(
       sale,
-      reversalsOf.get(event.id) ?? [],
+      reversalsOf.get(sale.id) ?? [],
       paidFor,
     );
-    return sale;
-  });
+  return sales;
+}
+
+/** Something that undoes Sale Lines: a Sale Reversal, or a Product Change's Sale. */
+type Undoing = {
+  id: string;
+  saleId: string;
+  reason: string;
+  lines: { line: number; restock: boolean }[];
+  /** The Product Change's Sale; null for a Sale Reversal. */
+  changedTo: string | null;
+  /** What a Product Change's Sale took of what the line was paid. */
+  credit: number;
+  recordedAt: Date;
+  recordedBy: string;
+  deviceId: string;
+};
+
+function undoing(
+  event: BusinessEvent,
+  what: Pick<Undoing, "saleId" | "reason" | "changedTo" | "credit"> & {
+    lines: readonly { line: number; restock: boolean }[];
+  },
+): Undoing {
+  return {
+    id: event.id,
+    saleId: what.saleId,
+    reason: what.reason,
+    lines: what.lines.map(({ line, restock }) => ({ line, restock })),
+    changedTo: what.changedTo,
+    credit: what.credit,
+    recordedAt: event.deviceTime,
+    recordedBy: event.userId,
+    deviceId: event.deviceId,
+  };
 }
 
 /**
@@ -566,13 +667,13 @@ export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
  */
 function saleReversals(
   sale: Sale,
-  events: readonly BusinessEvent[],
+  undoings: readonly Undoing[],
   paidFor: ReadonlyMap<string, RefundPayment>,
 ): SaleReversal[] {
   const undone = new Set<number>();
   const reversals: SaleReversal[] = [];
-  for (const event of events) {
-    const { reason, lines } = saleReversed(event);
+  for (const item of undoings) {
+    const { id, reason, lines, changedTo, credit } = item;
     const undoneNow: ReversedLine[] = [];
     let refund = 0;
     for (const { line, restock } of lines) {
@@ -583,16 +684,18 @@ function saleReversals(
       refund += saleLine.quantity * saleLine.unitPrice;
     }
     if (undoneNow.length === 0) continue;
-    const owed = sale.layawayId === null ? pesos(refund) : pesos(0);
+    const owed =
+      sale.layawayId === null ? pesos(Math.max(0, refund - credit)) : pesos(0);
     reversals.push({
-      id: event.id,
+      id,
       reason,
       lines: undoneNow,
+      changedTo,
       refund: owed,
-      refundPaid: owed > 0 ? (paidFor.get(event.id) ?? null) : null,
-      recordedAt: event.deviceTime,
-      recordedBy: event.userId,
-      deviceId: event.deviceId,
+      refundPaid: owed > 0 ? (paidFor.get(id) ?? null) : null,
+      recordedAt: item.recordedAt,
+      recordedBy: item.recordedBy,
+      deviceId: item.deviceId,
     });
   }
   return reversals;
@@ -763,33 +866,35 @@ function unitKey(productId: string, serial: string) {
   return `${productId}\n${serial}`;
 }
 
-/** Oldest first in Device time. */
-function byDeviceTime(a: BusinessEvent, b: BusinessEvent) {
-  return (
-    a.deviceTime.getTime() - b.deviceTime.getTime() || a.id.localeCompare(b.id)
-  );
-}
-
 function toSale(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
   costs: PurchaseCosts,
 ): Sale {
-  const { customerId, lines, payments, receiptSeq, layawayId } =
+  const { customerId, lines, payments, receiptSeq, layawayId, changeOf } =
     saleRecorded(event);
+  const total = pesos(saleTotal(lines));
+  const paid = payments.reduce((sum, { amount }) => sum + amount, 0);
   return {
     id: event.id,
     customerId,
-    lines: lines.map(({ cost, ...line }) => ({
-      ...line,
-      productCost: lineCost(cost, line.productId, costs),
-    })),
+    // Each line is a fresh copy, without its stored cost.
+    lines: lines.map(({ cost, ...line }) =>
+      Object.assign(line, {
+        productCost: lineCost(cost, line.productId, costs),
+      }),
+    ),
     payments: payments.map((payment) =>
       namedPayment(payment, accounts, event.id),
     ),
     layawayId,
-    total: pesos(saleTotal(lines)),
+    changeOf: changeOf && {
+      saleId: changeOf.saleId,
+      line: changeOf.line,
+      credit: pesos(Math.max(0, total - paid)),
+    },
+    total,
     receiptSeq,
     fiscalDocumentReference,
     recordedAt: event.deviceTime,
@@ -826,6 +931,7 @@ type StoredSale = {
   payments: StoredPayment[];
   receiptSeq: number;
   layawayId: string | null;
+  changeOf: (SaleChanged & { reason: string }) | null;
 };
 
 function saleRecorded(event: BusinessEvent): StoredSale {
@@ -840,7 +946,10 @@ function saleRecorded(event: BusinessEvent): StoredSale {
     Array.isArray(payload.payments) &&
     payload.payments.every(isStoredPayment) &&
     Number.isSafeInteger(payload.receiptSeq) &&
-    (payload.layawayId === undefined || typeof payload.layawayId === "string")
+    (payload.layawayId === undefined ||
+      typeof payload.layawayId === "string") &&
+    (payload.changeOf === undefined ||
+      (isSaleChanged(payload.changeOf) && typeof payload.reason === "string"))
   )
     return {
       customerId: payload.customerId ?? null,
@@ -870,8 +979,53 @@ function saleRecorded(event: BusinessEvent): StoredSale {
       })),
       receiptSeq: Number(payload.receiptSeq),
       layawayId: payload.layawayId ?? null,
+      changeOf:
+        payload.changeOf && typeof payload.reason === "string"
+          ? { ...storedChange(payload.changeOf), reason: payload.reason }
+          : null,
     };
   throw new Error(`Business Event ${event.id} is not a valid Sale.`);
+}
+
+function isSaleChanged(value: unknown): value is SaleChanged {
+  return (
+    isRecord(value) && typeof value.saleId === "string" && isReversedLine(value)
+  );
+}
+
+/** A Product Change as read, without anything else a payload might carry. */
+function storedChange({
+  saleId,
+  line,
+  productId,
+  quantity,
+  serials,
+  restock,
+}: SaleChanged): SaleChanged {
+  return { saleId, line, productId, quantity, serials, restock };
+}
+
+/**
+ * The units of the Sale Line a Product Change's Sale replaced, by its Sale
+ * and line, and whether they returned to Stock; none for any other Sale. A
+ * line a Sale Reversal also undid appears in both; Stock counts it once.
+ */
+export function replacedUnits(
+  event: BusinessEvent,
+): ReturnType<typeof reversedUnits> {
+  const { changeOf } = saleRecorded(event);
+  return changeOf
+    ? [
+        {
+          saleId: changeOf.saleId,
+          line: changeOf.line,
+          productId: changeOf.productId,
+          quantity: changeOf.quantity,
+          serials: changeOf.serials,
+          restock: changeOf.restock,
+        },
+      ]
+    : [];
 }
 
 function isReversedLine(value: unknown): value is SaleReversedLine {

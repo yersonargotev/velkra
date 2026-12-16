@@ -10,6 +10,7 @@ export const STATE_LABELS: Record<LayawayState, string> = {
   expired: "Vencido",
   paidInFull: "Pagado",
   completed: "Completado",
+  cancelled: "Cancelado",
 };
 
 /**

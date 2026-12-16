@@ -8,9 +8,10 @@ const STATE_STYLES: Record<LayawayState, string> = {
   expired: "bg-warn-soft text-warn",
   paidInFull: "bg-brand text-white",
   completed: "bg-sunk text-quiet",
+  cancelled: "bg-bad-soft text-bad",
 };
 
-/** A Layaway's state as a badge: Activo, Vencido, Pagado, or Completado. */
+/** A Layaway's state as a badge: Activo, Vencido, Pagado, Completado, or Cancelado. */
 export function LayawayStateBadge({ state }: { state: LayawayState }) {
   return (
     <span
@@ -88,9 +89,15 @@ export function LayawaySummary({
           Convertido en venta.
         </p>
       ) : null}
+      {state === "cancelled" && layaway.cancelled ? (
+        <p className="rounded-xl bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">
+          Separado cancelado · {layaway.cancelled.reason}. Se devuelve todo lo
+          abonado.
+        </p>
+      ) : null}
       {layaway.pendingRefund > 0 ? (
-        // A Product Change to a cheaper product, or two phones offline each
-        // taking the last Installment, leaves money paid beyond the total.
+        // A Product Change to a cheaper product, two phones offline each
+        // taking the last Installment, or a cancellation leaves money owed.
         <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn">
           Reembolso pendiente: {formatPesos(layaway.pendingRefund)}.
         </p>

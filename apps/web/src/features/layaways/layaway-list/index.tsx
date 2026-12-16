@@ -112,9 +112,11 @@ export function LayawayList({
                         <span className="block text-xs text-quiet">
                           {state === "completed"
                             ? `Convertido en venta · ${formatPesos(layaway.total)}`
-                            : state === "paidInFull"
-                              ? `Pagado ${formatPesos(layaway.total)}`
-                              : `Saldo ${formatPesos(layaway.balance)} · hasta ${formatCalendarDate(layaway.holdUntil)}`}
+                            : state === "cancelled"
+                              ? `Cancelado · abonado ${formatPesos(layaway.paid)}`
+                              : state === "paidInFull"
+                                ? `Pagado ${formatPesos(layaway.total)}`
+                                : `Saldo ${formatPesos(layaway.balance)} · hasta ${formatCalendarDate(layaway.holdUntil)}`}
                         </span>
                       </span>
                       <LayawayStateBadge state={state} />

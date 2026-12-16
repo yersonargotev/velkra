@@ -7,7 +7,8 @@
  * it, and a Supplier Return or a void takes its units back out; all leave an Uncounted
  * Product unknown, but a Product first created in a Purchase starts with the
  * Stock received. A Sale Reversal returns a line's units to Stock, as a
- * movement, only when they came back sellable. A Serialized Product's units
+ * movement, only when they came back sellable, as does the line a Product
+ * Change replaces, whose new product is a Sale. A Serialized Product's units
  * in Stock keep their serials, as the count that set its Stock recorded them,
  * plus the serials received or returned and less the serials sold since.
  */
@@ -23,6 +24,7 @@ import {
   type UnitsOut,
 } from "../purchasing";
 import {
+  replacedUnits,
   reversedUnits,
   SALE_RECORDED,
   SALE_REVERSED,
@@ -225,28 +227,38 @@ export function fold(source: LedgerSource, until?: Date) {
     }
   };
 
+  // A movement back in, for the units of a line a Sale Reversal or a Product
+  // Change undid that came back sellable.
+  const bringBack = (
+    event: BusinessEvent,
+    units: ReturnType<typeof reversedUnits>,
+  ) => {
+    for (const unit of units) {
+      const key = `${unit.saleId}:${unit.line}`;
+      const product = stock.get(unit.productId);
+      if (reversedLines.has(key) || !product) continue;
+      reversedLines.add(key);
+      if (!unit.restock) continue;
+      product.movements.push({
+        at: event.deviceTime,
+        delta: unit.quantity,
+        serials: unit.serials,
+      });
+      for (const serial of unit.serials) product.serials.add(serial);
+      if (product.quantity === null)
+        product.movedWhileUncounted += unit.quantity;
+      else setQuantity(product, product.quantity + unit.quantity, event);
+    }
+  };
+
   for (const event of source.timeline) {
     if (until && event.deviceTime > until) break;
-    if (event.type === SALE_RECORDED) takeOut(event, soldUnits(event));
-    else if (event.type === SALE_REVERSED) {
-      // A movement back in, for the units that came back sellable.
-      for (const unit of reversedUnits(event)) {
-        const key = `${unit.saleId}:${unit.line}`;
-        const product = stock.get(unit.productId);
-        if (reversedLines.has(key) || !product) continue;
-        reversedLines.add(key);
-        if (!unit.restock) continue;
-        product.movements.push({
-          at: event.deviceTime,
-          delta: unit.quantity,
-          serials: unit.serials,
-        });
-        for (const serial of unit.serials) product.serials.add(serial);
-        if (product.quantity === null)
-          product.movedWhileUncounted += unit.quantity;
-        else setQuantity(product, product.quantity + unit.quantity, event);
-      }
-    } else if (
+    if (event.type === SALE_RECORDED) {
+      bringBack(event, replacedUnits(event));
+      takeOut(event, soldUnits(event));
+    } else if (event.type === SALE_REVERSED)
+      bringBack(event, reversedUnits(event));
+    else if (
       event.type === SUPPLIER_RETURN_RECORDED ||
       event.type === PURCHASE_VOIDED
     )

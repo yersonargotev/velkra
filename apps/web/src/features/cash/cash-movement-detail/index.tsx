@@ -17,6 +17,7 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { photoById } from "../../../adapters/photo";
 import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { ReverseCashMovement } from "../../daily-close/reverse-cash-movement";
 import { KIND_LABELS, methodName } from "../cash-movement-labels";
 
 const MESSAGES: Record<VoidCashMovementError["kind"], string> = {
@@ -34,7 +35,7 @@ const card =
 /**
  * One Cash Movement: what it moved, where, who recorded it and when, its
  * evidence photo, and, for the User who recorded it, voiding it with a reason
- * until a Daily Close covers it.
+ * until a Daily Close covers it; after it, the Administrator reverses it.
  */
 export function CashMovementDetail({
   cashMovementId,
@@ -56,6 +57,7 @@ export function CashMovementDetail({
   const session = useSession();
   const [notice, setNotice] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
+  const [reversing, setReversing] = useState(false);
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -105,6 +107,22 @@ export function CashMovementDetail({
             </p>
           ) : null}
 
+          {movement.reversed ? (
+            <p
+              role="note"
+              className="rounded-xl bg-sunk px-3.5 py-3 text-[13px] leading-[1.45]"
+            >
+              <strong className="block">
+                Reversado · {movement.reversed.reason}
+              </strong>
+              <span className="block text-xs text-quiet">
+                Por {userName(movement.reversed.by)} ·{" "}
+                {formatBogotaDateTime(movement.reversed.at)} · devuelto en el
+                cierre siguiente
+              </span>
+            </p>
+          ) : null}
+
           <section aria-labelledby="movement-title">
             <h2
               id="movement-title"
@@ -150,6 +168,35 @@ export function CashMovementDetail({
                 }}
               >
                 Anular movimiento
+              </button>
+            )
+          ) : null}
+
+          {session?.actor.role === "administrator" &&
+          closed &&
+          !movement.voided &&
+          !movement.reversed ? (
+            reversing ? (
+              <div className={card}>
+                <ReverseCashMovement
+                  cashMovementId={movement.id}
+                  label="Reversar movimiento"
+                  onDone={(reversed) => {
+                    setReversing(false);
+                    if (reversed) setNotice("Movimiento reversado");
+                  }}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="min-h-11 rounded-xl bg-bad-soft text-[14px] font-semibold text-bad"
+                onClick={() => {
+                  setReversing(true);
+                  setNotice(null);
+                }}
+              >
+                Reversar movimiento
               </button>
             )
           ) : null}

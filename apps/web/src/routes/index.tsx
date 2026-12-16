@@ -144,6 +144,14 @@ function HomeComponent() {
         }
       />
       <CashMovementList />
+      {isAdministrator ? (
+        <Link
+          to="/movimientos"
+          className="text-center text-[13px] font-semibold text-brand"
+        >
+          Ver movimientos de cierres anteriores
+        </Link>
+      ) : null}
     </main>
   );
 }

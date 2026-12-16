@@ -31,6 +31,15 @@ function SaleScreen() {
       onReverse={() =>
         void navigate({ to: "/ventas/$saleId/reversar", params: { saleId } })
       }
+      onChangeProduct={(line) =>
+        void navigate({
+          to: "/ventas/$saleId/cambiar/$line",
+          params: { saleId, line: String(line) },
+        })
+      }
+      onOpenSale={(id) =>
+        void navigate({ to: "/ventas/$saleId", params: { saleId: id } })
+      }
     />
   );
 }

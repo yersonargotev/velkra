@@ -24,6 +24,7 @@ import { salesCollection } from "../../../adapters/sales-collection";
 import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
 import { PayRefund } from "../../sales/pay-refund";
+import { CancelLayaway } from "../cancel-layaway";
 import { InstallmentReceipt } from "../installment-receipt";
 import { LayawaySummary } from "../layaway-summary";
 import {
@@ -53,7 +54,7 @@ const primaryButton =
  * an Installment is one tap away, and a Renewal once it expires; any line
  * changes product until it converts; paid in full, it converts into a Sale.
  * What was paid beyond its total is a pending Refund the Administrator
- * records paid here.
+ * records paid here. Only she cancels it, owing back everything paid.
  */
 export function LayawayDetail({
   layawayId,
@@ -88,6 +89,8 @@ export function LayawayDetail({
   );
   const [now] = useState(() => new Date());
   const [shown, setShown] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null);
   const layaway = layaways.find(({ id }) => id === layawayId);
   const customer = customers.find(({ id }) => id === layaway?.customerId);
   const customerName = customer?.details?.name ?? "Cliente";
@@ -119,9 +122,9 @@ export function LayawayDetail({
       {layaway ? (
         <>
           <div className="flex flex-1 flex-col gap-4 px-4 pt-1 pb-5">
-            {notice ? (
+            {(cancelNotice ?? notice) ? (
               <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
-                {notice}
+                {cancelNotice ?? notice}
               </output>
             ) : null}
             <LayawaySummary
@@ -159,7 +162,8 @@ export function LayawayDetail({
                         <strong className="min-w-0 flex-1 text-sm">
                           {name}
                         </strong>
-                        {state === "completed" ? null : (
+                        {state === "completed" ||
+                        state === "cancelled" ? null : (
                           <button
                             type="button"
                             aria-label={`Cambiar ${name}`}
@@ -384,7 +388,23 @@ export function LayawayDetail({
               )}
             </section>
           </div>
-          {state === "completed" ? null : (
+          {cancelling ? (
+            <div className="px-4 pb-4">
+              <CancelLayaway
+                layaway={layaway}
+                onDone={(cancelled) => {
+                  setCancelling(false);
+                  if (cancelled)
+                    setCancelNotice(
+                      cancelled.pendingRefund > 0
+                        ? `Separado cancelado · reembolso pendiente ${formatPesos(cancelled.pendingRefund)}`
+                        : "Separado cancelado",
+                    );
+                }}
+              />
+            </div>
+          ) : null}
+          {state === "completed" || state === "cancelled" ? null : (
             <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
               {state === "expired" ? (
                 <button
@@ -415,6 +435,18 @@ export function LayawayDetail({
                   Registrar abono
                 </button>
               )}
+              {isAdministrator && !cancelling ? (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-[18px] text-[14px] font-semibold text-bad"
+                  onClick={() => {
+                    setCancelling(true);
+                    setCancelNotice(null);
+                  }}
+                >
+                  Cancelar separado
+                </button>
+              ) : null}
             </footer>
           )}
         </>
@@ -446,6 +478,15 @@ function ChangeEntry({
           Antes hasta {formatCalendarDate(change.previousHoldUntil)} · Total{" "}
           {formatPesos(layawayTotal(change.previousLines))} →{" "}
           {formatPesos(layawayTotal(change.lines))}
+        </span>
+      </>
+    );
+  if (change.kind === "cancellation")
+    return (
+      <>
+        <strong className="block text-sm">Separado cancelado</strong>
+        <span className="block text-xs text-quiet">
+          Motivo: {change.reason}
         </span>
       </>
     );

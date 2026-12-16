@@ -4,13 +4,16 @@
  * cash and any Transfer Accounts, each with a numbered Installment Receipt.
  * Renewals set a new hold date and possibly new prices, Product Changes
  * replace a line at Reference Price, and a Layaway paid in full converts into
- * a Sale, which a Sale Reversal undoes. Money paid beyond the total is a
- * pending Refund until the Administrator hands it back. Active, Expired, Paid
- * in full, and Completed are derived. So far: opening, renewing, changing,
- * and converting a Layaway, recording Installments, paying its Refund, and
+ * a Sale, which a Sale Reversal undoes. Money paid beyond the total, or all
+ * of it once the Administrator cancels the Layaway, is a pending Refund until
+ * she hands it back. Active, Expired, Paid in full, Completed, and Cancelled
+ * are derived. So far: opening, renewing, changing, converting, and
+ * cancelling a Layaway, recording Installments, paying its Refund, and
  * listing Layaways.
  */
 export {
+  cancelLayaway,
+  type CancelLayawayError,
   changeLayawayProduct,
   type ChangeLayawayProductError,
   type ConversionLineInput,
@@ -22,6 +25,7 @@ export {
   INSTALLMENT_RECORDED,
   type Layaway,
   type LayawayChange,
+  LAYAWAY_CANCELLED,
   LAYAWAY_OPENED,
   LAYAWAY_PRODUCT_CHANGED,
   LAYAWAY_RENEWED,
