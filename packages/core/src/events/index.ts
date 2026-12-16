@@ -45,6 +45,8 @@ export interface EventStore {
   append(event: NewBusinessEvent): Promise<BusinessEvent>;
   /** Every event of one type, oldest first. */
   ofType(type: string): Promise<BusinessEvent[]>;
+  /** One event by its id, or null when this Device does not have it. */
+  byId(id: string): Promise<BusinessEvent | null>;
   /**
    * Replaces an event's payload with a copy stripped of personal data. The
    * only change a stored event ever takes (ADR 0004).

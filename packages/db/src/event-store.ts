@@ -47,6 +47,14 @@ export function createEventStore(db: TursoDatabase): EventStore {
         .where(eq(businessEvents.id, id));
     },
 
+    async byId(id) {
+      const [row] = await db
+        .select()
+        .from(businessEvents)
+        .where(eq(businessEvents.id, id));
+      return row ? toEvent(row) : null;
+    },
+
     async ofType(type) {
       const rows = await db
         .select()

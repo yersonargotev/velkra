@@ -6,7 +6,7 @@ import { Icon } from "@velkra/ui/components/icon";
 import { lockSession, useSession } from "../adapters/session";
 import { SyncStatus } from "../features/access/device-status";
 import { RoleLabel } from "../features/access/unlock-session";
-import { ExpenseList } from "../features/cash/expense-list";
+import { CashMovementList } from "../features/cash/cash-movement-list";
 
 export const Route = createFileRoute("/")({
   component: HomeComponent,
@@ -78,10 +78,14 @@ function HomeComponent() {
               <Icon name="bank" size={22} />
               Cuentas
             </Link>
+            <Link to="/movimientos/nuevo" className={tile}>
+              <Icon name="transfer" size={22} />
+              Movimiento
+            </Link>
           </>
         ) : null}
       </div>
-      <ExpenseList />
+      <CashMovementList />
     </main>
   );
 }
