@@ -34,6 +34,8 @@ const KINDS: Record<string, string> = {
   StockAdjusted: "Stock ajustado",
   SaleRecorded: "Venta registrada",
   FiscalDocumentReferenceAdded: "Documento fiscal anotado",
+  RegisterDeviceDesignated: "Teléfono de caja elegido",
+  DailyCloseConfirmed: "Cierre del día confirmado",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */

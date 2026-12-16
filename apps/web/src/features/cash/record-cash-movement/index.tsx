@@ -18,7 +18,7 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { compressPhoto } from "../../../adapters/photo";
 import { currentActor } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
-import { KIND_LABELS } from "./labels";
+import { KIND_LABELS } from "../cash-movement-labels";
 
 const MESSAGES: Record<RecordCashMovementError["kind"], string> = {
   AdministratorOnly: "Solo un Administrador registra estos movimientos.",

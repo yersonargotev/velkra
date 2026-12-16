@@ -6,6 +6,7 @@ import { lockSession, useSession } from "../adapters/session";
 import { SyncStatus } from "../features/access/device-status";
 import { RoleLabel } from "../features/access/unlock-session";
 import { CashMovementList } from "../features/cash/cash-movement-list";
+import { CloseReminder } from "../features/daily-close/close-reminder";
 import { PendingReviews } from "../features/oversight/review-list";
 import { CountingProgress } from "../features/stock/counting-progress";
 
@@ -50,6 +51,7 @@ function HomeComponent() {
           {notice}
         </output>
       ) : null}
+      <CloseReminder link />
       <Link
         to="/venta"
         className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-[18px] text-[16px] font-semibold text-white"
@@ -73,6 +75,10 @@ function HomeComponent() {
         <Link to="/conteo" className={tile}>
           <Icon name="clip" size={22} />
           Contar
+        </Link>
+        <Link to="/cierre" className={tile}>
+          <Icon name="lock" size={22} />
+          Cierre
         </Link>
         {isAdministrator ? (
           <>

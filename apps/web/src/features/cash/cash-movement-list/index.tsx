@@ -8,13 +8,10 @@ import { formatBogotaTime, formatPesos } from "@velkra/ui/lib/format";
 import { cn } from "@velkra/ui/lib/utils";
 
 import { cashMovementsCollection } from "../../../adapters/cash-movements-collection";
+import { openDailyCloseCollection } from "../../../adapters/daily-close-collection";
 import { expensesCollection } from "../../../adapters/expenses-collection";
 import { useSession } from "../../../adapters/session";
-import {
-  direction,
-  KIND_LABELS,
-  methodName,
-} from "../record-cash-movement/labels";
+import { direction, KIND_LABELS, methodName } from "../cash-movement-labels";
 import { VoidExpense } from "../void-expense";
 
 const card =
@@ -22,7 +19,10 @@ const card =
 const row = `flex items-center gap-3 ${card}`;
 const badge = "grid size-[34px] flex-none place-items-center rounded-[10px]";
 
-/** Every Cash Movement on this Device, Expenses included, newest first. */
+/**
+ * Every Cash Movement on this Device no Daily Close covers yet, Expenses
+ * included, newest first.
+ */
 export function CashMovementList() {
   const { data: expenses, isReady: expensesReady } = useLiveQuery((q) =>
     q.from({ expense: expensesCollection }),
@@ -30,10 +30,18 @@ export function CashMovementList() {
   const { data: movements, isReady: movementsReady } = useLiveQuery((q) =>
     q.from({ movement: cashMovementsCollection }),
   );
+  const { data: opened, isReady: openReady } = useLiveQuery((q) =>
+    q.from({ open: openDailyCloseCollection }),
+  );
+  const open = new Set(opened[0]?.entries.map(({ id }) => id));
   const items = [
     ...expenses.map((expense) => ({ at: expense.recordedAt, expense })),
     ...movements.map((movement) => ({ at: movement.recordedAt, movement })),
-  ].toSorted((a, b) => b.at.getTime() - a.at.getTime());
+  ]
+    .filter((item) =>
+      open.has("expense" in item ? item.expense.id : item.movement.id),
+    )
+    .toSorted((a, b) => b.at.getTime() - a.at.getTime());
 
   return (
     <section aria-labelledby="movements-title">
@@ -43,7 +51,7 @@ export function CashMovementList() {
       >
         Desde el último cierre
       </h2>
-      {expensesReady && movementsReady && items.length === 0 ? (
+      {expensesReady && movementsReady && openReady && items.length === 0 ? (
         <p className="px-3 py-5 text-center text-[13px] leading-[1.45] text-quiet">
           Aún no hay movimientos.
         </p>

@@ -1,6 +1,6 @@
 # Cash Movement list
 
-Home lists every Cash Movement on this Device under `Desde el último cierre`, newest first: Expenses and the Administrator's Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers, and Other Income, each with its Bogota time and amount. Voided ones stay listed, marked. The list reads Turso's local database, so it survives reloads, offline included.
+Home lists every Cash Movement on this Device that no confirmed Daily Close covers yet under `Desde el último cierre`, newest first: Expenses and the Administrator's Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers, and Other Income, each with its Bogota time and amount. Voided ones stay listed, marked. The list reads Turso's local database, so it survives reloads, offline included.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ Home lists every Cash Movement on this Device under `Desde el último cierre`, n
 - `list-expense` shows `Gasto · <category>`, `<Bogota time> · <description>` (`<Bogota time> · <Transfer Account> · <description>` when paid from one), and `− $ <amount>`. A renamed category or account shows its current name.
 - `list-movement` shows the kind (`Pago a trabajador · <worker>`, `Retiro de la dueña`, `Aporte de la dueña`, `Traslado`, `Otro ingreso`), `<Bogota time> · <Transfer Account> · <description>` (cash goes unsaid; a `Traslado` reads `<source> → <destination>`), and the amount: `− $` leaving the Register, `+ $` entering it, bare `$` for a `Traslado`. Each is a link to its detail, as in [Void a Cash Movement](./void-cash-movement.md).
 - `list-voided` a voided movement reads `<Bogota time> · Anulado · …` with its amount struck through; a voided Expense reads `Anulado · <reason>` below its details, its amount struck through, as in [Void an Expense](./void-expense.md).
+- `list-closed` once a [Daily Close](./daily-close.md) is confirmed, what it covered leaves the list.
 - `list-order` puts the newest first, Expenses and other movements interleaved.
 - `list-persist` keeps every row after a reload, offline included.
 

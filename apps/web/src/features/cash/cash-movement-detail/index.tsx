@@ -16,7 +16,7 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { photoById } from "../../../adapters/photo";
 import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
-import { KIND_LABELS, methodName } from "../record-cash-movement/labels";
+import { KIND_LABELS, methodName } from "../cash-movement-labels";
 
 const MESSAGES: Record<VoidCashMovementError["kind"], string> = {
   CashMovementNotFound: "Ese movimiento no existe en este teléfono.",

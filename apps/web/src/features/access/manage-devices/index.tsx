@@ -1,7 +1,10 @@
+import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
+  designateRegisterDevice,
+  type DesignateRegisterDeviceError,
   listRevokedDevices,
   recordDeviceRevocation,
 } from "@velkra/core/access";
@@ -17,6 +20,7 @@ import {
   type StoreDevice,
   thisDeviceId,
 } from "../../../adapters/enrollment";
+import { registerDeviceCollection } from "../../../adapters/register-device-collection";
 import { currentActor } from "../../../adapters/session";
 
 const MESSAGES: Record<
@@ -30,11 +34,18 @@ const MESSAGES: Record<
   RevokingThisDevice: "No puedes desvincular el teléfono que estás usando.",
 };
 
+const DESIGNATE_MESSAGES: Record<DesignateRegisterDeviceError["kind"], string> =
+  {
+    AdministratorOnly: "Solo un Administrador elige el teléfono de caja.",
+    DeviceRevoked: "Ese teléfono fue desvinculado.",
+  };
+
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
 
 /**
- * The Administrator's view of the Store's Devices, online: she revokes a lost
+ * The Administrator's view of the Store's Devices, online: she designates the
+ * Register Device, the one that confirms Daily Closes, and revokes a lost
  * one, which loses access at its next sync. What it sent before is kept.
  */
 export function ManageDevices({ onBack }: { onBack: () => void }) {
@@ -51,6 +62,25 @@ export function ManageDevices({ onBack }: { onBack: () => void }) {
   });
   const [notice, setNotice] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [designateError, setDesignateError] = useState<string | null>(null);
+  const { data: registers } = useLiveQuery((q) =>
+    q.from({ register: registerDeviceCollection }),
+  );
+  const registerId = registers[0]?.deviceId ?? null;
+
+  async function designate(device: StoreDevice) {
+    setNotice(null);
+    setDesignateError(null);
+    const result = await designateRegisterDevice(devicePorts, currentActor(), {
+      deviceId: device.deviceId,
+      receiptPrefix: device.receiptPrefix,
+    });
+    if (result.ok)
+      setNotice(
+        `Teléfono ${device.receiptPrefix} es ahora el teléfono de caja: solo él confirma el cierre.`,
+      );
+    else setDesignateError(DESIGNATE_MESSAGES[result.error.kind]);
+  }
   const listed = devices.data?.ok ? devices.data.devices : [];
   const failure =
     devices.data && !devices.data.ok ? MESSAGES[devices.data.error.kind] : null;
@@ -77,6 +107,11 @@ export function ManageDevices({ onBack }: { onBack: () => void }) {
           <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
             {notice}
           </output>
+        ) : null}
+        {designateError ? (
+          <p role="alert" className={alertClass}>
+            {designateError}
+          </p>
         ) : null}
 
         <section aria-labelledby="devices-title">
@@ -119,6 +154,11 @@ export function ManageDevices({ onBack }: { onBack: () => void }) {
                     <span className="block text-xs text-quiet">
                       {describe(device)}
                     </span>
+                    {device.deviceId === registerId ? (
+                      <span className="mt-1 inline-flex rounded-full bg-ok-soft px-2 text-[12px] leading-5 font-semibold text-ok">
+                        Teléfono de caja
+                      </span>
+                    ) : null}
                   </span>
                   {device.revokedAt ||
                   device.deviceId === thisDeviceId() ||
@@ -136,6 +176,16 @@ export function ManageDevices({ onBack }: { onBack: () => void }) {
                     </button>
                   )}
                 </div>
+                {device.revokedAt || device.deviceId === registerId ? null : (
+                  <button
+                    type="button"
+                    aria-label={`Usar teléfono ${device.receiptPrefix} como caja`}
+                    className="mt-2 min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+                    onClick={() => void designate(device)}
+                  >
+                    Usar como caja
+                  </button>
+                )}
                 {revoking === device.deviceId ? (
                   <RevokeDevice
                     device={device}

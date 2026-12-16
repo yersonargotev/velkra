@@ -150,8 +150,8 @@ export async function voidExpense(
     return { ok: false, error: { kind: "NotYourExpense" } };
   if (expense.voided)
     return { ok: false, error: { kind: "ExpenseAlreadyVoided" } };
-  // Daily Closes are not recorded yet; once they are, an Expense a confirmed
-  // Daily Close covers can no longer be voided.
+  // Screens offer a void only before the Expense's Daily Close. One synced
+  // after it gives the money back in the next close.
   if (!reason) return { ok: false, error: { kind: "ReasonMissing" } };
 
   const payload: ExpenseVoided = { reason };

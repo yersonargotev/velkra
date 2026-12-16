@@ -1,11 +1,15 @@
 /**
- * Access: Devices, their enrollment and revocation, Users with their roles and
+ * Access: Devices, their enrollment and revocation, the Register Device, Users with their roles and
  * personal PINs, their removal, and the sessions Users unlock on a Device.
  */
 export {
+  designateRegisterDevice,
+  type DesignateRegisterDeviceError,
   listRevokedDevices,
   recordDeviceRevocation,
   type RecordDeviceRevocationError,
+  type RegisterDevice,
+  registerDevice,
   type RevokedDevice,
 } from "./devices";
 export { PIN_LENGTH } from "./pin";

@@ -29,5 +29,5 @@ Preconditions:
 
 ## Gotchas
 
-- Daily Closes are not recorded yet, so every Expense can be voided. Once they are, an Expense a confirmed Daily Close covers can no longer be voided.
+- An Expense a confirmed [Daily Close](./daily-close.md) covers leaves Home's list, so it can no longer be voided there. A void another phone recorded before the close but synced after it gives the money back in the next close.
 - Two offline Devices may void the same Expense; the earlier void stands, and the list shows its reason.
