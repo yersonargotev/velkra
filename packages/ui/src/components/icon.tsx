@@ -1,5 +1,6 @@
 const PATHS = {
   back: "M15 18l-6-6 6-6",
+  bank: "M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-6 10 6z",
   backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   customer:
