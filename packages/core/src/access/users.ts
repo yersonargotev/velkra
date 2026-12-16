@@ -78,9 +78,9 @@ async function appendUser(
 }
 
 /**
- * Creates the Store's first Administrator on a Device that knows no Users, or
- * none that are not removed. She records her own creation, so it is attributed
- * to her.
+ * Creates the Store's first Administrator on a Device that knows no Users yet,
+ * removed ones included. She records her own creation, so it is attributed to
+ * her.
  */
 export async function createFirstAdministrator(
   ports: Ports,
@@ -89,7 +89,7 @@ export async function createFirstAdministrator(
 ): Promise<
   { ok: true; user: User } | { ok: false; error: CreateFirstAdministratorError }
 > {
-  if ((await knownUsers(ports)).size > 0)
+  if ((await ports.events.ofType(USER_CREATED)).length > 0)
     return { ok: false, error: { kind: "UsersExist" } };
   return appendUser(ports, deviceId, null, { ...input, role: "administrator" });
 }

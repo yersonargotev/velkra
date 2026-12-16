@@ -5,8 +5,8 @@ import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
 import {
+  type DeviceRequestError,
   listDevices,
-  type ListDevicesError,
   revokeDevice,
   type RevokeDeviceError,
   type StoreDevice,
@@ -14,7 +14,7 @@ import {
 } from "../../../adapters/enrollment";
 
 const MESSAGES: Record<
-  ListDevicesError["kind"] | RevokeDeviceError["kind"],
+  DeviceRequestError["kind"] | RevokeDeviceError["kind"],
   string
 > = {
   Unreachable: "Sin conexión. Ver y desvincular teléfonos necesita internet.",

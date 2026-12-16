@@ -67,14 +67,13 @@ export function thisDeviceId() {
   return enrolled.deviceId;
 }
 
-/** The API's answer, or null when it could not be reached or failed. */
-async function call(
-  method: "GET" | "POST",
-  path: string,
-  body: unknown,
-  deviceSecret?: string,
-) {
+/**
+ * The API's answer, or null when it could not be reached or failed. An
+ * enrolled Device sends its credential.
+ */
+async function call(method: "GET" | "POST", path: string, body?: unknown) {
   try {
+    const deviceSecret = enrollment()?.deviceSecret;
     const headers = {
       "content-type": "application/json",
       ...(deviceSecret ? { authorization: `Bearer ${deviceSecret}` } : {}),
@@ -83,7 +82,7 @@ async function call(
       new URL(path, ENV.VITE_SERVER_URL),
       method === "GET"
         ? { method, headers }
-        : { method, headers, body: JSON.stringify(body) },
+        : { method, headers, body: JSON.stringify(body ?? {}) },
     );
     if (response.status >= 500) return null;
     const json: unknown = await response.json();
@@ -93,8 +92,29 @@ async function call(
   }
 }
 
-function post(path: string, body: unknown, deviceSecret?: string) {
-  return call("POST", path, body, deviceSecret);
+/** The API could not be reached: no connection, or the server failed. */
+type Unreachable = { kind: "Unreachable" };
+
+/**
+ * Asks the API and reads its answer with `schema`, or its refusal as one of
+ * `kinds`; any other answer counts as unreachable.
+ */
+async function ask<T, K extends string>(
+  request: { method: "GET" | "POST"; path: string; body?: unknown },
+  schema: z.ZodType<T>,
+  kinds: readonly [K, ...K[]],
+): Promise<
+  { ok: true; value: T } | { ok: false; error: { kind: K } | Unreachable }
+> {
+  const response = await call(request.method, request.path, request.body);
+  if (!response) return { ok: false, error: { kind: "Unreachable" } };
+  const answer = schema.safeParse(response.json);
+  if (response.ok && answer.success) return { ok: true, value: answer.data };
+  const refusal = z.enum(kinds).safeParse(errorKind(response.json));
+  return {
+    ok: false,
+    error: refusal.success ? { kind: refusal.data } : { kind: "Unreachable" },
+  };
 }
 
 function errorKind(json: unknown) {
@@ -102,20 +122,12 @@ function errorKind(json: unknown) {
   return parsed.success ? parsed.data.error : "";
 }
 
-/** The API's refusal as one of `kinds`; anything else counts as unreachable. */
-function refusal<K extends string>(
-  json: unknown,
-  kinds: readonly [K, ...K[]],
-): { kind: K } | Unreachable {
-  const kind = z.enum(kinds).safeParse(errorKind(json));
-  return kind.success ? { kind: kind.data } : { kind: "Unreachable" };
-}
-
 /** The API's refusal of this Device: never enrolled, or revoked since. */
 const DEVICE_REFUSALS = ["DeviceNotEnrolled", "DeviceRevoked"] as const;
 
-/** The API could not be reached: no connection, or the server failed. */
-type Unreachable = { kind: "Unreachable" };
+/** Why a request only an enrolled Device makes failed. */
+export type DeviceRequestError =
+  { kind: (typeof DEVICE_REFUSALS)[number] } | Unreachable;
 
 export type EnrollError = { kind: "CodeNotRedeemable" } | Unreachable;
 
@@ -125,7 +137,7 @@ export async function enrollThisDevice(
 ): Promise<
   { ok: true; enrollment: Enrollment } | { ok: false; error: EnrollError }
 > {
-  const response = await post("/devices", { code });
+  const response = await call("POST", "/devices", { code });
   if (!response) return { ok: false, error: { kind: "Unreachable" } };
   const enrolled = enrollmentSchema.safeParse(response.json);
   if (!response.ok || !enrolled.success)
@@ -150,53 +162,41 @@ export async function issueEnrollmentCode(
   | { ok: true; code: string; expiresAt: Date }
   | { ok: false; error: IssueCodeError }
 > {
-  const response = await post(
-    "/enrollment-codes",
-    { receiptPrefix },
-    enrollment()?.deviceSecret,
+  const answer = await ask(
+    { method: "POST", path: "/enrollment-codes", body: { receiptPrefix } },
+    issuedCodeSchema,
+    ISSUE_CODE_ERRORS,
   );
-  if (!response) return { ok: false, error: { kind: "Unreachable" } };
-  const issued = issuedCodeSchema.safeParse(response.json);
-  if (response.ok && issued.success) return { ok: true, ...issued.data };
-  return { ok: false, error: refusal(response.json, ISSUE_CODE_ERRORS) };
+  return answer.ok ? { ok: true, ...answer.value } : answer;
 }
 
 export type SyncToken = z.infer<typeof syncTokenSchema>;
 
-export type SyncTokenError =
-  { kind: (typeof DEVICE_REFUSALS)[number] } | Unreachable;
-
 /** A Turso token for this Device, lasting 60 minutes or less. A revoked Device is refused. */
 export async function requestSyncToken(): Promise<
-  { ok: true; token: SyncToken } | { ok: false; error: SyncTokenError }
+  { ok: true; token: SyncToken } | { ok: false; error: DeviceRequestError }
 > {
-  const response = await post("/sync/token", {}, enrollment()?.deviceSecret);
-  if (!response) return { ok: false, error: { kind: "Unreachable" } };
-  const token = syncTokenSchema.safeParse(response.json);
-  if (response.ok && token.success) return { ok: true, token: token.data };
-  return { ok: false, error: refusal(response.json, DEVICE_REFUSALS) };
+  const answer = await ask(
+    { method: "POST", path: "/sync/token" },
+    syncTokenSchema,
+    DEVICE_REFUSALS,
+  );
+  return answer.ok ? { ok: true, token: answer.value } : answer;
 }
 
 export type StoreDevice = z.infer<typeof devicesSchema>["devices"][number];
 
-export type ListDevicesError =
-  { kind: (typeof DEVICE_REFUSALS)[number] } | Unreachable;
-
 /** Every Device enrolled in the Store, revoked ones included. Needs a connection. */
 export async function listDevices(): Promise<
-  { ok: true; devices: StoreDevice[] } | { ok: false; error: ListDevicesError }
+  | { ok: true; devices: StoreDevice[] }
+  | { ok: false; error: DeviceRequestError }
 > {
-  const response = await call(
-    "GET",
-    "/devices",
-    null,
-    enrollment()?.deviceSecret,
+  const answer = await ask(
+    { method: "GET", path: "/devices" },
+    devicesSchema,
+    DEVICE_REFUSALS,
   );
-  if (!response) return { ok: false, error: { kind: "Unreachable" } };
-  const listed = devicesSchema.safeParse(response.json);
-  if (response.ok && listed.success)
-    return { ok: true, devices: listed.data.devices };
-  return { ok: false, error: refusal(response.json, DEVICE_REFUSALS) };
+  return answer.ok ? { ok: true, devices: answer.value.devices } : answer;
 }
 
 const REVOKE_ERRORS = [
@@ -217,14 +217,13 @@ export async function revokeDevice(
 ): Promise<
   { ok: true; revokedAt: Date } | { ok: false; error: RevokeDeviceError }
 > {
-  const response = await post(
-    `/devices/${encodeURIComponent(deviceId)}/revoke`,
-    {},
-    enrollment()?.deviceSecret,
+  const answer = await ask(
+    {
+      method: "POST",
+      path: `/devices/${encodeURIComponent(deviceId)}/revoke`,
+    },
+    revokedSchema,
+    REVOKE_ERRORS,
   );
-  if (!response) return { ok: false, error: { kind: "Unreachable" } };
-  const revoked = revokedSchema.safeParse(response.json);
-  if (response.ok && revoked.success)
-    return { ok: true, revokedAt: revoked.data.revokedAt };
-  return { ok: false, error: refusal(response.json, REVOKE_ERRORS) };
+  return answer.ok ? { ok: true, revokedAt: answer.value.revokedAt } : answer;
 }

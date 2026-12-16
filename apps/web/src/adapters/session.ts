@@ -15,8 +15,8 @@ import { thisDeviceId } from "./enrollment";
 /**
  * Who is using this Device: the User who unlocked it with their PIN, until
  * they switch Users, leave it idle for 10 minutes, or the Device syncs their
- * removal. The session lives in this
- * tab's sessionStorage, so it survives a reload but not closing the app.
+ * removal. The session lives in this tab's sessionStorage, so it survives a
+ * reload but not closing the app.
  */
 const SESSION_KEY = "velkra.session";
 /** How often an open app checks whether its session went idle. */

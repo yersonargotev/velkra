@@ -18,9 +18,8 @@ const MESSAGES: Record<CreateFirstAdministratorError["kind"], string> = {
 };
 
 /**
- * A Device that knows no Users, which happens only in a Store that has none
- * (or whose every User was removed): its first Administrator creates herself
- * and starts her session.
+ * A Device that knows no Users yet, which happens only in a Store that has
+ * none: its first Administrator creates herself and starts her session.
  */
 export function CreateFirstAdministrator() {
   const [error, setError] = useState<string | null>(null);

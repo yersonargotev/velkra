@@ -79,7 +79,7 @@ async function renewToken() {
 }
 
 /** Locks this Device out for good, as the API refused it. */
-function revoked() {
+function lockOutRevokedDevice() {
   markThisDeviceRevoked();
   setStatus({ state: "revoked" });
 }
@@ -88,7 +88,7 @@ async function authToken() {
   if (!token || token.expiresAt.getTime() - Date.now() < TOKEN_MARGIN_MS) {
     const renewed = await renewToken();
     if (!renewed.ok) {
-      if (renewed.error.kind === "DeviceRevoked") revoked();
+      if (renewed.error.kind === "DeviceRevoked") lockOutRevokedDevice();
       throw new Error(`No sync token: ${renewed.error.kind}`);
     }
     return renewed.token.token;
@@ -180,7 +180,7 @@ async function syncNow(): Promise<void> {
         .push()
         .catch((error: unknown) => console.warn("Last push failed", error));
       await refreshStats(database).catch(() => undefined);
-      revoked();
+      lockOutRevokedDevice();
       return;
     }
     try {

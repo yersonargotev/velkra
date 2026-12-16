@@ -4,7 +4,6 @@ import {
   changePin,
   createFirstAdministrator,
   createUser,
-  listUsers,
   removeUser,
   unlockSession,
 } from "@velkra/core/access";
@@ -272,34 +271,5 @@ describe("a removed User loses access on each Device at its next sync", () => {
         error: { kind: "UserNotFound" },
       });
     }
-  });
-
-  test("two Administrators who remove each other offline leave a Store that asks for a new first Administrator", async () => {
-    const { a, b, marta } = await storeOnTwoDevices();
-    const created = await createUser(a.ports, marta, {
-      name: "Lucía",
-      role: "administrator",
-      pin: "2468",
-    });
-    const lucia: Actor = {
-      userId: created.ok ? created.user.id : "",
-      role: "administrator",
-      deviceId: "device-b",
-    };
-    await sync(a, b);
-
-    await removeUser(a.ports, marta, { userId: lucia.userId });
-    await removeUser(b.ports, lucia, { userId: marta.userId });
-    await sync(a, b);
-
-    expect(await listUsers(b.ports)).toEqual([]);
-    expect(
-      (
-        await createFirstAdministrator(b.ports, "device-b", {
-          name: "Marta",
-          pin: "4821",
-        })
-      ).ok,
-    ).toBe(true);
   });
 });

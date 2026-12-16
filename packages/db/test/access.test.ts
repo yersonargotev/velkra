@@ -307,6 +307,25 @@ describe("the Administrator removes a User", () => {
     expect(await listUsers(ports)).toHaveLength(1);
   });
 
+  test("removing Users never reopens the Store to a new first Administrator", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+    const created = await createUser(ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    await removeUser(ports, marta, {
+      userId: created.ok ? created.user.id : "",
+    });
+
+    expect(
+      await createFirstAdministrator(ports, "device-a", {
+        name: "Intruso",
+        pin: "0000",
+      }),
+    ).toEqual({ ok: false, error: { kind: "UsersExist" } });
+  });
+
   test("a Seller cannot remove Users", async () => {
     const { ports, marta } = await storeWithAdministrator();
 
