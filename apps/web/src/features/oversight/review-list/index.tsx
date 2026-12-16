@@ -15,6 +15,7 @@ import { reviewListCollection } from "../../../adapters/review-list-collection";
 import { currentActor } from "../../../adapters/session";
 import { usersCollection } from "../../../adapters/users-collection";
 import { ReferencePriceForm } from "../../catalog/set-reference-price";
+import { StockCountReview } from "../../stock/review-stock-count";
 import { kindLabel } from "../activity-history/kinds";
 import { ExpenseThreshold } from "../expense-threshold";
 
@@ -23,6 +24,8 @@ const MESSAGES: Record<MarkReviewedError["kind"], string> = {
   ReviewItemNotFound: "Eso ya no está en la lista.",
   AlreadyReviewed: "Ya estaba revisado.",
   SetReferencePriceInstead: "Fija su precio de referencia.",
+  ConfirmOrDiscardCountInstead: "Confirma o descarta sus ajustes.",
+  CountOrAdjustStockInstead: "Cuéntalo o ajusta su Stock.",
 };
 
 const alertClass =
@@ -47,6 +50,17 @@ const FLAGS: {
     headline: "Producto sin precio de referencia",
     detail: () => "Fija su precio para venderlo.",
   },
+  StockCountToConfirm: {
+    headline: "Conteo por confirmar",
+    detail: (flag) =>
+      flag.adjustments === 1
+        ? "1 ajuste propuesto"
+        : `${flag.adjustments} ajustes propuestos`,
+  },
+  NegativeStock: {
+    headline: "Stock negativo",
+    detail: (flag) => `Stock ${flag.quantity} · cuéntalo o ajústalo`,
+  },
   RecordedAfterUserRemoved: {
     headline: "Registrado después de quitar al usuario",
     detail: (flag) => `Quitado el ${formatBogotaDateTime(flag.removedAt)}`,
@@ -65,7 +79,11 @@ function flagDetail<R extends ReviewFlag["reason"]>(
 }
 
 function summary(item: ReviewItem) {
-  const { expense, product, record } = item;
+  const { expense, product, record, stockCount } = item;
+  if (stockCount)
+    return stockCount.lines.length === 1
+      ? "Conteo de Stock · 1 producto"
+      : `Conteo de Stock · ${stockCount.lines.length} productos`;
   if (expense)
     return `Gasto · ${expense.category.name} · ${formatPesos(expense.amount)} · ${expense.description}`;
   if (product)
@@ -99,7 +117,13 @@ export function PendingReviews() {
  * The Administrator's Review List: flagged records, newest first, each marked
  * reviewed without changing it. Reviewed items stay listed below.
  */
-export function ReviewList({ onBack }: { onBack: () => void }) {
+export function ReviewList({
+  onBack,
+  onOpenProduct,
+}: {
+  onBack: () => void;
+  onOpenProduct: (productId: string) => void;
+}) {
   const { data: items } = useLiveQuery((q) =>
     q
       .from({ item: reviewListCollection })
@@ -152,7 +176,12 @@ export function ReviewList({ onBack }: { onBack: () => void }) {
           ) : (
             <ul className="flex flex-col gap-1.5">
               {pending.map((item) => (
-                <Item key={item.id} item={item} onNotice={setNotice} />
+                <Item
+                  key={item.id}
+                  item={item}
+                  onNotice={setNotice}
+                  onOpenProduct={onOpenProduct}
+                />
               ))}
             </ul>
           )}
@@ -186,10 +215,12 @@ function Item({
   item,
   reviewerName,
   onNotice,
+  onOpenProduct,
 }: {
   item: ReviewItem;
   reviewerName?: string | undefined;
   onNotice?: (notice: string) => void;
+  onOpenProduct?: (productId: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
@@ -244,7 +275,27 @@ function Item({
           {error}
         </p>
       ) : null}
-      {item.product && item.flag.reason === "ProductWithoutReferencePrice" ? (
+      {item.stockCount ? (
+        // Confirming or discarding every adjustment resolves the item.
+        <div className="mt-2 ml-[46px]">
+          <StockCountReview
+            count={item.stockCount}
+            onNotice={(notice) => onNotice?.(notice)}
+          />
+        </div>
+      ) : item.product && item.flag.reason === "NegativeStock" ? (
+        // A count or an adjustment that raises Stock resolves the item.
+        <button
+          type="button"
+          className="mt-2 ml-[46px] min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+          onClick={() => {
+            if (item.product) onOpenProduct?.(item.product.id);
+          }}
+        >
+          Ver producto
+        </button>
+      ) : item.product &&
+        item.flag.reason === "ProductWithoutReferencePrice" ? (
         // Setting the price resolves the item, which then leaves the list.
         <div className="mt-2 ml-[46px]">
           <ReferencePriceForm

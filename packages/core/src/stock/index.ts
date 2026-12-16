@@ -1,23 +1,85 @@
 /**
  * Stock: the quantity of each Product the Store has available to sell, known
- * or unknown. So far nothing counts or receives Products, so every Product is
- * an Uncounted Product: its Stock is unknown, never zero, and it stays sellable.
+ * or unknown. A Product is an Uncounted Product, its Stock unknown rather
+ * than zero and still sellable, until its first confirmed Stock Count. Stock
+ * changes only through confirmed counts and reasoned Stock Adjustments.
  */
-import { listProducts } from "../catalog";
 import type { Ports } from "../events";
+import { fold, readLedgerSource, type StockCount } from "./ledger";
+
+export {
+  adjustStock,
+  type AdjustStockError,
+  confirmStockCount,
+  type ConfirmStockCountError,
+  type CountLineInput,
+  discardCountLine,
+  type DiscardCountLineError,
+  recordStockCount,
+  type RecordStockCountError,
+} from "./counts";
+export type { CountLineStatus, StockCount, StockCountLine } from "./ledger";
 
 export type ProductStock = {
   productId: string;
   /** Null while the Product is an Uncounted Product. */
   quantity: number | null;
+  /** While Stock is negative, the record that took it below zero. */
+  negativeSince: string | null;
 };
 
 /** The Stock of every Product, in the catalog's order. */
 export async function listStock({
   events,
 }: Pick<Ports, "events">): Promise<ProductStock[]> {
-  return (await listProducts({ events })).map((product) => ({
-    productId: product.id,
-    quantity: null,
+  const { stock } = fold(await readLedgerSource({ events }));
+  return [...stock].map(([productId, { quantity, negativeSince }]) => ({
+    productId,
+    quantity,
+    negativeSince,
   }));
+}
+
+/** Every Stock Count, oldest first in Device time. */
+export async function listStockCounts({
+  events,
+}: Pick<Ports, "events">): Promise<StockCount[]> {
+  const { counts } = fold(await readLedgerSource({ events }));
+  return [...counts.values()].toSorted(
+    (a, b) =>
+      a.recordedAt.getTime() - b.recordedAt.getTime() ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+export type CountingProgress = {
+  /** Products with a known Stock. */
+  counted: number;
+  total: number;
+  /**
+   * Uncounted Products that were sold or received, most units first: counting
+   * them matters most.
+   */
+  suggested: { productId: string; moved: number }[];
+};
+
+/** How much of the catalog is counted, and what to count next. */
+export async function countingProgress({
+  events,
+}: Pick<Ports, "events">): Promise<CountingProgress> {
+  const products = [...fold(await readLedgerSource({ events })).stock];
+  return {
+    counted: products.filter(([, product]) => product.quantity !== null).length,
+    total: products.length,
+    suggested: products
+      .filter(
+        ([, product]) =>
+          product.quantity === null && product.movedWhileUncounted > 0,
+      )
+      .map(([productId, product]) => ({
+        productId,
+        moved: product.movedWhileUncounted,
+      }))
+      .toSorted((a, b) => b.moved - a.moved),
+  };
 }

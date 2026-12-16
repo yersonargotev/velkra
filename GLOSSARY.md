@@ -127,7 +127,7 @@ The Administrator's view of who recorded, corrected, or authorized each record, 
 _Avoid_: Log, audit table
 
 **Review List**:
-The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. A Product without a Reference Price is the exception: it leaves the list once she sets its price.
+The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Three items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, and a Product with negative Stock once a count or a Stock Adjustment raises it.
 _Avoid_: Inbox, approvals queue
 
 ### Stock and money
@@ -165,7 +165,7 @@ A reasoned correction to recorded Stock when the physical quantity and the recor
 _Avoid_: Edit, overwrite
 
 **Stock Count**:
-A physical count of any subset of Products, recorded by any User. Each difference from recorded Stock becomes a proposed Stock Adjustment that changes Stock only once the Administrator confirms it.
+A physical count of any subset of Products, recorded by any User. A Seller counts blind, and each difference from the Stock recorded when a line was noted becomes a proposed Stock Adjustment that changes Stock only once the Administrator confirms it; her own counts apply at once. Applying a line sets Stock to the count plus what Sales and Purchases moved since it was noted.
 _Avoid_: Inventory, Stock Adjustment
 
 **Transfer Account**:

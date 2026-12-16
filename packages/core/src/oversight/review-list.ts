@@ -7,6 +7,7 @@ import { type Expense, listExpenses } from "../cash";
 import { listProducts, type Product } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
+import { listStock, listStockCounts, type StockCount } from "../stock";
 
 const EXPENSE_THRESHOLD_SET = "ExpenseThresholdSet";
 const REVIEW_ITEM_REVIEWED = "ReviewItemReviewed";
@@ -16,6 +17,10 @@ export type ReviewFlag =
   | { reason: "ExpenseAboveThreshold"; threshold: Pesos }
   | { reason: "ExpenseVoidedBySeller"; voidReason: string }
   | { reason: "ProductWithoutReferencePrice" }
+  /** A Seller's Stock Count with adjustments awaiting confirmation. */
+  | { reason: "StockCountToConfirm"; adjustments: number }
+  /** A Product whose Stock fell below zero, flagged on the record that took it there. */
+  | { reason: "NegativeStock"; quantity: number }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -41,8 +46,10 @@ export type ReviewItem = {
   record: FlaggedRecord;
   /** The Expense the record is or voids; null for any other record. */
   expense: Expense | null;
-  /** The Product the record created; null for any other record. */
+  /** The Product the item concerns, or the record created; null for any other record. */
   product: Product | null;
+  /** The Stock Count the record is; null for any other record. */
+  stockCount: StockCount | null;
   /** Who marked the item reviewed, and when; null while it awaits her. */
   reviewed: { by: string; at: Date } | null;
 };
@@ -58,7 +65,11 @@ export type MarkReviewedError =
   | { kind: "ReviewItemNotFound" }
   | { kind: "AlreadyReviewed" }
   /** A Product without a Reference Price leaves the list once she sets one. */
-  | { kind: "SetReferencePriceInstead" };
+  | { kind: "SetReferencePriceInstead" }
+  /** A Stock Count leaves the list once its adjustments are confirmed or discarded. */
+  | { kind: "ConfirmOrDiscardCountInstead" }
+  /** Negative Stock leaves the list once a count or an adjustment raises it. */
+  | { kind: "CountOrAdjustStockInstead" };
 
 type ExpenseThresholdSet = { amount: Pesos };
 type ReviewItemReviewed = { itemId: string };
@@ -105,22 +116,36 @@ export async function expenseThreshold({
  * - an Expense above the threshold in effect when it was recorded;
  * - a Seller's void of an Expense;
  * - a Product without a Reference Price, until the Administrator sets one;
+ * - a Stock Count with adjustments awaiting her, until she confirms or
+ *   discards them;
+ * - a Product with negative Stock, until a count or an adjustment raises it;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
  */
 export async function reviewList({
   events,
 }: Pick<Ports, "events">): Promise<ReviewItem[]> {
-  const [all, users, revokedDevices, expenses, products, limits, reviews] =
-    await Promise.all([
-      events.all(),
-      listAllUsers({ events }),
-      listRevokedDevices({ events }),
-      listExpenses({ events }),
-      listProducts({ events }),
-      thresholds(events),
-      events.ofType(REVIEW_ITEM_REVIEWED),
-    ]);
+  const [
+    all,
+    users,
+    revokedDevices,
+    expenses,
+    products,
+    stock,
+    counts,
+    limits,
+    reviews,
+  ] = await Promise.all([
+    events.all(),
+    listAllUsers({ events }),
+    listRevokedDevices({ events }),
+    listExpenses({ events }),
+    listProducts({ events }),
+    listStock({ events }),
+    listStockCounts({ events }),
+    thresholds(events),
+    events.ofType(REVIEW_ITEM_REVIEWED),
+  ]);
   const usersById = new Map(users.map((user) => [user.id, user]));
   const revoked = new Map(revokedDevices.map((d) => [d.deviceId, d]));
   const eventsById = new Map(all.map((event) => [event.id, event]));
@@ -140,10 +165,19 @@ export async function reviewList({
   }
 
   const items: ReviewItem[] = [];
-  const flag = (eventId: string, reviewFlag: ReviewFlag) => {
+  const flag = (
+    eventId: string,
+    reviewFlag: ReviewFlag,
+    about: { product?: Product; stockCount?: StockCount } = {},
+  ) => {
     const event = eventsById.get(eventId);
     if (!event) return;
-    const id = `${reviewFlag.reason}:${eventId}`;
+    // One record can take several Products' Stock below zero.
+    const subject =
+      reviewFlag.reason === "NegativeStock" && about.product
+        ? `:${about.product.id}`
+        : "";
+    const id = `${reviewFlag.reason}:${eventId}${subject}`;
     items.push({
       id,
       flag: reviewFlag,
@@ -156,7 +190,8 @@ export async function reviewList({
         deviceId: event.deviceId,
       },
       expense: expenseOf.get(eventId) ?? null,
-      product: productOf.get(eventId) ?? null,
+      product: about.product ?? productOf.get(eventId) ?? null,
+      stockCount: about.stockCount ?? null,
       reviewed: reviewed.get(id) ?? null,
     });
   };
@@ -175,6 +210,22 @@ export async function reviewList({
   for (const product of products)
     if (product.referencePrice === null)
       flag(product.id, { reason: "ProductWithoutReferencePrice" });
+  for (const count of counts) {
+    const adjustments = count.lines.filter(
+      (line) => line.status.state === "proposed",
+    ).length;
+    if (adjustments > 0)
+      flag(
+        count.id,
+        { reason: "StockCountToConfirm", adjustments },
+        { stockCount: count },
+      );
+  }
+  for (const { productId, quantity, negativeSince } of stock) {
+    const product = productOf.get(productId);
+    if (negativeSince && quantity !== null && product)
+      flag(negativeSince, { reason: "NegativeStock", quantity }, { product });
+  }
   for (const event of all) {
     const removedAt = usersById.get(event.userId)?.removedAt;
     if (removedAt && event.deviceTime >= removedAt)
@@ -209,6 +260,10 @@ export async function markReviewed(
   if (item.reviewed) return { ok: false, error: { kind: "AlreadyReviewed" } };
   if (item.flag.reason === "ProductWithoutReferencePrice")
     return { ok: false, error: { kind: "SetReferencePriceInstead" } };
+  if (item.flag.reason === "StockCountToConfirm")
+    return { ok: false, error: { kind: "ConfirmOrDiscardCountInstead" } };
+  if (item.flag.reason === "NegativeStock")
+    return { ok: false, error: { kind: "CountOrAdjustStockInstead" } };
 
   const payload: ReviewItemReviewed = { itemId: item.id };
   await ports.events.append({
