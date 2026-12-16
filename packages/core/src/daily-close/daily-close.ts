@@ -2,8 +2,8 @@
  * The Daily Close: on the Register Device, a User reconciles everything the
  * Register received since the previous close, possibly over several days.
  * Each record that moves money through the Register (Sales, Installments,
- * Refunds paid, Expenses, the Administrator's Cash Movements, their voids, and
- * Supplier Payments from the Register) belongs to exactly one close, as does each
+ * Refunds paid, Expenses, the Administrator's Cash Movements, their voids and
+ * reversals, and Supplier Payments from the Register) belongs to exactly one close, as does each
  * Layaway converted into a Sale, which moves none and is only informational:
  * the first confirmed after it reached the Register Device. A
  * confirmed close never changes; a record that syncs after it lands in the
@@ -11,6 +11,7 @@
  */
 import { listRevokedDevices, registerDevice } from "../access";
 import {
+  appendCashMovementReversal,
   CASH_MOVEMENT_KINDS,
   type CashMovementKind,
   isPaymentMethod,
@@ -32,8 +33,9 @@ const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
 /**
  * Where a record's money comes from: Sales, Installments on Layaways,
- * Refunds handed back, Expenses, Supplier Payments, or another kind of Cash
- * Movement. A Layaway
+ * Refunds handed back, Expenses, Supplier Payments, another kind of Cash
+ * Movement, or the reversal of an Expense or Cash Movement an earlier close
+ * covered, which gives its money back. A Layaway
  * converted into a Sale is listed as `conversions`, with no money: its
  * Installments brought it.
  */
@@ -44,6 +46,7 @@ export type RegisterSource =
   | "expenses"
   | "supplierPayments"
   | CashMovementKind
+  | "reversals"
   | "conversions";
 
 /** The order sources are listed in, per payment method. */
@@ -54,6 +57,7 @@ const REGISTER_SOURCES: readonly RegisterSource[] = [
   "expenses",
   "supplierPayments",
   ...CASH_MOVEMENT_KINDS,
+  "reversals",
 ];
 
 /** One record's money through the Register, in or out of each payment method. */
@@ -172,6 +176,17 @@ export type ConfirmDailyCloseError =
   | { kind: "CountNotPesos" }
   | { kind: "ExplanationMissing" };
 
+export type ReverseCashMovementError =
+  /** Only the Administrator reverses a closed Cash Movement. */
+  | { kind: "AdministratorOnly" }
+  | { kind: "CashMovementNotFound" }
+  /** Before its close, the User who recorded it voids it instead. */
+  | { kind: "NotClosedYet" }
+  /** A voided one moves no money to give back. */
+  | { kind: "AlreadyVoided" }
+  | { kind: "AlreadyReversed" }
+  | { kind: "ReasonMissing" };
+
 export type ConfirmDailyCloseResult =
   | { ok: true; dailyClose: DailyClose }
   | { ok: false; error: ConfirmDailyCloseError };
@@ -262,7 +277,9 @@ async function registerEntries(ports: Pick<Ports, "events">) {
               sale.recordedAt,
               sale.payments.map(({ method, amount }) => ({ method, amount })),
             ),
-            sale,
+            // A Product Change's Sale brings only its difference: it adds
+            // no Sale to the count and no Discount of its own.
+            ...(sale.changeOf ? {} : { sale }),
           }
         : // Its Installments brought the money; the close only lists it.
           {
@@ -300,6 +317,13 @@ async function registerEntries(ports: Pick<Ports, "events">) {
           { method, amount },
         ]),
       );
+    // So does a reversal, in the close after the one that covered it.
+    if (expense.reversed)
+      entries.push(
+        entry(expense.reversed.id, "reversals", expense.reversed.at, [
+          { method, amount },
+        ]),
+      );
   }
   for (const movement of movements) {
     const { from, to, amount, kind } = movement;
@@ -314,6 +338,18 @@ async function registerEntries(ports: Pick<Ports, "events">) {
           movement.voided.id,
           kind,
           movement.voided.at,
+          amounts.map(({ method, amount: moved }) => ({
+            method,
+            amount: -moved,
+          })),
+        ),
+      );
+    if (movement.reversed)
+      entries.push(
+        entry(
+          movement.reversed.id,
+          "reversals",
+          movement.reversed.at,
           amounts.map(({ method, amount: moved }) => ({
             method,
             amount: -moved,
@@ -539,6 +575,42 @@ function openingCashAfter(close: DailyClose | null, openingCash: number) {
   if (!close) return openingCash;
   const counted = close.counts.find(({ method }) => method === "cash");
   return counted?.counted ?? 0;
+}
+
+/**
+ * The Administrator reverses an Expense or a Cash Movement a confirmed Daily
+ * Close covered, with a reason. That close never changes: the reversal gives
+ * the money back to the method it moved, in the next close, as Reversiones.
+ */
+export async function reverseCashMovement(
+  ports: Ports,
+  actor: Actor,
+  input: { cashMovementId: string; reason: string },
+): Promise<{ ok: true } | { ok: false; error: ReverseCashMovementError }> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  const [expenses, movements, { closes }] = await Promise.all([
+    listExpenses(ports),
+    listCashMovements(ports),
+    history(ports),
+  ]);
+  const record =
+    expenses.find(({ id }) => id === input.cashMovementId) ??
+    movements.find(({ id }) => id === input.cashMovementId);
+  if (!record) return { ok: false, error: { kind: "CashMovementNotFound" } };
+  const closed = closes.some((close) =>
+    close.entries.some(({ id }) => id === record.id),
+  );
+  if (!closed) return { ok: false, error: { kind: "NotClosedYet" } };
+  if (record.voided) return { ok: false, error: { kind: "AlreadyVoided" } };
+  if (record.reversed) return { ok: false, error: { kind: "AlreadyReversed" } };
+  const reason = input.reason.trim();
+  if (!reason) return { ok: false, error: { kind: "ReasonMissing" } };
+  await appendCashMovementReversal(ports, actor, {
+    recordId: record.id,
+    reason,
+  });
+  return { ok: true };
 }
 
 /** Every confirmed Daily Close, oldest first. None of them ever changes. */

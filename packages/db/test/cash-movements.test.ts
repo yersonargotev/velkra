@@ -67,6 +67,7 @@ describe("the Administrator records a Cash Movement", () => {
         recordedBy: "user-administrator",
         deviceId: "device-a",
         voided: null,
+        reversed: null,
       },
     ]);
   });

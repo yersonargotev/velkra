@@ -26,6 +26,7 @@ const MESSAGES: Record<ChangeLayawayProductError["kind"], string> = {
     "Ese producto no tiene precio de referencia: el Administrador debe fijarlo.",
   SameProduct: "Elige un producto distinto.",
   LayawayCompleted: "El separado ya se convirtió en venta.",
+  LayawayCancelled: "El separado está cancelado.",
 };
 
 /** How many search results show at once; typing narrows the rest. */

@@ -3,7 +3,7 @@
  * count, Discounts), Estimated Margin per period, Product, and Category, and
  * Expenses and Cash Movements by kind and category. Each figure is derived
  * from the Business Events this Device holds, so reports work offline.
- * Voided Expenses and Cash Movements count for nothing.
+ * Voided and reversed Expenses and Cash Movements count for nothing.
  */
 import {
   type CashMovementKind,
@@ -148,7 +148,9 @@ export function presetPeriod(preset: PeriodPreset, now: Date): Period {
  * The Administrator's report over a period of Bogota dates. A Sale counts
  * on its Bogota date; a Sale from a Layaway counts when it was converted. A
  * Sale Reversal takes the lines it undid out of their Sale, on that Sale's
- * date.
+ * date. A Product Change does too, and its new Sale's lines count on its own
+ * date, as part of the purchase it changed: it adds no Sale to the count,
+ * which keeps the changed Sale even with every line changed.
  */
 export async function periodReport(
   ports: Pick<Ports, "events">,
@@ -189,13 +191,16 @@ export async function periodReport(
   let excludedSales = 0;
   for (const sale of sales) {
     if (!within(sale.recordedAt)) continue;
-    // Lines a Sale Reversal undid never sold; a Sale undone whole is no Sale.
+    // Lines a Sale Reversal undid never sold; a Sale undone whole is no Sale,
+    // unless a Product Change replaced a line.
     const lines = standingLines(sale);
-    if (lines.length === 0) continue;
+    const changed = sale.reversals.some(({ changedTo }) => changedTo !== null);
+    if (lines.length === 0 && !changed) continue;
+    const counts = sale.changeOf === null;
     const costed = lines.every((line) => line.productCost !== null);
-    if (!costed) excludedSales += 1;
-    total.add(lines, costed);
-    buckets.get(bucketOf(sale.recordedAt))?.add(lines, costed);
+    if (!costed && lines.length > 0) excludedSales += 1;
+    total.add(lines, costed, counts);
+    buckets.get(bucketOf(sale.recordedAt))?.add(lines, costed, counts);
     for (const line of lines) {
       const product = productOf.get(line.productId);
       const category = product?.category ?? null;
@@ -224,7 +229,8 @@ export async function periodReport(
       count: 0,
     }));
   for (const expense of expenses) {
-    if (expense.voided || !within(expense.recordedAt)) continue;
+    if (expense.voided || expense.reversed || !within(expense.recordedAt))
+      continue;
     const { id, name } = expense.category;
     addTo(expenseRows, id, expense.amount, () => ({
       id,
@@ -235,7 +241,8 @@ export async function periodReport(
     move("expense", "out", expense.amount);
   }
   for (const movement of movements) {
-    if (movement.voided || !within(movement.recordedAt)) continue;
+    if (movement.voided || movement.reversed || !within(movement.recordedAt))
+      continue;
     const direction =
       movement.from && movement.to ? "within" : movement.to ? "in" : "out";
     move(movement.kind, direction, movement.amount);
@@ -281,8 +288,9 @@ class SalesTally {
   #discounts = 0;
   #margin = new MarginTally();
 
-  add(lines: readonly SaleLine[], costed: boolean) {
-    this.#count += 1;
+  /** `counts` is false for a Product Change's Sale, part of the Sale it changed. */
+  add(lines: readonly SaleLine[], costed: boolean, counts: boolean) {
+    if (counts) this.#count += 1;
     for (const line of lines) {
       this.#total += line.quantity * line.unitPrice;
       this.#discounts +=

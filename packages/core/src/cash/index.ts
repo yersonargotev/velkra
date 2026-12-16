@@ -3,16 +3,19 @@
  * from a Transfer Account, which their recorder or the Administrator may void;
  * the Administrator's Worker Payments, Owner Withdrawals, Owner
  * Contributions, Internal Transfers, and Other Income, which their recorder
- * may void; and the Transfer Accounts and Expense Categories the
- * Administrator manages.
+ * may void; the Administrator's reversals of either once a Daily Close covered
+ * them; and the Transfer Accounts and Expense Categories the Administrator
+ * manages.
  */
 import { expenseCategories, transferAccounts } from "./lists";
 
 export {
+  appendCashMovementReversal,
   CASH_MOVEMENT_KINDS,
   type CashMovement,
   type CashMovementInput,
   type CashMovementKind,
+  type CashMovementReversal,
   type CashMovementVoid,
   listCashMovements,
   recordCashMovement,

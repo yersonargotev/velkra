@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { designateRegisterDevice } from "@velkra/core/access";
 import {
   createTransferAccount,
   recordCashMovement,
@@ -12,6 +13,11 @@ import {
   createProduct,
   type NewProductInput,
 } from "@velkra/core/catalog";
+import {
+  confirmDailyClose,
+  openDailyClose,
+  reverseCashMovement,
+} from "@velkra/core/daily-close";
 import type { Pesos } from "@velkra/core/money";
 import {
   recordPurchase,
@@ -26,6 +32,7 @@ import {
   presetPeriod,
 } from "@velkra/core/reports";
 import {
+  changeSaleProduct,
   recordSale,
   reverseSale,
   type SaleLineInput,
@@ -314,6 +321,94 @@ describe("Sale Reversals", () => {
     expect(report.products.map(({ name, units }) => [name, units])).toEqual([
       ["Licuadora Oster", 1],
     ]);
+  });
+});
+
+describe("Product Changes", () => {
+  test("count the new product on its own date, within the purchase they changed", async () => {
+    const s = await store();
+    s.at("2026-12-10 09:00");
+    await s.buy(s.blender, 4, 120_000);
+    await s.buy(s.fridge, 1, 1_000_000);
+    s.at("2026-12-10 10:00");
+    const sold = await s.sell({
+      productId: s.blender,
+      quantity: 1,
+      unitPrice: 200_000,
+    });
+    s.at("2026-12-11 09:00");
+    const changed = await changeSaleProduct(s.ports, administrator, {
+      saleId: sold,
+      line: 0,
+      restock: true,
+      reason: "Quería la nevera",
+      productId: s.fridge,
+      quantity: 1,
+      unitPrice: 1_500_000,
+      payments: [{ method: "cash", amount: 1_300_000, evidencePhoto: null }],
+    });
+    if (!changed.ok) throw new Error(`Not changed: ${changed.error.kind}`);
+
+    const report = await reportOf(s, "2026-12-10", "2026-12-11");
+
+    expect(report.sales).toEqual({ total: 1_500_000, count: 1, discounts: 0 });
+    expect(
+      report.buckets.map(({ key, sales }) => [key, sales.total, sales.count]),
+    ).toEqual([
+      ["2026-12-10", 0, 1],
+      ["2026-12-11", 1_500_000, 0],
+    ]);
+    expect(report.margin.figure?.amount).toBe(500_000);
+    expect(report.products.map(({ name, units }) => [name, units])).toEqual([
+      ["Nevera LG 300 L", 1],
+    ]);
+  });
+});
+
+describe("reversed Expenses and Cash Movements", () => {
+  test("count for nothing, like voided ones", async () => {
+    const s = await store();
+    await designateRegisterDevice(s.ports, administrator, {
+      deviceId: administrator.deviceId,
+      receiptPrefix: "A",
+    });
+    s.at("2026-12-10 09:00");
+    await s.sell({ productId: s.blender, quantity: 1, unitPrice: 200_000 });
+    const expense = await recordExpense(s.ports, administrator, {
+      expenseCategoryId: await expenseCategoryId(s.ports, "Transporte"),
+      amount: 20_000,
+      description: "Taxi",
+      paidWith: "cash",
+    });
+    const withdrawal = await recordCashMovement(s.ports, administrator, {
+      kind: "ownerWithdrawal",
+      amount: 50_000,
+      description: "",
+      evidencePhoto: null,
+      paidWith: "cash",
+    });
+    if (!expense.ok || !withdrawal.ok) throw new Error("Not recorded.");
+    const open = await openDailyClose(s.ports);
+    await confirmDailyClose(s.ports, administrator, {
+      entryIds: open.entries.map(({ id }) => id),
+      counted: [{ method: "cash", amount: 130_000 }],
+      explanation: "",
+    });
+    s.at("2026-12-11 09:00");
+    for (const cashMovementId of [
+      expense.expense.id,
+      withdrawal.cashMovement.id,
+    ])
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one reversal after another
+      await reverseCashMovement(s.ports, administrator, {
+        cashMovementId,
+        reason: "Error",
+      });
+
+    const report = await reportOf(s, "2026-12-10", "2026-12-11");
+
+    expect(report.expenses).toEqual({ total: 0, count: 0, categories: [] });
+    expect(report.movements).toEqual([]);
   });
 });
 

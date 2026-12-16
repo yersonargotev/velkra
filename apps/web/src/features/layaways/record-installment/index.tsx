@@ -32,6 +32,7 @@ const MESSAGES: Record<
 > = {
   LayawayNotFound: "Ese separado no existe en este teléfono.",
   LayawayPaidInFull: "El separado ya está pagado por completo.",
+  LayawayCancelled: "El separado está cancelado: no recibe abonos.",
   NoPayments: "Falta el valor del abono.",
   PaymentNotPositivePesos: "Cada forma de pago necesita un monto.",
   PaymentMethodRepeated: "Cada forma de pago va una sola vez.",
