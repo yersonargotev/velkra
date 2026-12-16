@@ -29,6 +29,6 @@ Preconditions:
 
 ## Gotchas
 
-- Nothing records unit serials yet: Stock Counts (#29), serials at Sale (#33), and Purchases (#42) will. Until then a serial finds nothing, and `search-fields` cannot prove serials in the browser; `packages/db/test/catalog-search.test.ts` proves the match.
+- Nothing records unit serials yet: serials in Stock Counts and Sales (#33) and in Purchases (#42) will. Until then a serial finds nothing, and `search-fields` cannot prove serials in the browser; `packages/db/test/catalog-search.test.ts` proves the match.
 - `db:seed-catalog` names its Products `<kind> <brand> M<n>` with the reference `VK-<n>`; its header documents the pattern. Use it only on a Store of the run's own.
 - `apps/web/e2e/search.e2e.ts` proves `search-scale` on every CI build: 5,000 Products, offline, with Chrome's CPU slowed 4×, timed on the phone's clock from the input to the frame that shows the results.

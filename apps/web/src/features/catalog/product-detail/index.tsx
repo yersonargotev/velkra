@@ -28,6 +28,7 @@ import {
 } from "../../../adapters/products-collection";
 import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { AdjustStockForm } from "../../stock/adjust-stock";
 import { PriceBadge, StockBadge } from "../product-list";
 import {
   DETAILS_MESSAGES,
@@ -69,10 +70,13 @@ export function ProductDetail({
   productId,
   onBack,
   onDuplicate,
+  onCount,
 }: {
   productId: string;
   onBack: () => void;
   onDuplicate: () => void;
+  /** Starts a Stock Count of this Product. */
+  onCount: () => void;
 }) {
   const { data: products, isReady } = useLiveQuery((q) =>
     q.from({ product: productsCollection }),
@@ -187,6 +191,27 @@ export function ProductDetail({
                   Stock desconocido, no cero: se puede vender, y su primer
                   conteo confirmado fija el Stock.
                 </p>
+              ) : quantity < 0 ? (
+                <p className={alertClass}>
+                  Stock negativo: salió más de lo registrado. Está en la lista
+                  de revisión; cuéntalo o ajústalo.
+                </p>
+              ) : null}
+              <button
+                type="button"
+                className={`${pill} inline-flex items-center gap-1.5 self-start bg-sunk`}
+                onClick={onCount}
+              >
+                <Icon name="clip" size={16} />
+                Contar ahora
+              </button>
+              {isAdministrator && quantity !== null ? (
+                <AdjustStockForm
+                  product={product}
+                  onAdjusted={(adjusted) =>
+                    setNotice(`Ajuste guardado · Stock ${adjusted}`)
+                  }
+                />
               ) : null}
               <div className="flex items-center justify-between gap-3 text-[14px]">
                 <span className="text-quiet">Precio de referencia</span>

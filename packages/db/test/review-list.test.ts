@@ -116,6 +116,7 @@ describe("the Expense threshold", () => {
         },
         expense: repair.ok ? repair.expense : null,
         product: null,
+        stockCount: null,
         reviewed: null,
       },
     ]);
@@ -202,6 +203,7 @@ describe("voided Expenses", () => {
         },
         expense: voided.ok ? voided.expense : null,
         product: null,
+        stockCount: null,
         reviewed: null,
       },
     ]);
@@ -414,6 +416,7 @@ describe("Products without a Reference Price", () => {
         },
         expense: null,
         product: created.product,
+        stockCount: null,
         reviewed: null,
       },
     ]);

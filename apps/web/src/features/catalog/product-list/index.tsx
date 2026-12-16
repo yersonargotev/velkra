@@ -37,7 +37,10 @@ function identityLine(product: Product) {
   return [brand, reference, color].filter(Boolean).join(" · ");
 }
 
-/** A Product's Stock, as a badge: an Uncounted Product reads "Sin contar", never zero. */
+/**
+ * A Product's Stock, as a badge: an Uncounted Product reads "Sin contar",
+ * never zero, and negative Stock is red.
+ */
 export function StockBadge({
   quantity,
 }: {
@@ -45,6 +48,13 @@ export function StockBadge({
 }) {
   if (quantity === null || quantity === undefined)
     return <span className={`${badge} bg-sunk text-quiet`}>Sin contar</span>;
+  // Negative Stock is a discrepancy to investigate: it shows in red.
+  if (quantity < 0)
+    return (
+      <span className={`${badge} bg-bad-soft text-bad`}>
+        {quantity} en Stock
+      </span>
+    );
   return (
     <span className={`${badge} bg-sunk text-quiet`}>{quantity} en Stock</span>
   );

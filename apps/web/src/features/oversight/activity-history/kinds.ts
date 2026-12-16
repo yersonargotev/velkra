@@ -28,6 +28,10 @@ const KINDS: Record<string, string> = {
   ProductPhotoChanged: "Foto de producto cambiada",
   ProductSerializedSet: "Serializado cambiado",
   ReferencePriceSet: "Precio de referencia fijado",
+  StockCountRecorded: "Conteo de Stock registrado",
+  StockCountConfirmed: "Conteo de Stock confirmado",
+  StockCountLineDiscarded: "Ajuste de conteo descartado",
+  StockAdjusted: "Stock ajustado",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */

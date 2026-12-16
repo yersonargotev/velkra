@@ -8,6 +8,7 @@ import { SyncStatus } from "../features/access/device-status";
 import { RoleLabel } from "../features/access/unlock-session";
 import { CashMovementList } from "../features/cash/cash-movement-list";
 import { PendingReviews } from "../features/oversight/review-list";
+import { CountingProgress } from "../features/stock/counting-progress";
 
 export const Route = createFileRoute("/")({
   component: HomeComponent,
@@ -17,6 +18,7 @@ const tile =
   "flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-[14px] bg-surface text-[13px] font-semibold shadow-[0_0_0_1px_var(--color-line)]";
 
 function HomeComponent() {
+  const navigate = Route.useNavigate();
   const notice = useLocation({ select: (location) => location.state.notice });
   const session = useSession();
   // Sellers never see Administrator-only screens.
@@ -65,6 +67,10 @@ function HomeComponent() {
           <Icon name="box" size={22} />
           Productos
         </Link>
+        <Link to="/conteo" className={tile}>
+          <Icon name="clip" size={22} />
+          Contar
+        </Link>
         {isAdministrator ? (
           <>
             <Link to="/nuevo-telefono" className={tile}>
@@ -101,6 +107,11 @@ function HomeComponent() {
           </>
         ) : null}
       </div>
+      <CountingProgress
+        onCount={(productId) =>
+          void navigate({ to: "/conteo", search: { producto: productId } })
+        }
+      />
       <CashMovementList />
     </main>
   );

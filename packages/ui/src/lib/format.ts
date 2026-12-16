@@ -9,6 +9,11 @@ export function formatPesos(amount: number) {
   return pesos.format(amount);
 }
 
+/** A whole number with its sign, as in "+2" or "-1". */
+export function formatSigned(n: number) {
+  return n > 0 ? `+${n}` : String(n);
+}
+
 /** Digits grouped by thousands, as in "85.000", for money being typed. */
 export function formatDigits(digits: string) {
   return digits ? Number(digits).toLocaleString("es-CO") : "";
