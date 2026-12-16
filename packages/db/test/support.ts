@@ -116,3 +116,9 @@ export const seller: Actor = {
   role: "seller",
   deviceId: "device-a",
 };
+
+export const administrator: Actor = {
+  userId: "user-administrator",
+  role: "administrator",
+  deviceId: "device-a",
+};
