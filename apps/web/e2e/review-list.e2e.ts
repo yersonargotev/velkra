@@ -40,6 +40,8 @@ async function switchTo(page: Page, user: { name: string; pin: string }) {
 test("Expenses above the threshold and a Seller's void are flagged; marking reviewed changes no record", async ({
   page,
 }) => {
+  // Records may each wait up to 20 seconds on the busy shared Store.
+  test.setTimeout(90_000);
   await enroll(page);
   const seller = { name: `Eva ${run}`, role: "Vendedor", pin: "2468" } as const;
   await createUser(page, seller);

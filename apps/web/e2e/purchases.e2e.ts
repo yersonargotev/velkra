@@ -12,6 +12,7 @@ async function createProduct(page: Page, name: string) {
   await page.getByRole("button", { name: "Guardar producto" }).click();
   await expect(page.getByRole("status")).toHaveText(
     `Producto creado · ${name}`,
+    { timeout: 20_000 },
   );
   await page.getByRole("button", { name: "Volver" }).click();
 }
@@ -33,6 +34,8 @@ async function addLine(page: Page, query: string, button: RegExp | string) {
 test("the Administrator records a Supplier and receives a Purchase that raises Stock and creates a Payable, hidden from Sellers", async ({
   page,
 }) => {
+  // Each record may wait while the Device takes in a sync from the busy shared Store.
+  test.setTimeout(90_000);
   await enroll(page);
   const supplier = `Distribuidora ${run}`;
   const fridge = `Nevera ${run}`;
@@ -59,6 +62,7 @@ test("the Administrator records a Supplier and receives a Purchase that raises S
   await page.getByRole("button", { name: "Crear proveedor" }).click();
   await expect(page.getByRole("status")).toHaveText(
     `Proveedor creado · ${supplier}`,
+    { timeout: 20_000 },
   );
   await page.getByRole("button", { name: "Volver" }).click();
 
@@ -83,6 +87,7 @@ test("the Administrator records a Supplier and receives a Purchase that raises S
 
   await expect(page.getByRole("status")).toHaveText(
     "Compra recibida · Stock actualizado",
+    { timeout: 20_000 },
   );
   const payable = page.getByRole("region", { name: "Por pagar" });
   await expect(payable).toContainText("4.100.000");
@@ -114,6 +119,8 @@ test("the Administrator records a Supplier and receives a Purchase that raises S
 test("a Seller receives goods without seeing costs, and the Administrator completes them from the Review List", async ({
   page,
 }) => {
+  // Each record may wait while the Device takes in a sync from the busy shared Store.
+  test.setTimeout(90_000);
   await enroll(page);
   const supplier = `Surtidora ${run}`;
   const fridge = `Nevera pendiente ${run}`;
@@ -125,6 +132,7 @@ test("a Seller receives goods without seeing costs, and the Administrator comple
   await page.getByRole("button", { name: "Crear proveedor" }).click();
   await expect(page.getByRole("status")).toHaveText(
     `Proveedor creado · ${supplier}`,
+    { timeout: 20_000 },
   );
 
   // The Seller records products and quantities only.
@@ -146,6 +154,7 @@ test("a Seller receives goods without seeing costs, and the Administrator comple
   await page.getByRole("button", { name: "Confirmar recepción" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Compra recibida · Stock actualizado",
+    { timeout: 20_000 },
   );
   await expect(
     page.getByText(
@@ -171,6 +180,7 @@ test("a Seller receives goods without seeing costs, and the Administrator comple
   await page.getByRole("button", { name: "Completar compra" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Compra completada · Por pagar $ 3.300.000",
+    { timeout: 20_000 },
   );
   const payable = page.getByRole("region", { name: "Por pagar" });
   await expect(payable).toContainText("3.300.000");

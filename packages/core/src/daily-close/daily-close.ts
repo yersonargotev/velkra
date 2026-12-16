@@ -2,9 +2,10 @@
  * The Daily Close: on the Register Device, a User reconciles everything the
  * Register received since the previous close, possibly over several days.
  * Each record that moves money through the Register (Sales, Installments,
- * Expenses, the Administrator's Cash Movements, and their voids) belongs to exactly one
- * close, as does each Layaway converted into a Sale, which moves none and is
- * only informational: the first confirmed after it reached the Register Device. A
+ * Expenses, the Administrator's Cash Movements, their voids, and Supplier
+ * Payments from the Register) belongs to exactly one close, as does each
+ * Layaway converted into a Sale, which moves none and is only informational:
+ * the first confirmed after it reached the Register Device. A
  * confirmed close never changes; a record that syncs after it lands in the
  * next one, marked with its original date.
  */
@@ -23,23 +24,31 @@ import {
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { listLayaways } from "../layaways";
 import { isPesos } from "../money";
+import { listSupplierPayments } from "../purchasing";
 import { listSales } from "../sales";
 
 const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
 /**
  * Where a record's money comes from: Sales, Installments on Layaways,
- * Expenses, or a kind of Cash Movement. A Layaway converted into a Sale is
- * listed as `conversions`, with no money: its Installments brought it.
+ * Expenses, Supplier Payments, or another kind of Cash Movement. A Layaway
+ * converted into a Sale is listed as `conversions`, with no money: its
+ * Installments brought it.
  */
 export type RegisterSource =
-  "sales" | "installments" | "expenses" | CashMovementKind | "conversions";
+  | "sales"
+  | "installments"
+  | "expenses"
+  | "supplierPayments"
+  | CashMovementKind
+  | "conversions";
 
 /** The order sources are listed in, per payment method. */
 const REGISTER_SOURCES: readonly RegisterSource[] = [
   "sales",
   "installments",
   "expenses",
+  "supplierPayments",
   ...CASH_MOVEMENT_KINDS,
 ];
 
@@ -214,12 +223,14 @@ function key(method: "cash" | PaymentMethod | Named) {
 
 /** Every record that moves money through the Register, oldest first. */
 async function registerEntries(ports: Pick<Ports, "events">) {
-  const [sales, layaways, expenses, movements] = await Promise.all([
-    listSales(ports),
-    listLayaways(ports),
-    listExpenses(ports),
-    listCashMovements(ports),
-  ]);
+  const [sales, layaways, expenses, movements, supplierPayments] =
+    await Promise.all([
+      listSales(ports),
+      listLayaways(ports),
+      listExpenses(ports),
+      listCashMovements(ports),
+      listSupplierPayments(ports),
+    ]);
   const entries: (RegisterEntry & {
     sale?: (typeof sales)[number];
     conversion?: (typeof sales)[number];
@@ -292,6 +303,14 @@ async function registerEntries(ports: Pick<Ports, "events">) {
         ),
       );
   }
+  // A payment outside the Register stays out of its close.
+  for (const payment of supplierPayments)
+    if (payment.source.kind === "register")
+      entries.push(
+        entry(payment.id, "supplierPayments", payment.recordedAt, [
+          { method: payment.source.method, amount: 0 - payment.amount },
+        ]),
+      );
   return entries.toSorted(
     (a, b) =>
       a.recordedAt.getTime() - b.recordedAt.getTime() ||

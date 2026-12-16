@@ -17,6 +17,7 @@ function PurchasesScreen() {
         onBack={() => void navigate({ to: "/" })}
         onReceive={() => void navigate({ to: "/compras/nueva" })}
         onSuppliers={() => void navigate({ to: "/proveedores" })}
+        onPayables={() => void navigate({ to: "/por-pagar" })}
         onOpen={(purchaseId) =>
           void navigate({ to: "/compras/$purchaseId", params: { purchaseId } })
         }
