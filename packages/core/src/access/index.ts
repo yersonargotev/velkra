@@ -2,6 +2,7 @@
  * Access: Devices and their enrollment, Users with their roles and personal
  * PINs, and the sessions Users unlock on a Device.
  */
+export { PIN_LENGTH } from "./pin";
 export {
   changePin,
   type ChangePinError,

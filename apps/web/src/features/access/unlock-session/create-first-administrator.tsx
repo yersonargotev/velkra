@@ -7,7 +7,8 @@ import {
 } from "@velkra/core/access";
 
 import { devicePorts } from "../../../adapters/device-ports";
-import { thisDeviceId, unlock } from "../../../adapters/session";
+import { thisDeviceId } from "../../../adapters/enrollment";
+import { unlock } from "../../../adapters/session";
 import { PinField } from "./pin-field";
 
 const MESSAGES: Record<CreateFirstAdministratorError["kind"], string> = {

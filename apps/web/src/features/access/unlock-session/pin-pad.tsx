@@ -1,12 +1,11 @@
 import { useState } from "react";
 
-import type { User } from "@velkra/core/access";
+import { PIN_LENGTH, type User } from "@velkra/core/access";
 import { Icon } from "@velkra/ui/components/icon";
 import { cn } from "@velkra/ui/lib/utils";
 
 import { unlock } from "../../../adapters/session";
 
-const PIN_LENGTH = 4;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"];
 
 /** A User types their PIN; it is checked on the fourth digit, offline. */

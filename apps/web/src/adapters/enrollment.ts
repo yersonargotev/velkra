@@ -37,6 +37,13 @@ export function enrollment(): Enrollment | null {
   }
 }
 
+/** This enrolled Device's id. Throws before enrollment. */
+export function thisDeviceId() {
+  const enrolled = enrollment();
+  if (!enrolled) throw new Error("This Device is not enrolled.");
+  return enrolled.deviceId;
+}
+
 /** The API's answer, or null when it could not be reached or failed. */
 async function post(path: string, body: unknown, deviceSecret?: string) {
   try {

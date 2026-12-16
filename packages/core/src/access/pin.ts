@@ -18,8 +18,11 @@ export type PinHash = {
   hash: string;
 };
 
+/** How many digits a personal PIN has. */
+export const PIN_LENGTH = 4;
+
 export function isPin(pin: string) {
-  return /^\d{4}$/.test(pin);
+  return pin.length === PIN_LENGTH && /^\d+$/.test(pin);
 }
 
 function toHex(bytes: Uint8Array) {

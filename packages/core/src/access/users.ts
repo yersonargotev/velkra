@@ -138,7 +138,8 @@ async function knownUsers({ events }: Pick<Ports, "events">) {
     users.set(event.id, { id: event.id, name, role, pin });
   }
   // Applied after every creation, so clock skew between Devices cannot put a
-  // change before the User it belongs to. The latest change wins.
+  // change before the User it belongs to. The change with the latest Device
+  // time wins, as Devices share no other clock.
   for (const event of await events.ofType(USER_PIN_CHANGED)) {
     const { userId, pin } = userPinChanged(event);
     const user = users.get(userId);

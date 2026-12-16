@@ -5,7 +5,7 @@ import { type Session, sessionIdle, unlockSession } from "@velkra/core/access";
 import type { Actor } from "@velkra/core/events";
 
 import { devicePorts } from "./device-ports";
-import { enrollment } from "./enrollment";
+import { thisDeviceId } from "./enrollment";
 
 /**
  * Who is using this Device: the User who unlocked it with their PIN, until
@@ -72,15 +72,16 @@ export function lockSession() {
   announce();
 }
 
-/** Locks an idle session; otherwise counts this moment as activity when asked to. */
-function checkIdle({ active }: { active: boolean }) {
+/** Locks the session once it has been idle too long. */
+function lockIfIdle() {
   const stored = read();
   if (current && (!stored || idle(stored))) lockSession();
-  else if (current && active) save(current);
 }
 
+/** A tap or key: an idle session locks first, so the tap cannot revive it. */
 function onActivity() {
-  checkIdle({ active: true });
+  lockIfIdle();
+  if (current) save(current);
 }
 
 let watching = false;
@@ -92,10 +93,8 @@ function watchIdle() {
   window.addEventListener("pointerdown", onActivity, { capture: true });
   window.addEventListener("keydown", onActivity, { capture: true });
   // A phone asleep runs no timers: check as soon as the app is seen again.
-  document.addEventListener("visibilitychange", () =>
-    checkIdle({ active: false }),
-  );
-  setInterval(() => checkIdle({ active: false }), IDLE_CHECK_MS);
+  document.addEventListener("visibilitychange", lockIfIdle);
+  setInterval(lockIfIdle, IDLE_CHECK_MS);
 }
 
 function subscribe(listener: () => void) {
@@ -109,13 +108,6 @@ function subscribe(listener: () => void) {
 /** The unlocked session, or null while the Device is locked. */
 export function useSession() {
   return useSyncExternalStore(subscribe, () => current);
-}
-
-/** This enrolled Device's id. */
-export function thisDeviceId() {
-  const enrolled = enrollment();
-  if (!enrolled) throw new Error("This Device is not enrolled.");
-  return enrolled.deviceId;
 }
 
 /** Unlocks a User's session on this Device, offline, with their PIN. */

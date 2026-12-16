@@ -26,7 +26,7 @@ Preconditions:
 - **Taken.** Fill `A` and click `Crear código`. The alert reads `Ese prefijo ya es de otro teléfono. Elige otro.`
 - **Offline.** Run `network-state-set offline`, fill `b`, and click `Crear código`. The alert reads `Sin conexión. Crear un código necesita internet.` Run `network-state-set online`.
 - **Issue.** Click `Crear código` again with `b`. The region `Código de vinculación` shows the code and `Vence a las <time>`, ten minutes after now in Bogota (`TZ=America/Bogota date +'%-I:%M'`), and the prefix `B`.
-- **Redeem.** In a second session (`-s=velkra-verify-b`, opened as in Launch step 4), redeem the code as in [Enroll a Device](./enroll-device.md). Its Home shows `Teléfono B`. Redeeming it again in a third session is refused.
+- **Redeem.** In a second session (`-s=velkra-verify-b`, opened as in Launch step 4), redeem the code as in [Enroll a Device](./enroll-device.md). Without `SYNC_URL` it knows no Users, so it asks for its own first Administrator; create one. Its Home shows `Teléfono B`. Redeeming it again in a third session is refused.
 - **Done.** Click `Listo` in the first session. Home appears.
 - **Proof.** Snapshot and screenshot the issued code and the second session's Home.
 
