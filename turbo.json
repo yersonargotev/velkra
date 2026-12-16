@@ -14,12 +14,6 @@
       "cache": false,
       "persistent": true
     },
-    "start": {
-      "dependsOn": ["build"],
-      "cache": false,
-      "persistent": true,
-      "passThroughEnv": ["*"]
-    },
     "db:push": {
       "cache": false,
       "interactive": true

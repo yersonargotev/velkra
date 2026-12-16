@@ -41,7 +41,9 @@
     "db:sync": "turbo run db:sync -F @velkra/db --",
     "db:backup": "bun packages/db/scripts/backup.ts",
     "db:seed-catalog": "bun packages/db/scripts/seed-catalog.ts",
-    "db:stamp-arrivals": "bun packages/db/scripts/stamp-arrivals.ts"
+    "db:stamp-arrivals": "bun packages/db/scripts/stamp-arrivals.ts",
+    "deploy": "bun run --cwd apps/server deploy && bun run --cwd apps/web deploy",
+    "deploy:staging": "bun run --cwd apps/server deploy:staging && bun run --cwd apps/web deploy:staging"
   },
   "devDependencies": {
     "@tanstack/eslint-plugin-query": "^5.108.7",

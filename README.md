@@ -58,7 +58,7 @@ bun run db:sync                                # sync server on http://127.0.0.1
 SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sync through it
 ```
 
-[packages/db/scripts/tursodb.ts](./packages/db/scripts/tursodb.ts) downloads `tursodb` on first use, at the version `@tursodatabase/sync-wasm` speaks, and checks its SHA-256. `bun run test:e2e` starts one too, so the two-device proof in [two-device-proof.e2e.ts](./apps/web/e2e/two-device-proof.e2e.ts) runs on every CI build: phone-sized browsers as Devices, offline and back, offline PIN unlock on both, a Device enrolled later, a second tab, and refused persistent storage. Revocation and the backup restore run beside it, and [arrival.test.ts](./packages/db/test/arrival.test.ts) shows the Store can stamp when each Business Event reached it ([research](./docs/research/server-arrival-time.md)). Real Android phones stay with the human proof (#23). The search target runs there too: [search.e2e.ts](./apps/web/e2e/search.e2e.ts) fills a Store of its own with 5,000 Products through `bun run db:seed-catalog <sync-url> <count>` ([packages/db/scripts/seed-catalog.ts](./packages/db/scripts/seed-catalog.ts)) and times each search offline with Chrome's CPU slowed to a mid-range phone's.
+[packages/db/scripts/tursodb.ts](./packages/db/scripts/tursodb.ts) downloads `tursodb` on first use, at the version `@tursodatabase/sync-wasm` speaks, and checks its SHA-256. `bun run test:e2e` starts one too, so the two-device proof in [two-device-proof.e2e.ts](./apps/web/e2e/two-device-proof.e2e.ts) runs on every CI build: phone-sized browsers as Devices, offline and back, offline PIN unlock on both, a Device enrolled later, a second tab, and refused persistent storage. Revocation and the backup restore run beside it, and [arrival.test.ts](./packages/db/test/arrival.test.ts) shows the Store can stamp when each Business Event reached it ([research](./docs/research/server-arrival-time.md)). Real Android phones stay with the human proof (#23). The measurable targets run there too: [targets.e2e.ts](./apps/web/e2e/targets.e2e.ts) fills a Store of its own with 5,000 Products through `bun run db:seed-catalog <sync-url> <count>` ([packages/db/scripts/seed-catalog.ts](./packages/db/scripts/seed-catalog.ts)) and, offline with Chrome's CPU slowed to a mid-range phone's, times each search, a common Sale, and an Expense against the spec's 300 ms, 30 s, and 15 s; a person confirms them on the reference phone, against the staging Store (#50).
 
 The local sync server checks no tokens and allows any origin. The Device database opens in one tab at a time (a Web Lock); a second tab waits and says so. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
@@ -122,6 +122,37 @@ The Store starts using Velkra from the Opening State, which the Administrator re
 The Administrator's **Reportes** on Home reads every figure from the Business Events her phone holds, offline too ([reports](./packages/core/src/reports/index.ts)). She picks a period of Bogota dates (**Hoy**, **Últimos 7 días**, **Este mes**, **Mes anterior**, or **Otras fechas**), and each report shows a chart and a table, day by day for a period up to a month long and month by month beyond: Sales (total, count, and Discounts below the Reference Price), gross Estimated Margin in pesos and as a percentage of the Sales it covers, what each Product and Category sold with its margin, Expenses by category, and Cash Movements by kind, Expenses and Supplier Payments from the Register included. A Sale counts on its Bogota date, and a Sale Reversal takes the lines it undid out of it there. A Sale with a line whose Product Cost is unknown stays in Sales but out of Estimated Margin, and the report says how many were left out. Voided Expenses and Cash Movements count for nothing.
 
 The other reports under **Reporte** show where the Store stands now, each with a chart and a table: **Por pagar** adds up open Payables per Supplier and by due date (overdue, due within seven days, later, undated); **Separados** lists Active and Expired Layaways with what each still owes, the hold ending soonest first; **Entregas pendientes** groups what waits at the Store by age (up to 7, 30, and 90 days, and older); **Stock** puts negative Stock first, then Uncounted Products, whose Stock is unknown rather than zero, then counted ones; and **Cierres pasados** lists every confirmed Daily Close with the cash expected and counted, any Cash Discrepancy, and each Transfer Account that did not match, each opening read-only. Sellers never see reports.
+
+## Deployment
+
+The Store runs on Cloudflare Workers, deployed with [`cf`](https://developers.cloudflare.com/cf/) (it runs on Node, not Bun; sign in once with `npx cf auth login`):
+
+|                             | Web app          | API                  | Turso Cloud databases                           |
+| --------------------------- | ---------------- | -------------------- | ----------------------------------------------- |
+| Production, the Store's own | `velkra`         | `velkra-api`         | `velkra-store`, `velkra-access`                 |
+| Staging, a rehearsal Store  | `velkra-staging` | `velkra-api-staging` | `velkra-staging-store`, `velkra-staging-access` |
+
+Each Worker is served at `https://<name>.yersonargotev.workers.dev`. Staging holds sample data, such as the 5,000 Products of `bun run db:seed-catalog`, for measuring the targets and trying the printer on real phones; nothing recorded there reaches the Store, and nothing recorded on the Store can be deleted, so rehearse on staging.
+
+```sh
+bun run deploy           # the API, then the web app built against it
+bun run deploy:staging   # the same, with --mode staging
+```
+
+The web app is static assets ([apps/web/cloudflare.config.ts](./apps/web/cloudflare.config.ts)); [apps/web/public/_headers](./apps/web/public/_headers) sends the cross-origin isolation headers. The API is [src/worker.ts](./apps/server/src/worker.ts), which reaches its access database over HTTP; development and the end-to-end tests run the same routes on Bun ([src/index.ts](./apps/server/src/index.ts)). Its settings are Worker secrets, declared in [apps/server/cloudflare.config.ts](./apps/server/cloudflare.config.ts): `CORS_ORIGIN` (the web app's origin), `ACCESS_DATABASE_URL` and `ACCESS_DATABASE_AUTH_TOKEN` (`turso db tokens create <access-db>`), `SYNC_URL` (the Store database's `https://` URL), and `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN` (`turso auth api-tokens mint velkra-api`). A new Worker takes them from a file on its first deploy, kept outside the repository and deleted afterwards; later, change one at a time:
+
+```sh
+cf deploy --secrets-file <secrets.json>   # first deploy, from apps/server (add --mode staging for staging)
+cf workers secrets update <NAME> --worker velkra-api --type secret_text --text <value>
+```
+
+The bootstrap code for a Store's first Device comes from its access database:
+
+```sh
+ACCESS_DATABASE_URL=$(turso db show velkra-access --url) \
+ACCESS_DATABASE_AUTH_TOKEN=$(turso db tokens create velkra-access -e 1d) \
+bun run --cwd apps/server bootstrap-code A
+```
 
 ## Backup and restore
 

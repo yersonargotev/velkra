@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { logger } from "hono/logger";
 
 import type { DeviceRegistry } from "./devices/registry";
 import { deviceRoutes } from "./devices/routes";
@@ -18,4 +20,18 @@ export function createApp({ devices, tokens, syncUrl }: AppDependencies) {
     .get("/", (c) => c.text("OK"))
     .route("/", deviceRoutes(devices, syncUrl))
     .route("/", syncRoutes(devices, tokens));
+}
+
+/** The API as it runs: its routes, with request logging and CORS for the web app's origin. */
+export function createServer({
+  corsOrigin,
+  ...dependencies
+}: AppDependencies & { corsOrigin: string }) {
+  return new Hono()
+    .use(logger())
+    .use(
+      "/*",
+      cors({ origin: corsOrigin, allowMethods: ["GET", "POST", "OPTIONS"] }),
+    )
+    .route("/", createApp(dependencies));
 }

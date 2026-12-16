@@ -4,6 +4,8 @@
  *
  *   bun run db:seed-catalog http://127.0.0.1:8081 5000
  *
+ * SYNC_AUTH_TOKEN authenticates with Turso Cloud; a local sync server needs none.
+ *
  * It writes through Turso Sync, the way a Device does, so every Device that
  * syncs with the database receives the Products. Ten Categories hold Products
  * named `<kind> <brand> M<n>`, with the reference `VK-<n>` (four digits): for
@@ -57,12 +59,17 @@ const seeder: Actor = {
 };
 
 /** Creates `count` Products in ten Categories on the database at `url`. */
-export async function seedCatalog(url: string, count: number) {
+export async function seedCatalog(
+  url: string,
+  count: number,
+  authToken?: string,
+) {
   const work = mkdtempSync(join(tmpdir(), "velkra-seed-"));
   try {
     const client = await connect({
       path: join(work, "seed.db"),
       url,
+      authToken,
       clientName: "velkra-seed-catalog",
     });
     try {
@@ -129,7 +136,11 @@ if (import.meta.main) {
     process.exit(1);
   }
   const started = performance.now();
-  await seedCatalog(url, Number(count));
+  await seedCatalog(
+    url,
+    Number(count),
+    process.env["SYNC_AUTH_TOKEN"] || undefined,
+  );
   console.log(
     `Seeded ${count} Products into ${url} in ${Math.round(performance.now() - started)} ms.`,
   );
