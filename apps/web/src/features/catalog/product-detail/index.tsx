@@ -7,11 +7,12 @@ import {
   type Category,
   changeProductPhoto,
   type ChangeProductPhotoError,
+  detailsInput,
   editProduct,
   type EditProductError,
   type Product,
-  type ProductChange,
   type ProductDetails,
+  type ProductHistoryEntry,
   setProductSerialized,
   type SetProductSerializedError,
 } from "@velkra/core/catalog";
@@ -30,7 +31,6 @@ import { useUserName } from "../../../adapters/users-collection";
 import { PriceBadge, StockBadge } from "../product-list";
 import {
   DETAILS_MESSAGES,
-  type DetailsValues,
   PhotoPicker,
   ProductFields,
   toDetailsInput,
@@ -263,17 +263,9 @@ function EditDetails({
   const { categories, choices } = useCategoryChoices(
     product.details.categoryId,
   );
-  const { details } = product;
   const form = useForm({
     defaultValues: {
-      details: toDetailsValues({
-        name: details.name,
-        brand: details.brand ?? "",
-        reference: details.reference ?? "",
-        color: details.color ?? "",
-        categoryId: details.categoryId,
-        attributes: details.attributes,
-      }) satisfies DetailsValues,
+      details: toDetailsValues(detailsInput(product)),
     },
     onSubmit: async ({ value }) => {
       setError(null);
@@ -488,7 +480,7 @@ function summary(details: ProductDetails, categories: Category[]) {
     .join(" · ");
 }
 
-function describe(change: ProductChange, categories: Category[]) {
+function describe(change: ProductHistoryEntry, categories: Category[]) {
   if (change.change === "created" || change.change === "edited")
     return {
       title: change.change === "created" ? "Creado" : "Editado",

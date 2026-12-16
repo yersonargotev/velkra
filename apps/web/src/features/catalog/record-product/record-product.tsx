@@ -99,11 +99,7 @@ function ProductForm({
       details: source ? toDetailsValues(duplicateInput(source)) : EMPTY,
       photo: null as string | null,
       serialized: null as boolean | null,
-      // The Administrator's copy keeps the price, ready to change.
-      referencePrice:
-        isAdministrator && source?.referencePrice
-          ? String(source.referencePrice)
-          : "",
+      referencePrice: "",
     },
     onSubmit: async ({ value }) => {
       setError(null);

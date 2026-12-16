@@ -60,7 +60,7 @@ export type NewProductInput = ProductDetailsInput & {
 
 type Change = { id: string; by: string; at: Date };
 
-export type ProductChange = Change &
+export type ProductHistoryEntry = Change &
   (
     | { change: "created"; details: ProductDetails }
     | { change: "edited"; details: ProductDetails }
@@ -83,7 +83,7 @@ export type Product = {
   /** Null until the Administrator sets it: the Product is in her Review List. */
   referencePrice: Pesos | null;
   /** Every change, oldest first. */
-  history: ProductChange[];
+  history: ProductHistoryEntry[];
 };
 
 type AdministratorOnly = { kind: "AdministratorOnly" };
@@ -210,7 +210,16 @@ export async function createProduct(
  * Administrator's Serialized override.
  */
 export function duplicateInput(product: Product): NewProductInput {
-  const { details } = product;
+  return {
+    ...detailsInput(product),
+    photo: null,
+    serialized: null,
+    referencePrice: null,
+  };
+}
+
+/** A Product's details as the fields that edit them hold them. */
+export function detailsInput({ details }: Product): ProductDetailsInput {
   return {
     name: details.name,
     brand: details.brand ?? "",
@@ -218,9 +227,6 @@ export function duplicateInput(product: Product): NewProductInput {
     color: details.color ?? "",
     categoryId: details.categoryId,
     attributes: details.attributes.map(({ name, value }) => ({ name, value })),
-    photo: null,
-    serialized: null,
-    referencePrice: null,
   };
 }
 

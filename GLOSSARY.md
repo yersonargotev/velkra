@@ -127,7 +127,7 @@ The Administrator's view of who recorded, corrected, or authorized each record, 
 _Avoid_: Log, audit table
 
 **Review List**:
-The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record.
+The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. A Product without a Reference Price is the exception: it leaves the list once she sets its price.
 _Avoid_: Inbox, approvals queue
 
 ### Stock and money
