@@ -2,8 +2,9 @@
  * The Administrator's Payables view: what the Store owes, sorted by when it
  * is due, with overdue and due-soon markers and a total per Supplier.
  */
-import { isPesos, type Pesos } from "../money";
+import type { Pesos } from "../money";
 import type { Payable, SupplierAdvance } from "./payments";
+import { pesos } from "./records";
 
 /** A Payable is due soon from this many days before its due date until the day itself. */
 export const DUE_SOON_DAYS = 7;
@@ -76,7 +77,7 @@ export function payablesOverview(
     );
 
   const suppliers = new Map<string, SupplierPayables>();
-  const of = (supplierId: string) => {
+  const supplierTotals = (supplierId: string) => {
     let totals = suppliers.get(supplierId);
     if (!totals) {
       totals = {
@@ -90,12 +91,12 @@ export function payablesOverview(
     return totals;
   };
   for (const { supplierId, balance } of open) {
-    const totals = of(supplierId);
+    const totals = supplierTotals(supplierId);
     totals.balance = pesos(totals.balance + balance);
     totals.payables += 1;
   }
   for (const { supplierId, held } of advances)
-    if (held > 0) of(supplierId).advance = held;
+    if (held > 0) supplierTotals(supplierId).advance = held;
 
   return {
     payables: open,
@@ -105,10 +106,4 @@ export function payablesOverview(
     ),
     total: pesos(open.reduce((sum, { balance }) => sum + balance, 0)),
   };
-}
-
-function pesos(amount: number): Pesos {
-  if (!isPesos(amount))
-    throw new Error(`${amount} is not a whole number of pesos.`);
-  return amount;
 }

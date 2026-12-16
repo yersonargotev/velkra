@@ -16,7 +16,7 @@ import {
 } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { append, inDeviceTime, invalid, isObject } from "./records";
+import { append, inDeviceTime, invalid, isObject, pesos } from "./records";
 import { knownSuppliers } from "./suppliers";
 
 export const PURCHASE_RECORDED = "PurchaseRecorded";
@@ -258,13 +258,6 @@ function newPurchase(
       ),
     ),
   };
-}
-
-/** A whole amount of pesos, as every sum of whole pesos within safe integers is. */
-function pesos(amount: number): Pesos {
-  if (!isPesos(amount))
-    throw new Error(`${amount} is not a whole number of pesos.`);
-  return amount;
 }
 
 /** A calendar date as "YYYY-MM-DD" that exists, such as "2027-01-15". */

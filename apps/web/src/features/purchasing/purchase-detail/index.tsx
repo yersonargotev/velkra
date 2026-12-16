@@ -1,7 +1,10 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import { applySupplierAdvance } from "@velkra/core/purchasing";
+import {
+  applySupplierAdvance,
+  type ApplySupplierAdvanceError,
+} from "@velkra/core/purchasing";
 import { Icon } from "@velkra/ui/components/icon";
 import {
   formatBogotaDateTime,
@@ -23,6 +26,15 @@ import {
 import { currentActor } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
 import { paymentSourceLabel } from "../payable-labels";
+
+const APPLY_MESSAGES: Record<ApplySupplierAdvanceError["kind"], string> = {
+  AdministratorOnly: "Solo un Administrador aplica anticipos.",
+  PayableNotFound: "Esa compra no existe en este teléfono.",
+  PayableSettled: "Esta compra ya está pagada.",
+  AmountNotPositivePesos: "No hay anticipo para aplicar.",
+  AmountAboveBalance: "El saldo cambió. Intenta de nuevo.",
+  AmountAboveAdvance: "El anticipo cambió. Intenta de nuevo.",
+};
 
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
@@ -84,7 +96,7 @@ export function PurchaseDetail({
     setApplied(
       result.ok
         ? `Anticipo aplicado · ${formatPesos(applicable)}`
-        : "El anticipo cambió. Intenta de nuevo.",
+        : APPLY_MESSAGES[result.error.kind],
     );
   }
 

@@ -206,7 +206,7 @@ describe("a Supplier Payment", () => {
       { paid: 2_000_000, balance: 0 },
     ]);
     expect(await listSupplierAdvances(s.ports)).toMatchObject([
-      { id: s.andina, supplierId: s.andina, held: 300_000 },
+      { supplierId: s.andina, held: 300_000 },
     ]);
   });
 });
@@ -293,7 +293,7 @@ describe("a Supplier Advance", () => {
       payment: { payableId: null, applied: 0, advance: 1_500_000 },
     });
     expect(await listSupplierAdvances(s.ports)).toMatchObject([
-      { id: roma, supplierId: roma, held: 1_500_000 },
+      { supplierId: roma, held: 1_500_000 },
     ]);
 
     s.clock.set("2026-12-20T15:00:00Z");
@@ -320,7 +320,7 @@ describe("a Supplier Advance", () => {
       ],
     });
     expect(await listSupplierAdvances(s.ports)).toMatchObject([
-      { id: roma, supplierId: roma, held: 500_000 },
+      { supplierId: roma, held: 500_000 },
     ]);
   });
 

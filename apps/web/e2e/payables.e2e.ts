@@ -74,7 +74,7 @@ test("the Administrator pays a Payable from the Register and outside it, and an 
   await page.goto("/por-pagar");
   await expect(
     page.getByRole("region", { name: "Por proveedor" }),
-  ).toContainText(`${supplier}`);
+  ).toContainText(supplier);
   await expect(
     page.getByRole("region", { name: "Por proveedor" }),
   ).toContainText("Anticipo $ 50.000");

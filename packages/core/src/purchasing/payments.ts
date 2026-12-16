@@ -20,7 +20,7 @@ import {
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { listPurchases } from "./purchases";
-import { append, inDeviceTime, invalid, isObject } from "./records";
+import { append, inDeviceTime, invalid, isObject, pesos } from "./records";
 import { knownSuppliers } from "./suppliers";
 
 const SUPPLIER_PAYMENT_RECORDED = "SupplierPaymentRecorded";
@@ -92,8 +92,8 @@ export type Payable = {
   payments: PayablePayment[];
 };
 
-/** What a Supplier holds from Supplier Advances not applied yet, by the Supplier's id. */
-export type SupplierAdvance = { id: string; supplierId: string; held: Pesos };
+/** What a Supplier holds from Supplier Advances not yet applied. */
+export type SupplierAdvance = { supplierId: string; held: Pesos };
 
 export type RecordSupplierPaymentError =
   | { kind: "AdministratorOnly" }
@@ -116,15 +116,11 @@ export type ApplySupplierAdvanceError =
   | { kind: "AmountAboveBalance"; balance: Pesos }
   | { kind: "AmountAboveAdvance"; held: Pesos };
 
-type StoredSource =
-  | { kind: "register"; method: PaymentMethod }
-  | { kind: "outside"; paidBy: string };
-
 type SupplierPaymentRecorded = {
   supplierId: string;
   payableId: string | null;
   amount: Pesos;
-  source: StoredSource;
+  source: SupplierPaymentSourceInput;
 };
 
 type SupplierAdvanceApplied = { payableId: string; amount: Pesos };
@@ -161,7 +157,7 @@ export async function recordSupplierPayment(
   if (!isPesos(input.amount) || input.amount <= 0)
     return { ok: false, error: { kind: "AmountNotPositivePesos" } };
   const { source } = input;
-  let stored: StoredSource;
+  let stored: SupplierPaymentSourceInput;
   if (source.kind === "register") {
     if (!usable(source.method, accounts))
       return { ok: false, error: { kind: "TransferAccountUnavailable" } };
@@ -242,7 +238,7 @@ export async function listSupplierAdvances(
 ): Promise<SupplierAdvance[]> {
   return [...(await ledger(ports)).advances]
     .filter(([, held]) => held > 0)
-    .map(([supplierId, held]) => ({ id: supplierId, supplierId, held }));
+    .map(([supplierId, held]) => ({ supplierId, held }));
 }
 
 /**
@@ -349,14 +345,9 @@ async function ledger(ports: Pick<Ports, "events">) {
   return { payables, payments, advances };
 }
 
-/** A whole amount of pesos, as every sum of whole pesos within safe integers is. */
-function pesos(amount: number): Pesos {
-  if (!isPesos(amount))
-    throw new Error(`${amount} is not a whole number of pesos.`);
-  return amount;
-}
-
-function isStoredSource(value: unknown): value is StoredSource {
+function isSupplierPaymentSourceInput(
+  value: unknown,
+): value is SupplierPaymentSourceInput {
   if (!isObject(value)) return false;
   if (value.kind === "register") return isPaymentMethod(value.method);
   return value.kind === "outside" && typeof value.paidBy === "string";
@@ -373,7 +364,7 @@ function supplierPaymentRecorded(
     (payload.payableId === null || typeof payload.payableId === "string") &&
     isPesos(payload.amount) &&
     payload.amount > 0 &&
-    isStoredSource(payload.source)
+    isSupplierPaymentSourceInput(payload.source)
   )
     return {
       supplierId: payload.supplierId,

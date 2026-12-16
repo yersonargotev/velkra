@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { PaymentMethod } from "@velkra/core/cash";
 import {
+  payablesOverview,
   recordSupplierPayment,
   type RecordSupplierPaymentError,
 } from "@velkra/core/purchasing";
@@ -89,19 +90,17 @@ export function RecordSupplierPayment({
   );
   const supplierName =
     suppliers.find((s) => s.id === supplierId)?.details.name ?? "";
-  const open = payables
-    .filter((p) => p.supplierId === supplierId && p.balance > 0)
-    .toSorted(
-      (a, b) =>
-        (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") ||
-        a.recordedAt.getTime() - b.recordedAt.getTime(),
-    );
+  // The Supplier's open Payables, soonest due first, as Por pagar lists them.
+  const [now] = useState(() => new Date());
+  const open = payablesOverview(payables, [], now).payables.filter(
+    (p) => p.supplierId === supplierId,
+  );
   const payable = open.find((p) => p.purchaseId === toward);
   const typed = Number(amount || 0);
   const excess = payable ? Math.max(0, typed - payable.balance) : 0;
   const methods = [{ id: CASH, name: "Efectivo" }, ...accounts];
 
-  function changed() {
+  function clearError() {
     setError(null);
   }
 
@@ -165,7 +164,7 @@ export function RecordSupplierPayment({
             onChange={(event) => {
               setSupplierId(event.target.value);
               setToward("");
-              changed();
+              clearError();
             }}
           >
             <option value="">Elige el proveedor</option>
@@ -189,7 +188,7 @@ export function RecordSupplierPayment({
                   className={choice}
                   onClick={() => {
                     setToward(candidate.purchaseId);
-                    changed();
+                    clearError();
                   }}
                 >
                   <strong className="text-sm">
@@ -211,7 +210,7 @@ export function RecordSupplierPayment({
                 className={choice}
                 onClick={() => {
                   setToward(ADVANCE);
-                  changed();
+                  clearError();
                 }}
               >
                 <strong className="text-sm">Anticipo</strong>
@@ -237,7 +236,7 @@ export function RecordSupplierPayment({
               onChange={(event) => {
                 // Twelve digits, up to $ 999.999.999.999, stay exact as integer pesos.
                 setAmount(event.target.value.replace(/\D/g, "").slice(0, 12));
-                changed();
+                clearError();
               }}
             />
           </span>
@@ -263,7 +262,7 @@ export function RecordSupplierPayment({
               className={segment}
               onClick={() => {
                 setFromRegister(true);
-                changed();
+                clearError();
               }}
             >
               Caja
@@ -274,7 +273,7 @@ export function RecordSupplierPayment({
               className={segment}
               onClick={() => {
                 setFromRegister(false);
-                changed();
+                clearError();
               }}
             >
               Fuera de caja
@@ -293,7 +292,7 @@ export function RecordSupplierPayment({
                   className={segment}
                   onClick={() => {
                     setMethod(option.id);
-                    changed();
+                    clearError();
                   }}
                 >
                   {option.name}
@@ -313,7 +312,7 @@ export function RecordSupplierPayment({
               value={paidBy}
               onChange={(event) => {
                 setPaidBy(event.target.value);
-                changed();
+                clearError();
               }}
             />
             <span className="mt-1.5 block text-xs leading-[1.45] text-quiet">

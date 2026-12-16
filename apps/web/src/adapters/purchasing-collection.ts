@@ -28,5 +28,8 @@ export const payablesCollection = listedCollection("payables", async () =>
 /** Each Supplier holding a Supplier Advance not yet applied, by the Supplier's id. */
 export const supplierAdvancesCollection = listedCollection(
   "supplier-advances",
-  () => listSupplierAdvances({ events: deviceEvents }),
+  async () =>
+    (await listSupplierAdvances({ events: deviceEvents })).map((advance) =>
+      Object.assign(advance, { id: advance.supplierId }),
+    ),
 );
