@@ -20,6 +20,9 @@ test("a Sale Line delivered later names its Customer, waits in Entregas, and rec
   await page.getByLabel("Nombre").fill(mattress);
   await page.getByLabel("Precio de referencia").fill("900000");
   await page.getByRole("button", { name: "Guardar producto" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    `Producto creado · ${mattress}`,
+  );
   await page.getByRole("button", { name: "Volver" }).click();
 
   await page.getByRole("link", { name: "Nueva venta" }).click();
