@@ -12,6 +12,8 @@ const enrollmentSchema = z.object({
   receiptPrefix: z.string(),
   /** The Store's Turso database, or null when Devices keep their records local. */
   syncUrl: z.string().nullable(),
+  /** Set once the API refuses this Device as revoked; it never syncs again. */
+  revoked: z.boolean().default(false),
 });
 export type Enrollment = z.infer<typeof enrollmentSchema>;
 
@@ -24,6 +26,17 @@ const syncTokenSchema = z.object({
   expiresAt: z.coerce.date(),
 });
 const errorSchema = z.object({ error: z.string() });
+const devicesSchema = z.object({
+  devices: z.array(
+    z.object({
+      deviceId: z.string(),
+      receiptPrefix: z.string(),
+      enrolledAt: z.coerce.date(),
+      revokedAt: z.coerce.date().nullable(),
+    }),
+  ),
+});
+const revokedSchema = z.object({ revokedAt: z.coerce.date() });
 
 /** This Device's enrollment, or null before it is enrolled. */
 export function enrollment(): Enrollment | null {
@@ -37,6 +50,16 @@ export function enrollment(): Enrollment | null {
   }
 }
 
+/** Remembers that the API refused this Device as revoked, across reloads. */
+export function markThisDeviceRevoked() {
+  const enrolled = enrollment();
+  if (enrolled)
+    localStorage.setItem(
+      ENROLLMENT_KEY,
+      JSON.stringify({ ...enrolled, revoked: true }),
+    );
+}
+
 /** This enrolled Device's id. Throws before enrollment. */
 export function thisDeviceId() {
   const enrolled = enrollment();
@@ -44,17 +67,23 @@ export function thisDeviceId() {
   return enrolled.deviceId;
 }
 
-/** The API's answer, or null when it could not be reached or failed. */
-async function post(path: string, body: unknown, deviceSecret?: string) {
+/**
+ * The API's answer, or null when it could not be reached or failed. An
+ * enrolled Device sends its credential.
+ */
+async function call(method: "GET" | "POST", path: string, body?: unknown) {
   try {
-    const response = await fetch(new URL(path, ENV.VITE_SERVER_URL), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(deviceSecret ? { authorization: `Bearer ${deviceSecret}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
+    const deviceSecret = enrollment()?.deviceSecret;
+    const headers = {
+      "content-type": "application/json",
+      ...(deviceSecret ? { authorization: `Bearer ${deviceSecret}` } : {}),
+    };
+    const response = await fetch(
+      new URL(path, ENV.VITE_SERVER_URL),
+      method === "GET"
+        ? { method, headers }
+        : { method, headers, body: JSON.stringify(body ?? {}) },
+    );
     if (response.status >= 500) return null;
     const json: unknown = await response.json();
     return { ok: response.ok, json };
@@ -63,13 +92,42 @@ async function post(path: string, body: unknown, deviceSecret?: string) {
   }
 }
 
+/** The API could not be reached: no connection, or the server failed. */
+type Unreachable = { kind: "Unreachable" };
+
+/**
+ * Asks the API and reads its answer with `schema`, or its refusal as one of
+ * `kinds`; any other answer counts as unreachable.
+ */
+async function ask<T, K extends string>(
+  request: { method: "GET" | "POST"; path: string; body?: unknown },
+  schema: z.ZodType<T>,
+  kinds: readonly [K, ...K[]],
+): Promise<
+  { ok: true; value: T } | { ok: false; error: { kind: K } | Unreachable }
+> {
+  const response = await call(request.method, request.path, request.body);
+  if (!response) return { ok: false, error: { kind: "Unreachable" } };
+  const answer = schema.safeParse(response.json);
+  if (response.ok && answer.success) return { ok: true, value: answer.data };
+  const refusal = z.enum(kinds).safeParse(errorKind(response.json));
+  return {
+    ok: false,
+    error: refusal.success ? { kind: refusal.data } : { kind: "Unreachable" },
+  };
+}
+
 function errorKind(json: unknown) {
   const parsed = errorSchema.safeParse(json);
   return parsed.success ? parsed.data.error : "";
 }
 
-/** The API could not be reached: no connection, or the server failed. */
-type Unreachable = { kind: "Unreachable" };
+/** The API's refusal of this Device: never enrolled, or revoked since. */
+const DEVICE_REFUSALS = ["DeviceNotEnrolled", "DeviceRevoked"] as const;
+
+/** Why a request only an enrolled Device makes failed. */
+export type DeviceRequestError =
+  { kind: (typeof DEVICE_REFUSALS)[number] } | Unreachable;
 
 export type EnrollError = { kind: "CodeNotRedeemable" } | Unreachable;
 
@@ -79,7 +137,7 @@ export async function enrollThisDevice(
 ): Promise<
   { ok: true; enrollment: Enrollment } | { ok: false; error: EnrollError }
 > {
-  const response = await post("/devices", { code });
+  const response = await call("POST", "/devices", { code });
   if (!response) return { ok: false, error: { kind: "Unreachable" } };
   const enrolled = enrollmentSchema.safeParse(response.json);
   if (!response.ok || !enrolled.success)
@@ -91,7 +149,7 @@ export async function enrollThisDevice(
 const ISSUE_CODE_ERRORS = [
   "ReceiptPrefixInvalid",
   "ReceiptPrefixTaken",
-  "DeviceNotEnrolled",
+  ...DEVICE_REFUSALS,
 ] as const;
 
 export type IssueCodeError =
@@ -104,28 +162,68 @@ export async function issueEnrollmentCode(
   | { ok: true; code: string; expiresAt: Date }
   | { ok: false; error: IssueCodeError }
 > {
-  const response = await post(
-    "/enrollment-codes",
-    { receiptPrefix },
-    enrollment()?.deviceSecret,
+  const answer = await ask(
+    { method: "POST", path: "/enrollment-codes", body: { receiptPrefix } },
+    issuedCodeSchema,
+    ISSUE_CODE_ERRORS,
   );
-  if (!response) return { ok: false, error: { kind: "Unreachable" } };
-  const issued = issuedCodeSchema.safeParse(response.json);
-  if (response.ok && issued.success) return { ok: true, ...issued.data };
-  const kind = z.enum(ISSUE_CODE_ERRORS).safeParse(errorKind(response.json));
-  return {
-    ok: false,
-    error: kind.success ? { kind: kind.data } : { kind: "Unreachable" },
-  };
+  return answer.ok ? { ok: true, ...answer.value } : answer;
 }
 
-/** A Turso token for this Device, lasting 60 minutes or less. Throws when refused. */
-export async function requestSyncToken() {
-  const response = await post("/sync/token", {}, enrollment()?.deviceSecret);
-  const token = syncTokenSchema.safeParse(response?.json);
-  if (!response?.ok || !token.success)
-    throw new Error(
-      `No sync token: ${errorKind(response?.json) || "the API is unreachable"}`,
-    );
-  return token.data;
+export type SyncToken = z.infer<typeof syncTokenSchema>;
+
+/** A Turso token for this Device, lasting 60 minutes or less. A revoked Device is refused. */
+export async function requestSyncToken(): Promise<
+  { ok: true; token: SyncToken } | { ok: false; error: DeviceRequestError }
+> {
+  const answer = await ask(
+    { method: "POST", path: "/sync/token" },
+    syncTokenSchema,
+    DEVICE_REFUSALS,
+  );
+  return answer.ok ? { ok: true, token: answer.value } : answer;
+}
+
+export type StoreDevice = z.infer<typeof devicesSchema>["devices"][number];
+
+/** Every Device enrolled in the Store, revoked ones included. Needs a connection. */
+export async function listDevices(): Promise<
+  | { ok: true; devices: StoreDevice[] }
+  | { ok: false; error: DeviceRequestError }
+> {
+  const answer = await ask(
+    { method: "GET", path: "/devices" },
+    devicesSchema,
+    DEVICE_REFUSALS,
+  );
+  return answer.ok ? { ok: true, devices: answer.value.devices } : answer;
+}
+
+const REVOKE_ERRORS = [
+  "DeviceNotFound",
+  "RevokingThisDevice",
+  ...DEVICE_REFUSALS,
+] as const;
+
+export type RevokeDeviceError =
+  { kind: (typeof REVOKE_ERRORS)[number] } | Unreachable;
+
+/**
+ * Revokes another Device: the API refuses it new tokens, so it loses access
+ * at its next sync. Needs a connection.
+ */
+export async function revokeDevice(
+  deviceId: string,
+): Promise<
+  { ok: true; revokedAt: Date } | { ok: false; error: RevokeDeviceError }
+> {
+  const answer = await ask(
+    {
+      method: "POST",
+      path: `/devices/${encodeURIComponent(deviceId)}/revoke`,
+    },
+    revokedSchema,
+    REVOKE_ERRORS,
+  );
+  return answer.ok ? { ok: true, revokedAt: answer.value.revokedAt } : answer;
 }

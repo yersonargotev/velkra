@@ -7,6 +7,7 @@ import { hashPin, isPin, isPinHash, type PinHash, pinMatches } from "./pin";
 
 const USER_CREATED = "UserCreated";
 const USER_PIN_CHANGED = "UserPinChanged";
+const USER_REMOVED = "UserRemoved";
 
 export type User = { id: string; name: string; role: Role };
 
@@ -37,6 +38,11 @@ export type ChangePinError =
   AdministratorOnly | { kind: "UserNotFound" } | { kind: "PinInvalid" };
 
 type UserPinChanged = { userId: string; pin: PinHash };
+
+export type RemoveUserError =
+  AdministratorOnly | { kind: "UserNotFound" } | { kind: "RemovingSelf" };
+
+type UserRemoved = { userId: string };
 
 export type UnlockError = { kind: "PinIncorrect" } | { kind: "UserNotFound" };
 
@@ -72,8 +78,9 @@ async function appendUser(
 }
 
 /**
- * Creates the Store's first Administrator on a Device that knows no Users yet.
- * She records her own creation, so it is attributed to her.
+ * Creates the Store's first Administrator on a Device that knows no Users yet,
+ * removed ones included. She records her own creation, so it is attributed to
+ * her.
  */
 export async function createFirstAdministrator(
   ports: Ports,
@@ -128,9 +135,43 @@ export async function changePin(
   return { ok: true };
 }
 
+/**
+ * The Administrator removes another User: once a Device syncs the removal,
+ * that User no longer unlocks there. What the User recorded is kept.
+ */
+export async function removeUser(
+  ports: Ports,
+  actor: Actor,
+  input: { userId: string },
+): Promise<{ ok: true } | { ok: false; error: RemoveUserError }> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  if (input.userId === actor.userId)
+    return { ok: false, error: { kind: "RemovingSelf" } };
+  if (!(await knownUsers(ports)).has(input.userId))
+    return { ok: false, error: { kind: "UserNotFound" } };
+
+  const payload: UserRemoved = { userId: input.userId };
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: USER_REMOVED,
+    domain: "access",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true };
+}
+
 type KnownUser = User & { pin: PinHash };
 
-/** Every User this Device knows, with the PIN hash it last synced. */
+/**
+ * Every User this Device knows and has not seen removed, with the PIN hash it
+ * last synced.
+ */
 async function knownUsers({ events }: Pick<Ports, "events">) {
   const users = new Map<string, KnownUser>();
   for (const event of await events.ofType(USER_CREATED)) {
@@ -145,6 +186,8 @@ async function knownUsers({ events }: Pick<Ports, "events">) {
     const user = users.get(userId);
     if (user) user.pin = pin;
   }
+  for (const event of await events.ofType(USER_REMOVED))
+    users.delete(userRemoved(event).userId);
   return users;
 }
 
@@ -207,4 +250,16 @@ function userPinChanged(event: BusinessEvent): UserPinChanged {
   )
     return { userId: payload.userId, pin: payload.pin };
   throw new Error(`Business Event ${event.id} is not a valid PIN change.`);
+}
+
+function userRemoved(event: BusinessEvent): UserRemoved {
+  const { payload } = event;
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "userId" in payload &&
+    typeof payload.userId === "string"
+  )
+    return { userId: payload.userId };
+  throw new Error(`Business Event ${event.id} is not a valid User removal.`);
 }

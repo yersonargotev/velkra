@@ -28,7 +28,8 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Enroll a Device](./enroll-device.md): a new Device opens on `Vincular este teléfono` and enrolls online with a single-use code.
 - [Issue an enrollment code](./issue-enrollment-code.md): an enrolled Device issues a 10-minute code that enrolls another Device with the receipt prefix assigned to it.
 - [Unlock a session](./unlock-session.md): a Device with no Users creates its first Administrator; Users unlock with their PIN, offline, switch Users, and lock after 10 idle minutes; Sellers see no Administrator-only screen.
-- [Manage Users](./manage-users.md): the Administrator creates Administrators and Sellers with a personal PIN and changes any User's PIN.
+- [Manage Users](./manage-users.md): the Administrator creates Administrators and Sellers with a personal PIN, changes any User's PIN, and removes a departed User, whose records are kept.
+- [Manage Devices](./manage-devices.md): the Administrator lists the Store's Devices online and revokes a lost one, which sends what it recorded and loses access at its next sync.
 - [Device status](./device-status.md): Home shows the Device's receipt prefix, its last sync time, its count of records not yet sent, and a warning when the browser may evict its data; a second tab waits for the first.
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.

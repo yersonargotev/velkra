@@ -4,9 +4,11 @@ import { z } from "zod";
 import type { DeviceRegistry } from "./registry";
 import { requireDevice } from "./require-device";
 
-/** A taken receipt prefix conflicts with another Device; anything else is a bad request. */
+/** Conflicts with another Device or this one, an unknown Device, or else a bad request. */
 function errorStatus(kind: string) {
-  return kind === "ReceiptPrefixTaken" ? 409 : 400;
+  if (kind === "ReceiptPrefixTaken" || kind === "RevokingThisDevice")
+    return 409;
+  return kind === "DeviceNotFound" ? 404 : 400;
 }
 
 /** The body's string field, or "" when the body lacks it, so the registry refuses it. */
@@ -17,7 +19,7 @@ async function field(request: Request, key: string) {
   return body.success ? (body.data[key] ?? "") : "";
 }
 
-/** Enrollment: issuing one-time codes and redeeming them. */
+/** Enrollment: issuing one-time codes and redeeming them; listing and revoking Devices. */
 export function deviceRoutes(devices: DeviceRegistry, syncUrl: string | null) {
   return new Hono()
     .post("/enrollment-codes", requireDevice(devices), async (c) => {
@@ -46,5 +48,26 @@ export function deviceRoutes(devices: DeviceRegistry, syncUrl: string | null) {
           errorStatus(result.error.kind),
         );
       return c.json({ ...result.device, syncUrl }, 201);
+    })
+    .get("/devices", requireDevice(devices), async (c) => {
+      const listed = await devices.list();
+      return c.json({
+        devices: listed.map((device) => ({
+          deviceId: device.deviceId,
+          receiptPrefix: device.receiptPrefix,
+          enrolledAt: device.enrolledAt.toISOString(),
+          revokedAt: device.revokedAt?.toISOString() ?? null,
+        })),
+      });
+    })
+    .post("/devices/:deviceId/revoke", requireDevice(devices), async (c) => {
+      const deviceId = c.req.param("deviceId");
+      const result = await devices.revoke(deviceId, c.var.deviceId);
+      if (!result.ok)
+        return c.json(
+          { error: result.error.kind },
+          errorStatus(result.error.kind),
+        );
+      return c.json({ deviceId, revokedAt: result.revokedAt.toISOString() });
     });
 }

@@ -23,7 +23,7 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 | Workspace         | Holds                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only). |
-| `apps/server`     | The Hono API on Bun: Device enrollment (`devices`) and Turso tokens (`sync`). One folder per capability.                    |
+| `apps/server`     | The Hono API on Bun: Device enrollment and revocation (`devices`) and Turso tokens (`sync`). One folder per capability.     |
 | `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                |
 | `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                        |
 | `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                   |
@@ -46,6 +46,8 @@ bun run --cwd apps/server bootstrap-code A   # A is the Device's receipt prefix
 A Device in a Store with no Users asks for the Store's first Administrator, who creates herself with a personal 4-digit PIN and then creates the other Users under **Usuarios**. Users and their PIN hashes (PBKDF2-SHA256, salted) are Business Events, so they sync to every Device, and a User unlocks offline against the hashes the Device last synced. Sessions belong to the tab, survive a reload, and lock after 10 idle minutes or with **Cambiar usuario**.
 
 An Administrator's session then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
+
+An Administrator removes a departed User under **Usuarios** and revokes a lost Device under **Teléfonos**; both take effect on each Device at its next sync, and nothing recorded before is deleted. A removal is a Business Event: once a Device syncs it, the User drops off its list and an open session of theirs locks. A revocation lives in the access database: the API refuses the Device new tokens and every other request (`DeviceRevoked`), and codes it issued stop enrolling. A Device asks for a token on every sync, so its next sync is when it learns; it then pushes what it recorded while its last token lasts and shows **Este teléfono fue desvinculado** for good. The API reuses each Turso token it mints until five minutes before it expires, so asking every sync mints no extra tokens.
 
 With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
 

@@ -1,16 +1,22 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import { type Session, sessionIdle, unlockSession } from "@velkra/core/access";
+import {
+  listUsers,
+  type Session,
+  sessionIdle,
+  unlockSession,
+} from "@velkra/core/access";
 import type { Actor } from "@velkra/core/events";
 
-import { devicePorts } from "./device-ports";
+import { deviceEvents, devicePorts } from "./device-ports";
 import { thisDeviceId } from "./enrollment";
 
 /**
  * Who is using this Device: the User who unlocked it with their PIN, until
- * they switch Users or leave it idle for 10 minutes. The session lives in this
- * tab's sessionStorage, so it survives a reload but not closing the app.
+ * they switch Users, leave it idle for 10 minutes, or the Device syncs their
+ * removal. The session lives in this tab's sessionStorage, so it survives a
+ * reload but not closing the app.
  */
 const SESSION_KEY = "velkra.session";
 /** How often an open app checks whether its session went idle. */
@@ -78,6 +84,21 @@ function lockIfIdle() {
   if (current && (!stored || idle(stored))) lockSession();
 }
 
+/** Locks the session of a User removed on any Device, once this one has the removal. */
+async function lockIfRemoved() {
+  const userId = current?.actor.userId;
+  if (!userId) return;
+  const users = await listUsers(devicePorts);
+  if (current?.actor.userId === userId && !users.some((u) => u.id === userId))
+    lockSession();
+}
+
+function watchRemoval() {
+  lockIfRemoved().catch((error: unknown) =>
+    console.warn("Removal not checked", error),
+  );
+}
+
 /** A tap or key: an idle session locks first, so the tap cannot revive it. */
 function onActivity() {
   lockIfIdle();
@@ -95,6 +116,9 @@ function watchIdle() {
   // A phone asleep runs no timers: check as soon as the app is seen again.
   document.addEventListener("visibilitychange", lockIfIdle);
   setInterval(lockIfIdle, IDLE_CHECK_MS);
+  // Removals arrive with the Device's events: on sync, or recorded here.
+  deviceEvents.subscribe(watchRemoval);
+  watchRemoval();
 }
 
 function subscribe(listener: () => void) {

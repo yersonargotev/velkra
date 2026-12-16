@@ -5,6 +5,7 @@ import {
   createFirstAdministrator,
   createUser,
   listUsers,
+  removeUser,
   sessionIdle,
   unlockSession,
 } from "@velkra/core/access";
@@ -252,6 +253,123 @@ describe("the Administrator changes a User's PIN", () => {
     expect(
       await changePin(ports, marta, { userId: marta.userId, pin: "12" }),
     ).toEqual({ ok: false, error: { kind: "PinInvalid" } });
+  });
+});
+
+describe("the Administrator removes a User", () => {
+  test("a removed User is no longer listed and can no longer unlock", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+    const created = await createUser(ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    const userId = created.ok ? created.user.id : "";
+
+    expect(await removeUser(ports, marta, { userId })).toEqual({ ok: true });
+
+    expect((await listUsers(ports)).map((user) => user.name)).toEqual([
+      "Marta",
+    ]);
+    expect(
+      await unlockSession(ports, "device-a", { userId, pin: "1357" }),
+    ).toEqual({ ok: false, error: { kind: "UserNotFound" } });
+  });
+
+  test("records who removed the User, on which Device", async () => {
+    const { db, ports, marta } = await storeWithAdministrator();
+    const created = await createUser(ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+
+    await removeUser(ports, marta, {
+      userId: created.ok ? created.user.id : "",
+    });
+
+    const rows = await db.select().from(businessEvents);
+    expect(rows.at(-1)).toMatchObject({
+      type: "UserRemoved",
+      domain: "access",
+      userId: marta.userId,
+      deviceId: "device-a",
+    });
+  });
+
+  test("she cannot remove herself, so the Store keeps an Administrator", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+
+    expect(await removeUser(ports, marta, { userId: marta.userId })).toEqual({
+      ok: false,
+      error: { kind: "RemovingSelf" },
+    });
+    expect(await listUsers(ports)).toHaveLength(1);
+  });
+
+  test("removing Users never reopens the Store to a new first Administrator", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+    const created = await createUser(ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    await removeUser(ports, marta, {
+      userId: created.ok ? created.user.id : "",
+    });
+
+    expect(
+      await createFirstAdministrator(ports, "device-a", {
+        name: "Intruso",
+        pin: "0000",
+      }),
+    ).toEqual({ ok: false, error: { kind: "UsersExist" } });
+  });
+
+  test("a Seller cannot remove Users", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+
+    expect(await removeUser(ports, seller, { userId: marta.userId })).toEqual({
+      ok: false,
+      error: { kind: "AdministratorOnly" },
+    });
+    expect(await listUsers(ports)).toHaveLength(1);
+  });
+
+  test("an unknown or already removed User is refused", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+    const created = await createUser(ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    const userId = created.ok ? created.user.id : "";
+    await removeUser(ports, marta, { userId });
+
+    expect(await removeUser(ports, marta, { userId })).toEqual({
+      ok: false,
+      error: { kind: "UserNotFound" },
+    });
+    expect(await removeUser(ports, marta, { userId: "nobody" })).toEqual({
+      ok: false,
+      error: { kind: "UserNotFound" },
+    });
+  });
+
+  test("a removed User's PIN can no longer be changed", async () => {
+    const { ports, marta } = await storeWithAdministrator();
+    const created = await createUser(ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    const userId = created.ok ? created.user.id : "";
+    await removeUser(ports, marta, { userId });
+
+    expect(await changePin(ports, marta, { userId, pin: "0000" })).toEqual({
+      ok: false,
+      error: { kind: "UserNotFound" },
+    });
   });
 });
 

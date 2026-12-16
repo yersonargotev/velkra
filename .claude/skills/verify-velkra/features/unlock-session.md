@@ -8,7 +8,7 @@ Every screen but `Vincular este teléfono` needs an unlocked session: a User pic
 - `unlock` unlocks a User's session with their PIN, offline included, and refuses a wrong PIN.
 - `switch` locks the session from Home with `Cambiar usuario` and unlocks another User, without re-enrolling.
 - `idle-lock` locks the session after 10 minutes without a tap or key.
-- `seller-hidden` hides `Vincular teléfono` and `Usuarios` from Sellers and sends `/usuarios` and `/nuevo-telefono` to Home.
+- `seller-hidden` hides `Vincular teléfono`, `Usuarios`, and `Teléfonos` from Sellers and sends `/usuarios`, `/nuevo-telefono`, and `/telefonos` to Home.
 - `reload` keeps the session across a reload of the same tab.
 
 ## How to get to it (user POV)
@@ -23,13 +23,13 @@ Preconditions:
 
 - Baseline from [README.md](./README.md) up to enrolling; the API runs without `SYNC_URL`, so the Device knows no Users.
 
-- **First Administrator.** After `Vincular`, the heading `Crea el Administrador` appears. Fill `getByLabel('Nombre')` with `Marta`, `getByLabel('PIN de 4 dígitos')` with `4821`, and `getByLabel('Repite el PIN')` with `4820`; click `Crear y entrar`. An alert reads `Los PIN no coinciden.` Fix it to `4821` and click again: Home shows `Marta · Administrador`, the tiles `Vincular teléfono` and `Usuarios`.
+- **First Administrator.** After `Vincular`, the heading `Crea el Administrador` appears. Fill `getByLabel('Nombre')` with `Marta`, `getByLabel('PIN de 4 dígitos')` with `4821`, and `getByLabel('Repite el PIN')` with `4820`; click `Crear y entrar`. An alert reads `Los PIN no coinciden.` Fix it to `4821` and click again: Home shows `Marta · Administrador`, the tiles `Vincular teléfono`, `Usuarios`, and `Teléfonos`.
 - **Seller.** Create the Seller `Beto` with PIN `2580` as in [Manage Users](./manage-users.md), and return Home.
 - **Offline.** Go offline as in [Offline app](./offline-app.md) and `reload`. Home stays unlocked as Marta.
 - **Switch.** Click `getByRole('button', { name: 'Cambiar usuario' })`. The heading `¿Quién usa el teléfono?` lists `Beto` and `Marta` with their roles. Click `getByRole('button', { name: 'Beto', exact: true })`: `Hola, Beto` and a keypad appear.
 - **Wrong PIN.** Click the keypad buttons `1`, `1`, `1`, `1`. An alert reads `PIN incorrecto. Intenta de nuevo.` and the dots empty.
 - **Unlock.** Click `2`, `5`, `8`, `0`. Home shows `Beto · Vendedor`, with only the `Gasto` tile.
-- **Seller hidden.** `goto http://localhost:4174/usuarios` lands on Home; so does `/nuevo-telefono`.
+- **Seller hidden.** `goto http://localhost:4174/usuarios` lands on Home; so do `/nuevo-telefono` and `/telefonos`.
 - **Record.** Record an Expense as in [Record an Expense](./record-expense.md); it is Beto's.
 - **Idle lock.** `run-code "async page => { await page.clock.setFixedTime(Date.now() + 10 * 60_000 + 1_000) }"`. Within 5 seconds, `¿Quién usa el teléfono?` appears.
 - **Proof.** Snapshot and screenshot the first-Administrator form, the user list, the wrong-PIN alert, the Seller's Home, and the locked screen.

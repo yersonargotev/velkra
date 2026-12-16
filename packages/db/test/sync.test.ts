@@ -4,6 +4,7 @@ import {
   changePin,
   createFirstAdministrator,
   createUser,
+  removeUser,
   unlockSession,
 } from "@velkra/core/access";
 import { listExpenses, recordExpense } from "@velkra/core/cash";
@@ -225,5 +226,50 @@ describe("Users and PINs reach a Device only when it syncs", () => {
       [betoId, "device-b"],
       [marta.userId, "device-b"],
     ]);
+  });
+});
+
+describe("a removed User loses access on each Device at its next sync", () => {
+  test("a removed User's offline records survive the exchange, and he no longer unlocks", async () => {
+    const { a, b, marta } = await storeOnTwoDevices();
+    const created = await createUser(a.ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    const beto = { userId: created.ok ? created.user.id : "", pin: "1357" };
+    await sync(a, b);
+
+    // Offline: Beto records on B while Marta removes him on A.
+    const unlocked = await unlockSession(b.ports, "device-b", beto);
+    if (!unlocked.ok) throw new Error("Not unlocked.");
+    await recordExpense(b.ports, unlocked.session.actor, {
+      category: "Transporte",
+      amount: 9_000,
+      description: "Mototaxi",
+      paidWith: "cash",
+    });
+    await removeUser(a.ports, marta, { userId: beto.userId });
+    expect((await unlockSession(b.ports, "device-b", beto)).ok).toBe(true);
+
+    await sync(a, b);
+
+    const seenOn = (device: Device) =>
+      Promise.all([
+        listExpenses(device.ports),
+        unlockSession(device.ports, "device-b", beto),
+      ]);
+    for (const [expenses, unlocking] of await Promise.all([
+      seenOn(a),
+      seenOn(b),
+    ])) {
+      expect(
+        expenses.map((e) => [e.description, e.recordedBy, e.deviceId]),
+      ).toEqual([["Mototaxi", beto.userId, "device-b"]]);
+      expect(unlocking).toEqual({
+        ok: false,
+        error: { kind: "UserNotFound" },
+      });
+    }
   });
 });

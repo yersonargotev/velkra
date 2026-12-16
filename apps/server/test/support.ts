@@ -1,4 +1,4 @@
-import { createClient } from "@libsql/client";
+import { type Client, createClient } from "@libsql/client";
 
 import { createApp } from "../src/app";
 import { createDeviceRegistry } from "../src/devices/registry";
@@ -14,13 +14,12 @@ export function fixedClock(iso: string) {
   };
 }
 
-/** The API in process, on a fresh in-memory access database. */
-export async function inProcessApi() {
+/** The API in process, on a fresh in-memory access database unless given one. */
+export async function inProcessApi(
+  accessDatabase: Client = createClient({ url: ":memory:" }),
+) {
   const clock = fixedClock("2026-12-15T15:00:00Z");
-  const devices = createDeviceRegistry(
-    createClient({ url: ":memory:" }),
-    clock,
-  );
+  const devices = createDeviceRegistry(accessDatabase, clock);
   await devices.prepare();
   const app = createApp({
     devices,
@@ -34,19 +33,32 @@ export async function inProcessApi() {
     },
   });
 
-  async function post(path: string, request: unknown, deviceSecret?: string) {
+  async function send(
+    method: "GET" | "POST",
+    path: string,
+    request: unknown,
+    deviceSecret?: string,
+  ) {
     const response = await app.request(path, {
-      method: "POST",
+      method,
       headers: {
         "content-type": "application/json",
         ...(deviceSecret ? { authorization: `Bearer ${deviceSecret}` } : {}),
       },
-      body: JSON.stringify(request),
+      body: method === "GET" ? undefined : JSON.stringify(request),
     });
     // Tests read the answer's fields directly.
     // oxlint-disable-next-line typescript/no-explicit-any
     const body: Record<string, any> = JSON.parse(await response.text());
     return { status: response.status, body };
+  }
+
+  function post(path: string, request: unknown, deviceSecret?: string) {
+    return send("POST", path, request, deviceSecret);
+  }
+
+  function get(path: string, deviceSecret?: string) {
+    return send("GET", path, null, deviceSecret);
   }
 
   /** What the developer runs on the server to enroll the first Device. */
@@ -56,5 +68,13 @@ export async function inProcessApi() {
     return result.issued.code;
   }
 
-  return { clock, post, bootstrapCode };
+  /** Enrolls a Device with a fresh bootstrap code, as the developer and the phone do. */
+  async function enrolledDevice(prefix: string) {
+    const { body } = await post("/devices", {
+      code: await bootstrapCode(prefix),
+    });
+    return body;
+  }
+
+  return { clock, post, get, bootstrapCode, enrolledDevice };
 }
