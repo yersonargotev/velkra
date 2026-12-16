@@ -35,22 +35,36 @@ const RECORD_TYPES: Record<string, string> = {
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
 
-const HEADLINES: Record<ReviewFlag["reason"], string> = {
-  ExpenseAboveThreshold: "Gasto sobre el tope",
-  ExpenseVoidedBySeller: "Gasto anulado por un vendedor",
-  RecordedAfterUserRemoved: "Registrado después de quitar al usuario",
-  RecordedAfterDeviceRevoked: "Registrado en un teléfono desvinculado",
+/** How each flag reads: its headline, and why the record was flagged. */
+const FLAGS: {
+  [R in ReviewFlag["reason"]]: {
+    headline: string;
+    detail: (flag: Extract<ReviewFlag, { reason: R }>) => string;
+  };
+} = {
+  ExpenseAboveThreshold: {
+    headline: "Gasto sobre el tope",
+    detail: (flag) => `Tope: ${formatPesos(flag.threshold)}`,
+  },
+  ExpenseVoidedBySeller: {
+    headline: "Gasto anulado por un vendedor",
+    detail: (flag) => `Motivo: ${flag.voidReason}`,
+  },
+  RecordedAfterUserRemoved: {
+    headline: "Registrado después de quitar al usuario",
+    detail: (flag) => `Quitado el ${formatBogotaDateTime(flag.removedAt)}`,
+  },
+  RecordedAfterDeviceRevoked: {
+    headline: "Registrado en un teléfono desvinculado",
+    detail: (flag) =>
+      `Teléfono ${flag.receiptPrefix} · desvinculado el ${formatBogotaDateTime(flag.revokedAt)}`,
+  },
 };
 
-/** Why the record was flagged, in the flag's own terms. */
-function why(flag: ReviewFlag) {
-  if (flag.reason === "ExpenseAboveThreshold")
-    return `Tope: ${formatPesos(flag.threshold)}`;
-  if (flag.reason === "ExpenseVoidedBySeller")
-    return `Motivo: ${flag.voidReason}`;
-  if (flag.reason === "RecordedAfterUserRemoved")
-    return `Quitado el ${formatBogotaDateTime(flag.removedAt)}`;
-  return `Teléfono ${flag.receiptPrefix} · desvinculado el ${formatBogotaDateTime(flag.revokedAt)}`;
+function flagDetail<R extends ReviewFlag["reason"]>(
+  flag: Extract<ReviewFlag, { reason: R }>,
+) {
+  return FLAGS[flag.reason].detail(flag);
 }
 
 function summary(item: ReviewItem) {
@@ -194,10 +208,12 @@ function Item({
         </span>
         <span className="min-w-0 flex-1">
           <strong className="block text-sm">
-            {HEADLINES[item.flag.reason]}
+            {FLAGS[item.flag.reason].headline}
           </strong>
           <span className="block text-[13px]">{summary(item)}</span>
-          <span className="block text-xs text-quiet">{why(item.flag)}</span>
+          <span className="block text-xs text-quiet">
+            {flagDetail(item.flag)}
+          </span>
           <span className="block text-xs text-quiet">
             {record.recordedByName ?? "Usuario desconocido"} ·{" "}
             {formatBogotaDateTime(record.recordedAt)}

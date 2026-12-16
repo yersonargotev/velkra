@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { recordDeviceRevocation } from "@velkra/core/access";
+import {
+  listRevokedDevices,
+  recordDeviceRevocation,
+} from "@velkra/core/access";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
@@ -37,7 +40,11 @@ const alertClass =
 export function ManageDevices({ onBack }: { onBack: () => void }) {
   const devices = useQuery({
     queryKey: ["devices"],
-    queryFn: listDevices,
+    queryFn: async () => {
+      const listed = await listDevices();
+      if (listed.ok) await recordRevocations(listed.devices);
+      return listed;
+    },
     // Offline, the API answers at once that it cannot be reached.
     networkMode: "always",
     retry: false,
@@ -152,6 +159,32 @@ export function ManageDevices({ onBack }: { onBack: () => void }) {
   );
 }
 
+/**
+ * Records as Business Events the revocations the API lists that the Store
+ * does not know yet, so every Device learns of them at its next sync and flags
+ * in the Review List what a revoked Device recorded afterwards. Listing again
+ * after a failed write, or for a Device revoked before revocations were
+ * recorded, catches up.
+ */
+async function recordRevocations(devices: StoreDevice[]) {
+  const known = new Set(
+    (await listRevokedDevices(devicePorts)).map((device) => device.deviceId),
+  );
+  await Promise.all(
+    devices.flatMap(({ deviceId, receiptPrefix, revokedAt }) =>
+      revokedAt && !known.has(deviceId)
+        ? [
+            recordDeviceRevocation(devicePorts, currentActor(), {
+              deviceId,
+              receiptPrefix,
+              revokedAt,
+            }),
+          ]
+        : [],
+    ),
+  );
+}
+
 function describe(device: StoreDevice) {
   if (device.revokedAt)
     return `Desvinculado · ${formatBogotaDateTime(device.revokedAt)}`;
@@ -176,16 +209,9 @@ function RevokeDevice({
     setRevoking(true);
     setError(null);
     const result = await revokeDevice(device.deviceId);
-    if (result.ok) {
-      // Every Device learns of it at its next sync, to flag what the revoked
-      // Device recorded afterwards in the Review List.
-      await recordDeviceRevocation(devicePorts, currentActor(), {
-        deviceId: device.deviceId,
-        receiptPrefix: device.receiptPrefix,
-        revokedAt: result.revokedAt,
-      });
-      await onDone(true);
-    } else {
+    // Listing again records the revocation as a Business Event.
+    if (result.ok) await onDone(true);
+    else {
       setRevoking(false);
       setError(MESSAGES[result.error.kind]);
     }

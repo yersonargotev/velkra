@@ -29,7 +29,8 @@ export function VoidExpense({
   onDone,
 }: {
   expense: Expense;
-  onDone: (voided: boolean) => void;
+  /** Called once the Expense is voided or the form is cancelled. */
+  onDone: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const form = useForm({
@@ -40,7 +41,7 @@ export function VoidExpense({
         expenseId: expense.id,
         reason: value.reason,
       });
-      if (result.ok) onDone(true);
+      if (result.ok) onDone();
       else setError(MESSAGES[result.error.kind]);
     },
   });
@@ -85,7 +86,7 @@ export function VoidExpense({
         <button
           type="button"
           className="min-h-11 rounded-xl bg-sunk text-[14px] font-semibold"
-          onClick={() => onDone(false)}
+          onClick={onDone}
         >
           Cancelar
         </button>
