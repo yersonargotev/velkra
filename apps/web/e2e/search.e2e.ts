@@ -93,6 +93,35 @@ async function searchTime(
   return Number(await list.getAttribute("data-search-ms"));
 }
 
+/**
+ * Types `query` one key at a time and measures, for each key, the time from
+ * its input to the frame after it: React renders a typed value before the
+ * browser paints its next frame, so that frame shows the key's results.
+ */
+async function keystrokeTimes(page: Page, query: string) {
+  const box = page.getByRole("searchbox", { name: "Buscar productos" });
+  await box.fill("");
+  await box.evaluate((input) => {
+    const times: number[] = [];
+    input.addEventListener("input", () => {
+      const typed = performance.now();
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          times.push(performance.now() - typed);
+          input.dataset.keystrokeMs = times.join(" ");
+        }),
+      );
+    });
+  });
+  await box.pressSequentially(query);
+  await expect(box).toHaveAttribute(
+    "data-keystroke-ms",
+    new RegExp(`^(\\S+ ){${query.length - 1}}\\S+$`),
+  );
+  const times = await box.getAttribute("data-keystroke-ms");
+  return (times ?? "").split(" ").map(Number);
+}
+
 test(`a search over ${PRODUCTS} Products shows its results offline within ${TARGET_MS} ms on a mid-range phone`, async ({
   browser,
 }) => {
@@ -183,6 +212,10 @@ test(`a search over ${PRODUCTS} Products shows its results offline within ${TARG
       items: 0,
     }),
   };
+  // Typed key by key, as a User does: each key's results show within the target.
+  const typing = await keystrokeTimes(page, "lavadora lg gris");
+  await expect(catalog(page)).toContainText("11 productos encontrados");
+  Object.assign(times, { typing: Math.max(...typing) });
   test.info().annotations.push({
     type: "search times (ms)",
     description: JSON.stringify(times),

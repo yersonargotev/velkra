@@ -7,7 +7,7 @@
 import type { Product } from "./products";
 
 /** The Products a query finds, in the order they were given. */
-export type ProductSearch = (query: string) => Product[];
+type ProductSearch = (query: string) => Product[];
 
 /** Lower case, without accents, so "Sofa" finds "Sofá" and "NEVECÓN" finds "Nevecón". */
 function folded(text: string) {

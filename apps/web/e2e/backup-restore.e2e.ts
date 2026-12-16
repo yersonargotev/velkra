@@ -56,16 +56,6 @@ function backupCommand(...args: string[]) {
 const eventCount = (summary: string) =>
   Number(/Business Events: (\d+)/.exec(summary)?.[1]);
 
-/** Starts a process this test stops, and waits until `url` answers. */
-async function serve(
-  command: string[],
-  url: string,
-  options: { cwd: string; env?: Record<string, string> },
-) {
-  started.push(await startServer(command, url, options));
-  return url;
-}
-
 test("a replacement phone recovers the Store from a backup restored into a separate database", async ({
   browser,
   page,
@@ -99,16 +89,19 @@ test("a replacement phone recovers the Store from a backup restored into a separ
   // The restore: a new, empty database, the backup written into it, and its
   // Business Events checked against the backup.
   const restoredPort = await freePort();
-  const restoredSyncUrl = await serve(
-    [
-      "bun",
-      "packages/db/scripts/tursodb.ts",
-      join(runDir, `restored-${run}.db`),
-      "--sync-server",
-      `127.0.0.1:${restoredPort}`,
-    ],
-    `http://127.0.0.1:${restoredPort}`,
-    { cwd: repoRoot },
+  const restoredSyncUrl = `http://127.0.0.1:${restoredPort}`;
+  started.push(
+    await startServer(
+      [
+        "bun",
+        "packages/db/scripts/tursodb.ts",
+        join(runDir, `restored-${run}.db`),
+        "--sync-server",
+        `127.0.0.1:${restoredPort}`,
+      ],
+      restoredSyncUrl,
+      { cwd: repoRoot },
+    ),
   );
   backupCommand("restore", restoredSyncUrl, backup);
   expect(backupCommand("compare", restoredSyncUrl, backup)).toContain(
@@ -120,10 +113,9 @@ test("a replacement phone recovers the Store from a backup restored into a separ
   // the restarted one, and the replacement phone's calls go to it.
   const apiPort = await freePort();
   const accessDatabase = join(runDir, `restored-access-${run}.db`);
-  const restoredApiUrl = await serve(
-    ["bun", "run", "src/index.ts"],
-    `http://localhost:${apiPort}`,
-    {
+  const restoredApiUrl = `http://localhost:${apiPort}`;
+  started.push(
+    await startServer(["bun", "run", "src/index.ts"], restoredApiUrl, {
       cwd: join(repoRoot, "apps/server"),
       env: {
         PORT: String(apiPort),
@@ -131,7 +123,7 @@ test("a replacement phone recovers the Store from a backup restored into a separ
         ACCESS_DATABASE_URL: `file:${accessDatabase}`,
         SYNC_URL: restoredSyncUrl,
       },
-    },
+    }),
   );
   const replacement = await newPhone(browser);
   phones.push(replacement.context());

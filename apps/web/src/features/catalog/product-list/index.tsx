@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { type Product, productSearch } from "@velkra/core/catalog";
 import { Icon } from "@velkra/ui/components/icon";
-import { formatPesos } from "@velkra/ui/lib/format";
+import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
 
 import {
   productsCollection,
@@ -16,16 +16,19 @@ const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 /** How many Products the list shows at once; typing narrows the rest. */
 const SHOWN = 50;
 
-const productCount = (count: number) =>
-  count === 1 ? "1 producto" : `${count.toLocaleString("es-CO")} productos`;
+/** A count grouped by thousands, as in "5.000". */
+const grouped = (count: number) => formatDigits(String(count));
 
-/** How many Products the query found, and whether all of them are shown. */
+const productCount = (count: number) =>
+  count === 1 ? "1 producto" : `${grouped(count)} productos`;
+
+/** How many Products a typed query found; nothing while none is typed. */
 function searchSummary(query: string, found: number) {
   if (!query.trim()) return null;
   if (found === 0) return `Nada coincide con «${query.trim()}».`;
   return found === 1
     ? "1 producto encontrado"
-    : `${found.toLocaleString("es-CO")} productos encontrados`;
+    : `${productCount(found)} encontrados`;
 }
 
 /** Brand, reference, and color, as one line. */
@@ -80,13 +83,13 @@ export function ProductList({
     q.from({ stock: stockCollection }),
   );
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
-  const serials = new Map(stock.map((s) => [s.productId, s.serials]));
-  // Indexed again only when the Products or their serials change, not as the User types.
+  // React Compiler keeps the index until the Products change, so typing
+  // only scans it; the 300 ms target relies on that. Unit serials join it
+  // once Stock Counts and Purchases record them (#29, #42).
   const search = productSearch(
     products.toSorted((a, b) =>
       a.details.name.localeCompare(b.details.name, "es"),
     ),
-    serials,
   );
   const [query, setQuery] = useState("");
   const found = search(query);
@@ -198,8 +201,8 @@ export function ProductList({
           )}
           {found.length > SHOWN ? (
             <p className="px-3 pt-3 text-center text-[13px] leading-[1.45] text-quiet">
-              Se muestran {SHOWN} de {found.length.toLocaleString("es-CO")}.
-              Escribe para encontrar el resto.
+              Se muestran {SHOWN} de {grouped(found.length)}. Escribe para
+              encontrar el resto.
             </p>
           ) : null}
         </section>
