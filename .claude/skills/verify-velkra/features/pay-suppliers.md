@@ -43,5 +43,6 @@ Preconditions:
 - Due markers count from when the screen opened, in Bogota dates; `dueStatus` in [the core tests](../../../../packages/db/test/supplier-payments.test.ts) proves the day boundary with a fixed clock.
 - A Payable already paid refuses another payment (`Esa cuenta ya está pagada. Registra un anticipo.`); pay an advance instead.
 - Two offline Devices may pay the same balance: the later payment's excess becomes an advance, so no Payable goes below zero.
+- A voided Purchase's Payable leaves `Por pagar` and `Paga`, and what was paid toward it becomes its Supplier's advance; a Supplier Return lowers a Payable's balance and the row reads `Devuelto` (see [Return products to a Supplier and void a Purchase](./purchase-corrections.md)).
 - Supplier Payments have no void yet; corrections of Cash Movements after a close are #41. Opening Payables and open advances arrive with the Opening State (#47).
 - `apps/web/e2e/payables.e2e.ts` drives `payment-confirm`, `purchase-payable`, `payables-row`, and `payment-close` on every CI build.

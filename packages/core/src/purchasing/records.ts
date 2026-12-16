@@ -2,19 +2,20 @@
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 
-/** Records a purchasing Business Event by `actor`, now. */
+/** Records a purchasing Business Event by `actor`, now, correcting `corrects` when it is a void. */
 export function append(
   { events, clock, ids }: Ports,
   actor: Actor,
   type: string,
   payload: unknown,
+  corrects: string | null = null,
 ) {
   return events.append({
     id: ids.next(),
     type,
     domain: "purchasing",
     payload,
-    corrects: null,
+    corrects,
     userId: actor.userId,
     deviceId: actor.deviceId,
     deviceTime: clock.now(),

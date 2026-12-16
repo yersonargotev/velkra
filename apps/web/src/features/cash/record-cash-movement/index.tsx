@@ -114,9 +114,12 @@ const DEFAULTS: Values = {
  * where it enters), what the kind requires, and an optional evidence photo.
  */
 export function RecordCashMovement({
+  initial,
   onBack,
   onRecorded,
 }: {
+  /** What the form starts with, such as Other Income a Supplier handed back. */
+  initial?: Partial<Pick<Values, "kind" | "amount" | "description">>;
   onBack: () => void;
   /** Receives the confirmation to show, as "Traslado registrado · $ 50.000". */
   onRecorded: (notice: string) => void;
@@ -129,7 +132,7 @@ export function RecordCashMovement({
       .orderBy(({ account }) => account.position, "asc"),
   );
   const form = useForm({
-    defaultValues: DEFAULTS,
+    defaultValues: { ...DEFAULTS, ...initial },
     onSubmit: async ({ value }) => {
       const result = await recordCashMovement(
         devicePorts,
