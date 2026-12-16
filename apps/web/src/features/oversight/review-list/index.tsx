@@ -31,6 +31,7 @@ const MESSAGES: Record<MarkReviewedError["kind"], string> = {
 
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
+const pill = "min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold";
 
 /** How each flag reads: its headline, and why the record was flagged. */
 const FLAGS: {
@@ -61,6 +62,10 @@ const FLAGS: {
   NegativeStock: {
     headline: "Stock negativo",
     detail: (flag) => `Stock ${flag.quantity} · cuéntalo o ajústalo`,
+  },
+  SerialSoldTwice: {
+    headline: "Serial vendido dos veces",
+    detail: (flag) => `Serial ${flag.serial} · también en otra venta`,
   },
   RecordedAfterUserRemoved: {
     headline: "Registrado después de quitar al usuario",
@@ -121,9 +126,11 @@ export function PendingReviews() {
 export function ReviewList({
   onBack,
   onOpenProduct,
+  onOpenSale,
 }: {
   onBack: () => void;
   onOpenProduct: (productId: string) => void;
+  onOpenSale: (saleId: string) => void;
 }) {
   const { data: items } = useLiveQuery((q) =>
     q
@@ -183,6 +190,7 @@ export function ReviewList({
                   item={item}
                   onNotice={setNotice}
                   onOpenProduct={onOpenProduct}
+                  onOpenSale={onOpenSale}
                 />
               ))}
             </ul>
@@ -203,6 +211,7 @@ export function ReviewList({
                   key={item.id}
                   item={item}
                   reviewerName={names.get(item.reviewed?.by ?? "")}
+                  onOpenSale={onOpenSale}
                 />
               ))}
             </ul>
@@ -218,11 +227,13 @@ function Item({
   reviewerName,
   onNotice,
   onOpenProduct,
+  onOpenSale,
 }: {
   item: ReviewItem;
   reviewerName?: string | undefined;
   onNotice?: (notice: string) => void;
   onOpenProduct?: (productId: string) => void;
+  onOpenSale: (saleId: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
@@ -276,6 +287,30 @@ function Item({
         <p role="alert" className={`mt-3 ${alertClass}`}>
           {error}
         </p>
+      ) : null}
+      {item.flag.reason === "SerialSoldTwice" ? (
+        // Both Sales stand; a Sale Reversal or Product Change settles them.
+        <div className="mt-2 ml-[46px] flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            className={pill}
+            onClick={() => {
+              if (item.sale) onOpenSale(item.sale.id);
+            }}
+          >
+            Ver esta venta
+          </button>
+          <button
+            type="button"
+            className={pill}
+            onClick={() => {
+              if (item.flag.reason === "SerialSoldTwice")
+                onOpenSale(item.flag.earlierSaleId);
+            }}
+          >
+            Ver la venta anterior
+          </button>
+        </div>
       ) : null}
       {item.stockCount ? (
         // Confirming or discarding every adjustment resolves the item.

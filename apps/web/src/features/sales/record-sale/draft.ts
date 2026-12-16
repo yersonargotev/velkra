@@ -1,3 +1,4 @@
+import { normalizeSerial } from "@velkra/core/catalog";
 import {
   beyondDiscountLimit,
   type SaleInput,
@@ -17,6 +18,10 @@ export type DraftLine = {
   referencePrice: number;
   quantity: number;
   unitPrice: string;
+  /** Whether each unit is sold with its serial. */
+  serialized: boolean;
+  /** A Serialized Product's serial for each unit, as typed; blank while missing. */
+  serials: string[];
 };
 
 export type DraftPayment = {
@@ -47,6 +52,25 @@ const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 /** A percentage as shown, as "6,7". */
 export function formatPercent(value: number) {
   return percent.format(value);
+}
+
+/** The line with another quantity: a Serialized Product keeps one serial per unit. */
+export function withQuantity(line: DraftLine, quantity: number): DraftLine {
+  if (!line.serialized) return { ...line, quantity };
+  const serials = line.serials.slice(0, quantity);
+  while (serials.length < quantity) serials.push("");
+  return { ...line, quantity, serials };
+}
+
+/** The name of the first Serialized Product missing a unit's serial, or null. */
+export function missingSerial(lines: DraftLine[]) {
+  return (
+    lines.find(
+      (line) =>
+        line.serialized &&
+        line.serials.some((serial) => !normalizeSerial(serial)),
+    )?.name ?? null
+  );
 }
 
 export function linePrice(line: DraftLine) {
@@ -181,6 +205,7 @@ export function saleInput(draft: Draft): SaleInput {
       productId: line.productId,
       quantity: line.quantity,
       unitPrice: linePrice(line),
+      serials: line.serials,
     })),
     payments: draft.payments.map((payment) => ({
       method:

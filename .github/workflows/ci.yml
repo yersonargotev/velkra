@@ -18,7 +18,7 @@ jobs:
       - run: bun run lint
       - run: bun run check-types
       - run: bun run lint:boundaries
-      # Downloads tursodb once, so no test spends its timeout fetching it.
+      # Downloads tursodb once, so no test spends its timeout on the download.
       - run: bun packages/db/scripts/tursodb.ts --version
       - run: bun test
       - run: bunx playwright install --with-deps chromium

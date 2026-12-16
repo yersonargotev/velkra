@@ -1,7 +1,7 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import type { Product } from "@velkra/core/catalog";
+import { normalizeSerial, type Product } from "@velkra/core/catalog";
 import {
   recordStockCount,
   type RecordStockCountError,
@@ -15,20 +15,43 @@ import {
   stockCollection,
 } from "../../../adapters/products-collection";
 import { currentActor, useSession } from "../../../adapters/session";
+import { SerialFields } from "../../catalog/serial-fields";
 
-const MESSAGES: Record<RecordStockCountError["kind"], string> = {
+const MESSAGES: Record<
+  Exclude<RecordStockCountError["kind"], "SerialRepeated">,
+  string
+> = {
   NothingCounted: "Anota cuántos hay de al menos un producto.",
   CountNotWholeNumber: "Cada cantidad es un número entero.",
   ProductCountedTwice: "Un producto está dos veces en el conteo.",
   ProductNotFound: "Un producto del conteo no existe en este teléfono.",
+  ProductNotSerialized: "Un producto del conteo no lleva serial.",
+  MoreSerialsThanUnits: "Hay más seriales que unidades contadas.",
 };
+
+function message(error: RecordStockCountError) {
+  return error.kind === "SerialRepeated"
+    ? `El serial ${error.serial} está dos veces en el conteo.`
+    : MESSAGES[error.kind];
+}
+
+/** At most this many serial fields per line; more units stay pending. */
+const SERIAL_FIELDS = 50;
 
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
-/** A line of the count being taken: what was typed, and when. */
-type DraftLine = { productId: string; counted: string; notedAt: Date | null };
+/**
+ * A line of the count being taken: what was typed, and when. A Serialized
+ * Product's units each have a serial field; a blank one stays pending.
+ */
+type DraftLine = {
+  productId: string;
+  counted: string;
+  serials: string[];
+  notedAt: Date | null;
+};
 
 /** Lowercase, without accents, for matching what the User types. */
 function plain(text: string) {
@@ -57,8 +80,9 @@ function matches(product: Product, query: string) {
 
 /**
  * A Stock Count of any subset of Products: the User adds Products by search
- * and notes how many there are. A Seller counts blind, never seeing recorded
- * Stock, and sends the count to the Administrator's review; the
+ * and notes how many there are, and the serial of each unit of a Serialized
+ * Product, or leaves it pending. A Seller counts blind, never seeing
+ * recorded Stock, and sends the count to the Administrator's review; the
  * Administrator sees the differences, and her count applies at once.
  */
 export function RecordStockCount({
@@ -80,7 +104,7 @@ export function RecordStockCount({
   const session = useSession();
   const blind = session?.actor.role !== "administrator";
   const [lines, setLines] = useState<DraftLine[]>(
-    productId ? [{ productId, counted: "", notedAt: null }] : [],
+    productId ? [{ productId, counted: "", serials: [], notedAt: null }] : [],
   );
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -113,12 +137,13 @@ export function RecordStockCount({
       lines: noted.map((line) => ({
         productId: line.productId,
         counted: Number(line.counted),
+        serials: line.serials.slice(0, Number(line.counted)),
         notedAt: line.notedAt ?? new Date(),
       })),
     });
     setSaving(false);
     if (!result.ok) {
-      setError(MESSAGES[result.error.kind]);
+      setError(message(result.error));
       return;
     }
     const { adjustments } = result;
@@ -192,6 +217,7 @@ export function RecordStockCount({
                           {
                             productId: product.id,
                             counted: "",
+                            serials: [],
                             notedAt: null,
                           },
                         ]);
@@ -296,6 +322,9 @@ export function RecordStockCount({
                           )}
                         </>
                       )}
+                      {product?.serialized && counted ? (
+                        <PendingSerials line={line} counted={counted} />
+                      ) : null}
                       <button
                         type="button"
                         aria-label={`Quitar ${name}`}
@@ -309,6 +338,14 @@ export function RecordStockCount({
                         Quitar
                       </button>
                     </div>
+                    {product?.serialized && counted ? (
+                      <UnitSerials
+                        name={name}
+                        line={line}
+                        counted={counted}
+                        onSerials={(serials) => change(index, { serials })}
+                      />
+                    ) : null}
                   </li>
                 );
               })}
@@ -342,6 +379,66 @@ export function RecordStockCount({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function pendingCount(line: DraftLine, counted: number) {
+  const fields = line.serials.slice(0, counted);
+  return counted - fields.filter((serial) => normalizeSerial(serial)).length;
+}
+
+function PendingSerials({
+  line,
+  counted,
+}: {
+  line: DraftLine;
+  counted: number;
+}) {
+  const pending = pendingCount(line, counted);
+  if (pending === 0)
+    return (
+      <span className={`${badge} bg-ok-soft text-ok`}>Seriales completos</span>
+    );
+  return (
+    <span className={`${badge} bg-sunk text-quiet`}>
+      {pending === 1 ? "1 serial pendiente" : `${pending} seriales pendientes`}
+    </span>
+  );
+}
+
+/**
+ * A field for the serial of each unit counted of a Serialized Product; one
+ * left blank stays pending until the unit is sold.
+ */
+function UnitSerials({
+  name,
+  line,
+  counted,
+  onSerials,
+}: {
+  name: string;
+  line: DraftLine;
+  counted: number;
+  onSerials: (serials: string[]) => void;
+}) {
+  const fields = Math.min(counted, SERIAL_FIELDS);
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      <SerialFields
+        name={name}
+        serials={Array.from(
+          { length: fields },
+          (_, unit) => line.serials[unit] ?? "",
+        )}
+        placeholder="Serial pendiente"
+        onSerials={onSerials}
+      />
+      <p className="text-xs leading-[1.45] text-quiet">
+        {counted > SERIAL_FIELDS
+          ? `Anota hasta ${SERIAL_FIELDS} seriales; el resto queda pendiente.`
+          : "El serial que no anotes queda pendiente; se exige antes de vender esa unidad."}
+      </p>
     </div>
   );
 }

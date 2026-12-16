@@ -1,6 +1,6 @@
 # Product
 
-Tapping a Product on `Productos` opens it: its details and Category attributes, whether it is Serialized, its photo, its Stock (`Sin contar` with the note that unknown is not zero), its Reference Price, and its change history. Any User edits its details and replaces or removes its photo; the Administrator alone sets or changes its Reference Price and decides whether it is Serialized (`Según la categoría`, `Sí`, or `No`). Every change is a Business Event, listed newest first in `Historial de cambios`. Everything works offline.
+Tapping a Product on `Productos` opens it: its details and Category attributes, whether it is Serialized, its photo, its Stock (`Sin contar` with the note that unknown is not zero) and, when Serialized, the serials of its units in Stock, its Reference Price, and its change history. Any User edits its details and replaces or removes its photo; the Administrator alone sets or changes its Reference Price and decides whether it is Serialized (`Según la categoría`, `Sí`, or `No`). Every change is a Business Event, listed newest first in `Historial de cambios`. Everything works offline.
 
 ## Sub-features
 
@@ -9,6 +9,7 @@ Tapping a Product on `Productos` opens it: its details and Category attributes, 
 - `product-photo-change` `Agregar foto` or `Cambiar foto` stores a new compressed photo (`Foto cambiada`), and `Quitar foto` removes it (`Foto quitada`).
 - `product-price` the Administrator fills `Precio de referencia de <name>` and clicks `Fijar precio`: the status reads `Precio fijado · $ <amount>`. A Seller sees the price or `Sin precio` with `Un Administrador fija el precio de referencia; ya está en su lista de revisión.`, and no form.
 - `product-serialized` the Administrator's `Serializado` group sets `Sí` or `No`, or back to `Según la categoría`; the status reads `Serializado guardado`. Sellers see no group.
+- `product-serials` a Serialized Product's `Stock y precio` reads `Seriales en Stock`, the list `Seriales en Stock` of its known serials, and `<n> unidad(es) con serial pendiente: se exige al venderla.`, `Ningún serial pendiente.`, or `Ningún serial registrado.` A count sets them and a Sale takes its serials out (see [Count Stock](./stock-count.md) and [Record a Sale](./record-sale.md)).
 - `product-uncounted` the Stock reads `Sin contar` with `Stock desconocido, no cero`, and the Administrator sees no `Ajustar Stock`.
 - `product-count` `Contar ahora` opens [Count Stock](./stock-count.md) with this Product listed.
 - `product-adjust` on a counted Product the Administrator's form `Ajustar Stock` takes `Restar` or `Sumar`, `Unidades`, and `Motivo del ajuste`; `Guardar ajuste` reads `Ajuste guardado · Stock <n>`. A blank `Unidades` reads `Faltan las unidades.`, a blank reason `Falta el motivo.` Sellers see no form.
