@@ -161,9 +161,11 @@ export function CustomerProfile({
               Autorización de datos
             </h2>
             <p className={`${card} text-[13px] leading-[1.45]`}>
-              Autorizó el tratamiento de sus datos. La registró{" "}
-              {userName(customer.dataConsent.capturedBy)} el{" "}
-              {formatBogotaDateTime(customer.dataConsent.capturedAt)}.
+              Autorizó el tratamiento de sus datos.
+              <span className="block text-xs text-quiet">
+                Registrada por {userName(customer.dataConsent.capturedBy)} ·{" "}
+                {formatBogotaDateTime(customer.dataConsent.capturedAt)}
+              </span>
             </p>
           </section>
 
