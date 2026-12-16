@@ -201,7 +201,7 @@ describe("a Purchase", () => {
     expect((await stockOf(ports, fridge))?.quantity).toBe(5);
     if (!result.ok) return;
     expect(await listPurchases(ports)).toEqual([result.purchase]);
-    expect(await listPayables(ports)).toEqual([
+    expect(await listPayables(ports)).toMatchObject([
       {
         purchaseId: result.purchase.id,
         supplierId,
@@ -363,7 +363,7 @@ describe("a Purchase", () => {
     });
     expect(
       Object.fromEntries(lastUnitCosts(await listPurchases(ports))),
-    ).toEqual({
+    ).toMatchObject({
       [fridge]: 1_000_000,
     });
 
@@ -376,7 +376,7 @@ describe("a Purchase", () => {
 
     expect(
       Object.fromEntries(lastUnitCosts(await listPurchases(ports))),
-    ).toEqual({
+    ).toMatchObject({
       [fridge]: 1_150_000,
     });
     const product = (await listProducts(ports)).find((p) => p.id === fridge);

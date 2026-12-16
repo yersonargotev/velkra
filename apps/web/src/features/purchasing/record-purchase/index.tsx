@@ -427,7 +427,7 @@ export function RecordPurchase({
                           onChange={(event) =>
                             change(index, {
                               product: {
-                                name: line.key.slice("new:".length),
+                                ...line.product,
                                 serialized: event.target.checked,
                               },
                             })

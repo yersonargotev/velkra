@@ -66,8 +66,8 @@ export type Purchase = {
   /** When its Payable is due, as a Bogota date "YYYY-MM-DD"; null for none. */
   dueDate: string | null;
   lines: PurchaseLine[];
-  /** What the Store owes for it, in pesos: every line's quantity by its unit cost. */
-  total: number;
+  /** What the Store owes for it: every line's quantity by its unit cost. */
+  total: Pesos;
 };
 
 /** The unpaid balance of one Purchase, with at most one due date. */
@@ -75,10 +75,10 @@ export type Payable = {
   purchaseId: string;
   supplierId: string;
   recordedAt: Date;
-  /** The Purchase's total, in pesos. */
-  amount: number;
-  /** What is still owed, in pesos. */
-  balance: number;
+  /** The Purchase's total. */
+  amount: Pesos;
+  /** What is still owed. */
+  balance: Pesos;
   dueDate: string | null;
 };
 
@@ -97,11 +97,10 @@ export type RecordPurchaseError =
   | { kind: "DueDateInvalid" }
   | UnitSerialsError;
 
-type PurchaseLinePayload = PurchaseLine;
 type PurchaseRecorded = {
   supplierId: string;
   dueDate: string | null;
-  lines: PurchaseLinePayload[];
+  lines: PurchaseLine[];
 };
 
 /**
@@ -161,6 +160,7 @@ export async function recordPurchase(
       if (!product.name.trim())
         return { ok: false, error: { kind: "NameMissing" } };
       ({ serialized } = product);
+      // A new Product has no id until the Purchase creates it.
       id = "";
     }
     const checked = unitSerials({ id, serialized }, quantity, line.serials);
@@ -168,7 +168,7 @@ export async function recordPurchase(
     checkedLines.push({ ...line, serials: checked.serials, unitCost });
   }
 
-  const payloadLines: PurchaseLinePayload[] = [];
+  const payloadLines: PurchaseLine[] = [];
   for (const line of checkedLines) {
     const { product, quantity, unitCost, serials } = line;
     const referencePrice = line.referencePrice ?? null;
@@ -247,7 +247,7 @@ export async function listPayables({
 
 /** Each Product's unit cost in its latest Purchase, from Purchases newest first. */
 export function lastUnitCosts(purchases: readonly Purchase[]) {
-  const costs = new Map<string, number>();
+  const costs = new Map<string, Pesos>();
   for (const purchase of purchases)
     for (const { productId, unitCost } of purchase.lines)
       if (!costs.has(productId)) costs.set(productId, unitCost);
@@ -277,11 +277,20 @@ function newPurchase(
     recordedAt: event.deviceTime,
     dueDate: payload.dueDate,
     lines: payload.lines,
-    total: payload.lines.reduce(
-      (sum, line) => sum + line.quantity * line.unitCost,
-      0,
+    total: pesos(
+      payload.lines.reduce(
+        (sum, line) => sum + line.quantity * line.unitCost,
+        0,
+      ),
     ),
   };
+}
+
+/** A whole amount of pesos, as every sum of whole pesos within safe integers is. */
+function pesos(amount: number): Pesos {
+  if (!isPesos(amount))
+    throw new Error(`${amount} is not a whole number of pesos.`);
+  return amount;
 }
 
 /** A calendar date as "YYYY-MM-DD" that exists, such as "2027-01-15". */
@@ -293,7 +302,7 @@ function isDate(value: string) {
   );
 }
 
-function isLine(value: unknown): value is PurchaseLinePayload {
+function isLine(value: unknown): value is PurchaseLine {
   return (
     isObject(value) &&
     typeof value.productId === "string" &&
