@@ -264,3 +264,28 @@ function MovementRow({
     </li>
   );
 }
+
+/** The Administrator's screen of what confirmed closes covered, to reverse. */
+export function ClosedCashMovements({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="flex min-h-svh flex-col">
+      <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 pt-0.5 pb-2">
+        <button
+          type="button"
+          aria-label="Volver"
+          className="inline-flex size-11 items-center justify-center rounded-xl text-ink"
+          onClick={onBack}
+        >
+          <Icon name="back" />
+        </button>
+        <div className="text-center">
+          <h1 className="text-base font-bold">Movimientos cerrados</h1>
+          <p className="text-xs text-quiet">Se reversan en el próximo cierre</p>
+        </div>
+      </header>
+      <div className="px-4 pt-1 pb-8">
+        <CashMovementList closed />
+      </div>
+    </div>
+  );
+}

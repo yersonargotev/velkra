@@ -96,7 +96,8 @@ export function ChangeSaleProduct({
   line: number;
   onBack: () => void;
   /** Receives the new Sale and the change recorded beside the original. */
-  onChanged: (sale: Sale, change: SaleReversal) => void;
+  /** Called with the new Sale's id and what to tell the Administrator. */
+  onChanged: (saleId: string, notice: string) => void;
 }) {
   const { data: sales, isReady } = useLiveQuery((q) =>
     q.from({ sale: salesCollection }),
@@ -186,7 +187,8 @@ export function ChangeSaleProduct({
           : [],
     });
     setSaving(false);
-    if (result.ok) onChanged(result.sale, result.change);
+    if (result.ok)
+      onChanged(result.sale.id, changeNotice(result.sale, result.change));
     else setError(message(result.error));
   }
 
@@ -501,4 +503,14 @@ function Hit({
       </button>
     </li>
   );
+}
+
+/** What the Administrator reads on the new Sale: what was paid or is owed. */
+function changeNotice(sale: Sale, change: SaleReversal) {
+  if (change.refund > 0)
+    return `Producto cambiado · reembolso pendiente ${formatPesos(change.refund)}`;
+  const paid = sale.payments.reduce((sum, { amount }) => sum + amount, 0);
+  return paid > 0
+    ? `Producto cambiado · el cliente pagó ${formatPesos(paid)}`
+    : "Producto cambiado";
 }
