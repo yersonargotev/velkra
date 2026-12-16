@@ -8,7 +8,7 @@ A Seller marks a Sale Line `Se entrega después` while recording a Sale: the lin
 - `delivery-customer` on `Cobro`, with a line delivered later, the section `Se entrega después: <names>.` holds the select `Cliente` (`Elige el cliente`, then each Customer as `<name> · <phone>`) and `Nuevo cliente`. Confirming without a Customer reads `Elige el cliente que recibe la entrega.` and records nothing. `Nuevo cliente` opens the `Nuevo cliente` form; `Registrar cliente` returns to `Cobro` with the new Customer chosen, `Volver` returns with the draft intact.
 - `delivery-confirm` the confirmation shows `Pendiente de entrega: <names>.` and the receipt shows `* Pendiente de entrega` under the line.
 - `delivery-stock` the line's units leave Stock at Sale time (`Productos` shows the count down at once); recording the delivery does not move Stock again.
-- `delivery-list` the Home tile `Entregas` shows how many wait; `Entregas pendientes` lists them under `Por entregar, la más antigua primero`, each item `Entrega de <name>` with `<qty> x <name>`, the Customer's name and phone, `Recibo <number> · <date>`, and its age (`Vendido hoy`, `Vendido ayer`, `Hace <n> días`, warned from 7 days). With none it reads `No hay entregas pendientes.`
+- `delivery-list` the Home tile `Entregas` shows how many wait; `Entregas pendientes` lists them under `Por entregar, la más antigua primero`, each item `Entrega de <name>` with `<qty> x <name>`, the Customer's name and phone, `Serial <serial>` for each serialized unit, `Recibo <number> · <date>`, and its age (`Vendido hoy`, `Vendido ayer`, `Hace <n> días`, warned from 7 days). With none it reads `No hay entregas pendientes.`
 - `delivery-record` `Registrar entrega` asks to confirm (`Queda registrado que tú lo entregas ahora a <customer>.`, `Cancelar`, `Confirmar entrega`); confirmed, the status reads `Entrega registrada · <name>`, the item leaves `Por entregar`, and `Entregadas` lists it with `Entregado por <User> · <Bogota date and time>`. The Administrator's `Actividad` lists it as `Entrega registrada`.
 
 ## How to get to it (user POV)
@@ -33,5 +33,5 @@ Preconditions: the baseline from [README.md](./README.md), enrolled with prefix 
 
 - A Pending Delivery is a whole Sale Line: its units are delivered together.
 - Ages count Bogota dates, so a Sale at 11 p.m. Bogota is `Vendido ayer` a few hours later. None expires; an old one only shows a larger age.
-- Serials on a Pending Delivery come with [Require serials](https://github.com/yersonargotev/velkra/issues/33); until then the line leaves Stock by quantity.
+- A Serialized Product's line needs each unit's serial before the Sale confirms (see [Record a Sale](./record-sale.md)); that specific unit leaves Stock at Sale time, and its `Por entregar` item reads `Serial <serial>`.
 - `apps/web/e2e/pending-delivery.e2e.ts` drives `delivery-mark`, `delivery-customer`, `delivery-confirm`, `delivery-list`, and `delivery-record` offline on every CI build. `packages/db/test/pending-deliveries.test.ts` proves the Customer rule, Stock at Sale time, the order by age, who delivered and when, and that none expires.

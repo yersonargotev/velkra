@@ -16,6 +16,8 @@ export type DeliveryInput = { saleId: string; line: number };
 export type PendingDelivery = DeliveryInput & {
   productId: string;
   quantity: number;
+  /** The serial of each unit of a Serialized Product; empty for any other. */
+  serials: string[];
   /** Who receives it. */
   customerId: string | null;
   /** Its Sale's place in its Device's receipt sequence. */
@@ -91,6 +93,7 @@ export async function listPendingDeliveries(
                 line,
                 productId: saleLine.productId,
                 quantity: saleLine.quantity,
+                serials: saleLine.serials,
                 customerId: sale.customerId,
                 receiptSeq: sale.receiptSeq,
                 deviceId: sale.deviceId,

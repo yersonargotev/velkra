@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { createProduct, type NewProductInput } from "@velkra/core/catalog";
+import {
+  createCategory,
+  createProduct,
+  type NewProductInput,
+} from "@velkra/core/catalog";
 import { anonymizeCustomer, recordCustomer } from "@velkra/core/customers";
 import type { Ports } from "@velkra/core/events";
 import {
@@ -144,6 +148,59 @@ describe("a Pending Delivery's unit", () => {
   });
 });
 
+describe("a serialized Pending Delivery", () => {
+  test("takes its specific unit, by serial, out of Stock at Sale time", async () => {
+    const s = await store();
+    const fridges = await createCategory(s.ports, administrator, {
+      name: "Neveras",
+      attributes: [],
+      serializedByDefault: true,
+    });
+    if (!fridges.ok) throw new Error("No Category.");
+    const created = await createProduct(s.ports, administrator, {
+      ...blank,
+      name: "Nevera LG 300 L",
+      categoryId: fridges.category.id,
+      referencePrice: 1_500_000,
+    });
+    if (!created.ok) throw new Error("No Product.");
+    const fridge = created.product.id;
+    await recordStockCount(s.ports, administrator, {
+      lines: [
+        {
+          productId: fridge,
+          counted: 2,
+          serials: ["LG300-4412", "LG300-4415"],
+          notedAt: s.clock.now(),
+        },
+      ],
+    });
+    s.clock.set("2026-12-15T15:00:00Z");
+
+    const sold = await recordSale(s.ports, seller, {
+      customerId: s.laura,
+      lines: [
+        {
+          productId: fridge,
+          quantity: 1,
+          unitPrice: 1_500_000,
+          serials: ["LG300-4415"],
+          pendingDelivery: true,
+        },
+      ],
+      payments: [cash(1_500_000)],
+    });
+
+    expect(sold.ok).toBe(true);
+    expect(
+      (await listStock(s.ports)).find((p) => p.productId === fridge),
+    ).toMatchObject({ quantity: 1, serials: ["LG300-4412"] });
+    expect(await listPendingDeliveries(s.ports)).toMatchObject([
+      { productId: fridge, serials: ["LG300-4415"], delivered: null },
+    ]);
+  });
+});
+
 describe("Pending Deliveries", () => {
   test("are listed by age, oldest first, with their Sale and Customer", async () => {
     const s = await store();
@@ -157,6 +214,7 @@ describe("Pending Deliveries", () => {
         line: 0,
         productId: s.mattress,
         quantity: 1,
+        serials: [],
         customerId: s.laura,
         receiptSeq: 1,
         deviceId: "device-a",
@@ -168,6 +226,7 @@ describe("Pending Deliveries", () => {
         line: 0,
         productId: s.blender,
         quantity: 1,
+        serials: [],
         customerId: s.laura,
         receiptSeq: 2,
         deviceId: "device-a",

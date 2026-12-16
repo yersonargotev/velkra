@@ -185,6 +185,13 @@ export function PendingDeliveries({ onBack }: { onBack: () => void }) {
                             ? `${customer.name} · ${customer.phone}`
                             : "Cliente sin datos"}
                         </span>
+                        {delivery.serials.length > 0 ? (
+                          <span className="block font-mono text-xs text-quiet">
+                            {delivery.serials
+                              .map((serial) => `Serial ${serial}`)
+                              .join(" · ")}
+                          </span>
+                        ) : null}
                         <span className="block text-xs text-quiet">
                           Recibo {number} · {formatBogotaDate(delivery.soldAt)}
                         </span>

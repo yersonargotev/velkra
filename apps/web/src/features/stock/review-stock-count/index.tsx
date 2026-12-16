@@ -50,8 +50,9 @@ export function StockCountReview({
   const { data: products } = useLiveQuery((q) =>
     q.from({ product: productsCollection }),
   );
-  const names = new Map(products.map((p) => [p.id, p.details.name]));
-  const nameOf = (productId: string) => names.get(productId) ?? "Producto";
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const nameOf = (productId: string) =>
+    byId.get(productId)?.details.name ?? "Producto";
   const proposed = proposedLines(count).length;
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -83,6 +84,7 @@ export function StockCountReview({
             countId={count.id}
             line={line}
             name={nameOf(line.productId)}
+            serialized={byId.get(line.productId)?.serialized ?? false}
             onNotice={onNotice}
           />
         ))}
@@ -134,7 +136,9 @@ function LineStatus({ line }: { line: StockCountLine }) {
       <span className={`${badge} bg-warn-soft text-warn`}>
         {recorded === null
           ? `Fija el Stock en ${counted + moved}`
-          : `Ajuste ${formatSigned(counted - recorded)}`}
+          : counted === recorded
+            ? "Registra seriales"
+            : `Ajuste ${formatSigned(counted - recorded)}`}
       </span>
       {moved === 0 ? null : (
         <span className={`${badge} bg-sunk text-quiet`}>
@@ -149,13 +153,16 @@ function Line({
   countId,
   line,
   name,
+  serialized,
   onNotice,
 }: {
   countId: string;
   line: StockCountLine;
   name: string;
+  serialized: boolean;
   onNotice: (notice: string) => void;
 }) {
+  const pending = line.counted - line.serials.length;
   const [discarding, setDiscarding] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -184,6 +191,16 @@ function Line({
           <span className="block text-xs text-quiet">
             Registrado {line.recorded ?? "sin contar"} · contado {line.counted}
           </span>
+          {serialized || line.serials.length > 0 ? (
+            <span className="block text-xs text-quiet">
+              {line.serials.length > 0
+                ? `Seriales: ${line.serials.join(", ")}`
+                : "Sin seriales"}
+              {pending > 0
+                ? ` · ${pending === 1 ? "1 pendiente" : `${pending} pendientes`}`
+                : ""}
+            </span>
+          ) : null}
         </span>
         {line.status.state === "proposed" && !discarding ? (
           <button

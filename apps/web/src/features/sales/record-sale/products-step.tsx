@@ -1,7 +1,11 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useMemo, useState } from "react";
 
-import { type Product, productSearch } from "@velkra/core/catalog";
+import {
+  normalizeSerial,
+  type Product,
+  productSearch,
+} from "@velkra/core/catalog";
 import { discountPercent } from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
@@ -12,6 +16,7 @@ import {
 } from "../../../adapters/products-collection";
 import { useSession } from "../../../adapters/session";
 import { PriceBadge, StockBadge } from "../../catalog/product-list";
+import { SerialFields } from "../../catalog/serial-fields";
 import { ReferencePriceForm } from "../../catalog/set-reference-price";
 import {
   digits,
@@ -21,6 +26,7 @@ import {
   linePrice,
   unitCount,
   unitsLabel,
+  withQuantity,
 } from "./draft";
 
 /** How many search results show at once; typing narrows the rest. */
@@ -41,7 +47,9 @@ function identityLine(product: Product) {
 /**
  * Step 1 of a Sale: the User adds Sale Lines by search, sets each quantity
  * and the unit price agreed with the Customer, and sees each Discount as a
- * percentage of the Reference Price. Stock is shown, never enforced.
+ * percentage of the Reference Price. Each unit of a Serialized Product takes
+ * its serial, typed or chosen from those in Stock; a serial typed in the
+ * search finds its Product. Stock is shown, never enforced.
  */
 export function ProductsStep({
   lines,
@@ -62,38 +70,55 @@ export function ProductsStep({
   );
   const isAdministrator = useSession()?.actor.role === "administrator";
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
-  // Indexed only when the Products change, so typing only scans the index.
-  const search = useMemo(() => productSearch(products), [products]);
+  const inStock = useMemo(
+    () => new Map(stock.map((s) => [s.productId, s.serials])),
+    [stock],
+  );
+  // Indexed only when the Products or their serials change, so typing only
+  // scans the index.
+  const search = useMemo(
+    () => productSearch(products, inStock),
+    [products, inStock],
+  );
   const [query, setQuery] = useState("");
+  const typedSerial = normalizeSerial(query);
   const hits = query.trim() ? search(query).slice(0, HITS) : [];
   const total = draftTotal(lines);
   const discounts = draftDiscounts(lines);
 
-  function add(product: Product, referencePrice: number) {
+  /** Adds a unit, with the serial found by the search if there is one. */
+  function add(product: Product, referencePrice: number, serial?: string) {
     const index = lines.findIndex((line) => line.productId === product.id);
+    const line = lines[index] ?? {
+      productId: product.id,
+      name: product.details.name,
+      referencePrice,
+      quantity: 0,
+      unitPrice: String(referencePrice),
+      serialized: product.serialized,
+      serials: [],
+      pendingDelivery: false,
+    };
+    const added = withQuantity(line, line.quantity + 1);
+    if (serial && added.serialized && !line.serials.includes(serial))
+      added.serials[added.quantity - 1] = serial;
     onLines(
       index === -1
-        ? [
-            ...lines,
-            {
-              productId: product.id,
-              name: product.details.name,
-              referencePrice,
-              quantity: 1,
-              unitPrice: String(referencePrice),
-              pendingDelivery: false,
-            },
-          ]
-        : lines.map((line, i) =>
-            i === index ? { ...line, quantity: line.quantity + 1 } : line,
-          ),
+        ? [...lines, added]
+        : lines.map((current, i) => (i === index ? added : current)),
     );
     setQuery("");
   }
 
   function change(index: number, next: Partial<DraftLine>) {
     onLines(
-      lines.map((line, i) => (i === index ? { ...line, ...next } : line)),
+      lines.map((line, i) => {
+        if (i !== index) return line;
+        const changed = { ...line, ...next };
+        return next.quantity === undefined
+          ? changed
+          : withQuantity(line, next.quantity);
+      }),
     );
   }
 
@@ -129,6 +154,9 @@ export function ProductsStep({
                     key={product.id}
                     product={product}
                     quantity={quantities.get(product.id)}
+                    serial={inStock
+                      .get(product.id)
+                      ?.find((serial) => serial === typedSerial)}
                     isAdministrator={isAdministrator}
                     onAdd={add}
                   />
@@ -156,6 +184,7 @@ export function ProductsStep({
                   key={line.productId}
                   line={line}
                   quantity={quantities.get(line.productId)}
+                  inStock={inStock.get(line.productId) ?? []}
                   onChange={(next) => change(index, next)}
                   onRemove={() => onLines(lines.filter((_, i) => i !== index))}
                 />
@@ -200,18 +229,21 @@ export function ProductsStep({
 
 /**
  * A search result. A Product without a Reference Price cannot be added: the
- * Administrator sets its price right there, a Seller asks her to.
+ * Administrator sets its price right there, a Seller asks her to. Found by a
+ * serial in Stock, it is added with that serial.
  */
 function Hit({
   product,
   quantity,
+  serial,
   isAdministrator,
   onAdd,
 }: {
   product: Product;
   quantity: number | null | undefined;
+  serial: string | undefined;
   isAdministrator: boolean;
-  onAdd: (product: Product, referencePrice: number) => void;
+  onAdd: (product: Product, referencePrice: number, serial?: string) => void;
 }) {
   const { referencePrice } = product;
   const description = (
@@ -220,6 +252,11 @@ function Hit({
       <span className="block truncate text-xs text-quiet">
         {identityLine(product)}
       </span>
+      {serial ? (
+        <span className="block truncate font-mono text-xs text-quiet">
+          Serial {serial} en Stock
+        </span>
+      ) : null}
       <span className="mt-1 flex flex-wrap gap-1">
         <StockBadge quantity={quantity} />
         <PriceBadge price={referencePrice} />
@@ -232,7 +269,7 @@ function Hit({
         <button
           type="button"
           className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left shadow-[0_0_0_1px_var(--color-line)]"
-          onClick={() => onAdd(product, referencePrice)}
+          onClick={() => onAdd(product, referencePrice, serial)}
         >
           {description}
           <span className="text-[13px] font-semibold text-brand">Agregar</span>
@@ -259,15 +296,21 @@ function Hit({
   );
 }
 
-/** A Sale Line: quantity, agreed unit price, and its Discount as a percentage. */
+/**
+ * A Sale Line: quantity, agreed unit price, and its Discount as a percentage;
+ * for a Serialized Product, each unit's serial.
+ */
 function Line({
   line,
   quantity,
+  inStock,
   onChange,
   onRemove,
 }: {
   line: DraftLine;
   quantity: number | null | undefined;
+  /** The Product's known serials in Stock. */
+  inStock: string[];
   onChange: (next: Partial<DraftLine>) => void;
   onRemove: () => void;
 }) {
@@ -347,6 +390,13 @@ function Line({
           <StockBadge quantity={quantity} />
         </span>
       </div>
+      {line.serialized ? (
+        <UnitSerials
+          line={line}
+          inStock={inStock}
+          onSerials={(serials) => onChange({ serials })}
+        />
+      ) : null}
       <div className="mt-2 flex items-center gap-2 border-t border-line pt-2">
         <label className="flex min-h-10 flex-1 items-center gap-2 text-[13px] font-semibold">
           <input
@@ -370,5 +420,58 @@ function Line({
         ) : null}
       </div>
     </li>
+  );
+}
+
+/**
+ * The serial of each unit of a Serialized Product, typed or chosen from the
+ * serials in Stock; the Sale is not confirmed while one is missing.
+ */
+function UnitSerials({
+  line,
+  inStock,
+  onSerials,
+}: {
+  line: DraftLine;
+  inStock: string[];
+  onSerials: (serials: string[]) => void;
+}) {
+  const used = new Set(line.serials.map(normalizeSerial));
+  const available = inStock.filter((serial) => !used.has(serial));
+  const blank = line.serials.findIndex((serial) => !normalizeSerial(serial));
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      <SerialFields
+        name={line.name}
+        serials={line.serials}
+        placeholder="Serial de la unidad"
+        onSerials={onSerials}
+      />
+      {blank !== -1 && available.length > 0 ? (
+        <fieldset className="flex flex-wrap gap-1">
+          <legend className="sr-only">Seriales en Stock de {line.name}</legend>
+          {available.slice(0, 8).map((serial) => (
+            <button
+              key={serial}
+              type="button"
+              aria-label={`Usar serial ${serial}`}
+              className="min-h-8 rounded-full bg-sunk px-2.5 font-mono text-[12px] font-semibold"
+              onClick={() =>
+                onSerials(
+                  line.serials.map((current, i) =>
+                    i === blank ? serial : current,
+                  ),
+                )
+              }
+            >
+              {serial}
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+      <p className="text-xs leading-[1.45] text-quiet">
+        Serializado: cada unidad se vende con su serial.
+      </p>
+    </div>
   );
 }

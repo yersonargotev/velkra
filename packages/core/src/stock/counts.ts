@@ -3,6 +3,7 @@
  * count is blind and its differences await the Administrator, whose own
  * counts apply at once. She alone records a reasoned Stock Adjustment.
  */
+import { unitSerials, type UnitSerialsError } from "../catalog";
 import type { Actor, Ports } from "../events";
 import {
   type CountLinePayload,
@@ -29,7 +30,8 @@ export type RecordStockCountError =
   | { kind: "NothingCounted" }
   | { kind: "CountNotWholeNumber" }
   | { kind: "ProductCountedTwice" }
-  | ProductNotFound;
+  | ProductNotFound
+  | UnitSerialsError;
 export type ConfirmStockCountError =
   AdministratorOnly | StockCountNotFound | { kind: "NothingToConfirm" };
 export type DiscardCountLineError =
@@ -50,6 +52,11 @@ export type AdjustStockError =
 export type CountLineInput = {
   productId: string;
   counted: number;
+  /**
+   * A Serialized Product's serials, at most one per unit; a unit without
+   * one, or with a blank one, stays pending until it is sold.
+   */
+  serials?: readonly string[];
   notedAt: Date;
 };
 
@@ -80,16 +87,29 @@ export async function recordStockCount(
   const source = await readLedgerSource(ports);
   if (lines.some(({ productId }) => !source.productIds.includes(productId)))
     return { ok: false, error: { kind: "ProductNotFound" } };
+  const serialsOf = new Map<string, string[]>();
+  for (const { productId, counted, serials } of lines) {
+    const product = {
+      id: productId,
+      serialized: source.serializedIds.has(productId),
+    };
+    const checked = unitSerials(product, counted, serials);
+    if (!checked.ok) return checked;
+    serialsOf.set(productId, checked.serials);
+  }
 
   const now = ports.clock.now();
   const payload: StockCountRecorded = {
     lines: lines.map(({ productId, counted, notedAt }): CountLinePayload => {
       // A line is never noted after it is recorded.
       const noted = notedAt < now ? notedAt : now;
+      const recorded = fold(source, noted).stock.get(productId);
       return {
         productId,
         counted,
-        recorded: fold(source, noted).stock.get(productId)?.quantity ?? null,
+        serials: serialsOf.get(productId) ?? [],
+        recorded: recorded?.quantity ?? null,
+        recordedSerials: [...(recorded?.serials ?? [])].toSorted(),
         notedAt: noted.toISOString(),
       };
     }),

@@ -7,6 +7,7 @@ import { type Expense, listExpenses } from "../cash";
 import { listProducts, type Product } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
+import { listSales, type Sale, serialsSoldTwice } from "../sales";
 import {
   listStock,
   listStockCounts,
@@ -26,6 +27,11 @@ export type ReviewFlag =
   | { reason: "StockCountToConfirm"; adjustments: number }
   /** A Product whose Stock fell below zero, flagged on the record that took it there. */
   | { reason: "NegativeStock"; quantity: number }
+  /**
+   * A Sale of a unit whose serial an earlier Sale already sold, as two
+   * Devices offline can.
+   */
+  | { reason: "SerialSoldTwice"; serial: string; earlierSaleId: string }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -55,6 +61,8 @@ export type ReviewItem = {
   product: Product | null;
   /** The Stock Count the record is; null for any other record. */
   stockCount: StockCount | null;
+  /** The Sale the record is; null for any other record. */
+  sale: Sale | null;
   /** Who marked the item reviewed, and when; null while it awaits her. */
   reviewed: { by: string; at: Date } | null;
 };
@@ -124,6 +132,7 @@ export async function expenseThreshold({
  * - a Stock Count with adjustments awaiting her, until she confirms or
  *   discards them;
  * - a Product with negative Stock, until a count or an adjustment raises it;
+ * - a Sale of a serial an earlier Sale sold;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
  */
@@ -138,6 +147,7 @@ export async function reviewList({
     products,
     stock,
     counts,
+    sales,
     limits,
     reviews,
   ] = await Promise.all([
@@ -148,6 +158,7 @@ export async function reviewList({
     listProducts({ events }),
     listStock({ events }),
     listStockCounts({ events }),
+    listSales({ events }),
     thresholds(events),
     events.ofType(REVIEW_ITEM_REVIEWED),
   ]);
@@ -162,6 +173,7 @@ export async function reviewList({
   }
   // A Product's id is the id of the event that created it.
   const productOf = new Map(products.map((product) => [product.id, product]));
+  const saleOf = new Map(sales.map((sale) => [sale.id, sale]));
   const reviewed = new Map<string, { by: string; at: Date }>();
   for (const event of reviews) {
     const { itemId } = reviewItemReviewed(event);
@@ -177,11 +189,14 @@ export async function reviewList({
   ) => {
     const event = eventsById.get(eventId);
     if (!event) return;
-    // One record can take several Products' Stock below zero.
+    // One record can take several Products' Stock below zero, and one Sale
+    // can sell several serials sold before.
     const subject =
-      reviewFlag.reason === "NegativeStock" && about.product
-        ? `:${about.product.id}`
-        : "";
+      reviewFlag.reason === "SerialSoldTwice" && about.product
+        ? `:${about.product.id}:${reviewFlag.serial}`
+        : reviewFlag.reason === "NegativeStock" && about.product
+          ? `:${about.product.id}`
+          : "";
     const id = `${reviewFlag.reason}:${eventId}${subject}`;
     items.push({
       id,
@@ -197,6 +212,7 @@ export async function reviewList({
       expense: expenseOf.get(eventId) ?? null,
       product: about.product ?? productOf.get(eventId) ?? null,
       stockCount: about.stockCount ?? null,
+      sale: saleOf.get(eventId) ?? null,
       reviewed: reviewed.get(id) ?? null,
     });
   };
@@ -228,6 +244,15 @@ export async function reviewList({
     const product = productOf.get(productId);
     if (negativeSince && quantity !== null && product)
       flag(negativeSince, { reason: "NegativeStock", quantity }, { product });
+  }
+  for (const { serial, productId, sale, earlier } of serialsSoldTwice(sales)) {
+    const product = productOf.get(productId);
+    if (product)
+      flag(
+        sale.id,
+        { reason: "SerialSoldTwice", serial, earlierSaleId: earlier.id },
+        { product },
+      );
   }
   for (const event of all) {
     const removedAt = usersById.get(event.userId)?.removedAt;

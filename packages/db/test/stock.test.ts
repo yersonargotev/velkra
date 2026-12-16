@@ -74,9 +74,10 @@ describe("an Uncounted Product", () => {
   test("has unknown Stock, never zero, until its first confirmed count", async () => {
     const { ports, fridge, blender } = await store();
 
-    expect(await listStock(ports)).toEqual([
-      { productId: blender, quantity: null, negativeSince: null },
-      { productId: fridge, quantity: null, negativeSince: null },
+    const unknown = { quantity: null, negativeSince: null };
+    expect(await listStock(ports)).toMatchObject([
+      { productId: blender, ...unknown },
+      { productId: fridge, ...unknown },
     ]);
     expect(await countingProgress(ports)).toEqual({
       counted: 0,
@@ -120,6 +121,7 @@ describe("the Administrator's own count", () => {
       {
         productId: fridge,
         counted: 3,
+        serials: [],
         recorded: null,
         notedAt: new Date("2026-12-15T14:00:00Z"),
         status: { state: "applied", stock: 3 },
@@ -293,7 +295,14 @@ describe("a Seller's count", () => {
   });
 
   test.each<
-    [string, { lines: CountLineInput[] }, RecordStockCountError["kind"]]
+    [
+      string,
+      { lines: CountLineInput[] },
+      Exclude<
+        RecordStockCountError,
+        { serial: string } | { productId: string }
+      >["kind"],
+    ]
   >([
     ["nothing counted", { lines: [] }, "NothingCounted"],
     [

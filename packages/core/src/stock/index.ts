@@ -4,6 +4,8 @@
  * than zero and still sellable, until its first confirmed Stock Count. Stock
  * changes through confirmed counts, reasoned Stock Adjustments, and Sales,
  * which take known Stock down, below zero too, and never refuse a Sale.
+ * A Serialized Product's units carry their serials, which may stay pending
+ * until a unit is sold.
  */
 import type { Ports } from "../events";
 import { fold, readLedgerSource, type StockCount } from "./ledger";
@@ -32,18 +34,29 @@ export type ProductStock = {
   quantity: number | null;
   /** While Stock is negative, the record that took it below zero. */
   negativeSince: string | null;
+  /** The known serials of its units in Stock, sorted. */
+  serials: string[];
+  /** A Serialized Product's units in Stock whose serial is still pending. */
+  pendingSerials: number;
 };
 
 /** The Stock of every Product, in the catalog's order. */
 export async function listStock({
   events,
 }: Pick<Ports, "events">): Promise<ProductStock[]> {
-  const { stock } = fold(await readLedgerSource({ events }));
-  return [...stock].map(([productId, { quantity, negativeSince }]) => ({
-    productId,
-    quantity,
-    negativeSince,
-  }));
+  const source = await readLedgerSource({ events });
+  return [...fold(source).stock].map(
+    ([productId, { quantity, negativeSince, serials }]) => ({
+      productId,
+      quantity,
+      negativeSince,
+      serials: [...serials].toSorted(),
+      pendingSerials:
+        source.serializedIds.has(productId) && quantity !== null
+          ? Math.max(0, quantity - serials.size)
+          : 0,
+    }),
+  );
 }
 
 /** Every Stock Count, oldest first in Device time. */

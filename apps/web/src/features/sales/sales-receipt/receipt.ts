@@ -63,6 +63,11 @@ export function receiptRows(
         left: `${line.quantity} x ${formatPesos(line.unitPrice)}`,
         right: formatPesos(line.quantity * line.unitPrice),
       },
+      // Each unit's serial, for a manufacturer warranty claim.
+      ...line.serials.map((serial): ReceiptRow => ({
+        kind: "text",
+        text: `Serial ${serial}`,
+      })),
       ...(line.pendingDelivery
         ? [{ kind: "text", text: "* Pendiente de entrega" } as const]
         : []),
