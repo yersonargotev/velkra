@@ -1,75 +1,14 @@
 import { Database } from "bun:sqlite";
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import { connect } from "@tursodatabase/sync";
-import { drizzle } from "drizzle-orm/tursodatabase/database";
-import { migrate } from "drizzle-orm/tursodatabase/migrator";
 
 import { listExpenses, recordExpense } from "@velkra/core/cash";
 
 import { backUp, compare, restore, summarize } from "../scripts/backup";
-import { ensureTursodb } from "../scripts/tursodb";
-import { createEventStore } from "../src/event-store";
-import { fixedClock, seller, sequentialIds } from "./support";
+import { scratchSpace, seller } from "./support";
 
-const scratch = mkdtempSync(join(tmpdir(), "velkra-backup-test-"));
-const servers: Bun.Subprocess[] = [];
-afterAll(() => {
-  for (const server of servers) server.kill();
-  rmSync(scratch, { recursive: true, force: true });
-});
-
-let files = 0;
-const scratchFile = (name: string) => join(scratch, `${files++}-${name}`);
-
-/** A Turso Sync server, the engine Turso Cloud runs, serving `file`. */
-async function syncServer(file: string) {
-  const probe = Bun.listen({
-    hostname: "127.0.0.1",
-    port: 0,
-    socket: { data() {} },
-  });
-  const { port } = probe;
-  probe.stop(true);
-  servers.push(
-    Bun.spawn(
-      [await ensureTursodb(), file, "--sync-server", `127.0.0.1:${port}`],
-      { stdio: ["ignore", "ignore", "ignore"] },
-    ),
-  );
-  const url = `http://127.0.0.1:${port}`;
-  const listening = async (attempts: number): Promise<string> => {
-    if (
-      await fetch(url).then(
-        () => true,
-        () => false,
-      )
-    )
-      return url;
-    if (attempts === 0) throw new Error(`No sync server answered at ${url}.`);
-    await Bun.sleep(50);
-    return listening(attempts - 1);
-  };
-  return listening(100);
-}
-
-/** A Device: core on a Turso database that syncs with `url`, migrated as the app does. */
-async function device(url: string, block: number) {
-  const client = await connect({ path: scratchFile("device.db"), url });
-  const db = drizzle({ client });
-  await migrate(db, {
-    migrationsFolder: join(import.meta.dir, "../src/migrations"),
-  });
-  const ports = {
-    events: createEventStore(db),
-    clock: fixedClock("2026-12-15T15:00:00Z"),
-    ids: sequentialIds(block),
-  };
-  return { client, ports };
-}
+const scratch = scratchSpace();
+afterAll(scratch.cleanUp);
+const { device, syncServer, file: scratchFile } = scratch;
 
 const expense = (description: string) =>
   ({

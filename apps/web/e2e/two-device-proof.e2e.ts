@@ -1,13 +1,15 @@
 /**
  * The parts of the two-device offline proof (#23) a browser can simulate:
  * phone-sized browser contexts as Devices, a real Turso Sync server (the
- * engine Turso Cloud runs), and the network switched off and on. Real Android
- * phones, Turso Cloud tokens, and backups stay with the human proof.
+ * engine Turso Cloud runs), and the network switched off and on. Revocation
+ * is proven in revocation.e2e.ts and the backup restore in
+ * backup-restore.e2e.ts; real Android phones stay with the human proof.
  */
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import {
   bootstrapCode,
+  createUser,
   enroll,
   expenseList,
   installed,
@@ -15,6 +17,7 @@ import {
   newPhone,
   recordExpense,
   syncRegion,
+  typePin,
   uniquePrefix,
   unlockAs,
 } from "./support";
@@ -93,6 +96,49 @@ test("two phones record Expenses offline and converge after reconnecting, with n
 
   await phoneB.reload();
   await expect(row(phoneB, `Escoba ${run}`)).toHaveCount(1);
+});
+
+test("both phones unlock offline with a Seller's PIN, one of them after receiving the Seller by sync", async ({
+  browser,
+  page,
+}) => {
+  // Waiting for a sync may outlast the default 30 s.
+  test.setTimeout(90_000);
+  const [phoneA, phoneB] = await twoPhones(browser, page);
+  const seller = {
+    name: `Eva ${run}`,
+    role: "Vendedor",
+    pin: "1357",
+  } as const;
+  await createUser(phoneA, seller);
+  await phoneB.getByRole("button", { name: "Cambiar usuario" }).click();
+  await expect(
+    phoneB.getByRole("button", { name: seller.name, exact: true }),
+  ).toBeVisible({ timeout: 45_000 });
+  await unlockAs(phoneB);
+  await expect(phoneB.getByRole("heading", { name: "Inicio" })).toBeVisible();
+
+  await Promise.all([installed(phoneA), installed(phoneB)]);
+  await Promise.all(
+    [phoneA, phoneB].map(async (phone) => {
+      await phone.getByRole("button", { name: "Cambiar usuario" }).click();
+      await phone.context().setOffline(true);
+      await phone.reload();
+      await expect(
+        phone.getByRole("heading", { name: "¿Quién usa el teléfono?" }),
+      ).toBeVisible();
+      await phone
+        .getByRole("button", { name: seller.name, exact: true })
+        .click();
+      await typePin(phone, "0000");
+      await expect(phone.getByRole("alert")).toHaveText(
+        "PIN incorrecto. Intenta de nuevo.",
+      );
+      await typePin(phone, seller.pin);
+      await expect(phone.getByText(`${seller.name} · Vendedor`)).toBeVisible();
+      await expect(syncRegion(phone)).toContainText("Sin internet");
+    }),
+  );
 });
 
 test("a phone enrolled later receives every record on its first pull, and opens offline afterwards", async ({
