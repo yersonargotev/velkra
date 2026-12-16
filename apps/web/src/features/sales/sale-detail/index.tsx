@@ -1,12 +1,14 @@
 import { useLiveQuery } from "@tanstack/react-db";
 
-import type { Sale } from "@velkra/core/sales";
+import { estimatedMargin, type Sale, type SaleLine } from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime, formatPesos } from "@velkra/ui/lib/format";
 
 import { productsCollection } from "../../../adapters/products-collection";
 import { salesCollection } from "../../../adapters/sales-collection";
+import { useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { formatPercent } from "../record-sale/draft";
 import { SalesReceipt } from "../sales-receipt";
 import { salesReceiptNumber } from "../sales-receipt/receipt";
 
@@ -17,7 +19,8 @@ const sectionTitle = "mb-2 text-[13px] font-semibold text-quiet";
 /**
  * One recorded Sale, as a warranty claim needs it: who sold what, when, each
  * unit's serial, the agreed prices, how it was paid, and its Sales Receipt
- * to print or share again.
+ * to print or share again. The Administrator also sees each line's Product
+ * Cost and Estimated Margin; a Seller never does.
  */
 export function SaleDetail({
   saleId,
@@ -75,6 +78,7 @@ function SaleBody({
     q.from({ product: productsCollection }),
   );
   const userName = useUserName();
+  const isAdministrator = useSession()?.actor.role === "administrator";
   const names = new Map(products.map((p) => [p.id, p.details.name]));
 
   return (
@@ -104,6 +108,9 @@ function SaleBody({
                   {line.quantity} × {formatPesos(line.unitPrice)} · Referencia{" "}
                   {formatPesos(line.referencePrice)}
                 </p>
+                {isAdministrator ? (
+                  <LineMargin line={line} name={name} />
+                ) : null}
                 {line.serials.length > 0 ? (
                   <ul
                     aria-label={`Seriales de ${name}`}
@@ -169,5 +176,34 @@ function SaleBody({
 
       <SalesReceipt sale={sale} />
     </div>
+  );
+}
+
+/**
+ * What a line's units cost the Store and its Estimated Margin: gross, in
+ * pesos and as a share of the agreed price, or unknown with the cost.
+ */
+function LineMargin({ line, name }: { line: SaleLine; name: string }) {
+  const margin = estimatedMargin(line);
+  return (
+    <dl
+      aria-label={`Margen de ${name}`}
+      className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-line pt-1.5 text-xs"
+    >
+      <dt className="text-quiet">Costo</dt>
+      <dd className="text-right font-semibold">
+        {line.productCost === null
+          ? "Desconocido"
+          : formatPesos(line.productCost)}
+      </dd>
+      <dt className="text-quiet">Margen estimado</dt>
+      <dd
+        className={`text-right font-semibold ${margin && margin.amount < 0 ? "text-bad" : ""}`}
+      >
+        {margin
+          ? `${formatPesos(margin.amount)} · ${formatPercent(margin.percent)} %`
+          : "Desconocido"}
+      </dd>
+    </dl>
   );
 }

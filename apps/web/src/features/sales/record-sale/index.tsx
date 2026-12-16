@@ -119,9 +119,12 @@ const headerButton =
  */
 export function RecordSale({
   onHome,
+  onOpenSale,
 }: {
   /** Leaves for Home, with a notice when there is one. */
   onHome: (notice?: string) => void;
+  /** Opens the recorded Sale, where the Administrator sees its margin. */
+  onOpenSale: (saleId: string) => void;
 }) {
   const { data: accounts } = useLiveQuery((q) =>
     q
@@ -153,7 +156,9 @@ export function RecordSale({
   );
   const limit = limits[0]?.percent ?? 0;
   // The Administrator's own Discounts need no Authorization.
-  const isSeller = useSession()?.actor.role === "seller";
+  const role = useSession()?.actor.role;
+  const isSeller = role === "seller";
+  const isAdministrator = role === "administrator";
   const beyondLimit = isSeller ? linesBeyondLimit(draft.lines, limit) : [];
   const total = draftTotal(draft.lines);
   const discounts = draftDiscounts(draft.lines);
@@ -376,6 +381,9 @@ export function RecordSale({
           onSale={(sale) => setStep({ ...step, sale })}
           onNewSale={startOver}
           onHome={() => onHome()}
+          onOpenSale={
+            isAdministrator ? () => onOpenSale(step.sale.id) : undefined
+          }
         />
       )}
     </div>
@@ -410,6 +418,7 @@ function Confirmed({
   onSale,
   onNewSale,
   onHome,
+  onOpenSale,
 }: {
   sale: Sale;
   change: number;
@@ -417,6 +426,8 @@ function Confirmed({
   onSale: (sale: Sale) => void;
   onNewSale: () => void;
   onHome: () => void;
+  /** Opens the Sale with its costs and margin; the Administrator's only. */
+  onOpenSale: (() => void) | undefined;
 }) {
   const { data: products } = useLiveQuery((q) =>
     q.from({ product: productsCollection }),
@@ -459,6 +470,15 @@ function Confirmed({
         ) : null}
         <SalesReceipt sale={sale} />
         <FiscalDocumentReference sale={sale} onAdded={onSale} />
+        {onOpenSale ? (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-[14px] font-semibold text-brand"
+            onClick={onOpenSale}
+          >
+            Ver costo y margen
+          </button>
+        ) : null}
       </div>
       <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
         <button
