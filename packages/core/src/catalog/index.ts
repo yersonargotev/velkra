@@ -36,3 +36,4 @@ export {
   setReferencePrice,
   type SetReferencePriceError,
 } from "./products";
+export { productSearch } from "./search";
