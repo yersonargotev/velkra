@@ -1,11 +1,13 @@
 /**
  * The Stock ledger: every Stock Count and Stock Adjustment, read from the
  * Business Events and folded in Device time into each Product's Stock.
- * Sales and Purchases join the fold as movements once they are recorded: a
- * count applied after them still adds what they moved since it was noted.
+ * Sales join the fold as movements, as Purchases will: a count applied after
+ * them still adds what they moved since it was noted. A Sale takes known
+ * Stock down, below zero too, and leaves an Uncounted Product unknown.
  */
 import { listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
+import { SALE_RECORDED, soldUnits } from "../sales";
 
 export const STOCK_COUNT_RECORDED = "StockCountRecorded";
 export const STOCK_COUNT_CONFIRMED = "StockCountConfirmed";
@@ -88,26 +90,30 @@ export type StockAdjusted = {
 export type LedgerSource = {
   productIds: string[];
   counts: BusinessEvent[];
-  /** Confirmations, discards, and adjustments, oldest first in Device time. */
+  /** Confirmations, discards, adjustments, and Sales, oldest first in Device time. */
   timeline: BusinessEvent[];
 };
 
 export async function readLedgerSource({
   events,
 }: Pick<Ports, "events">): Promise<LedgerSource> {
-  const [products, counts, confirmed, discarded, adjusted] = await Promise.all([
-    listProducts({ events }),
-    events.ofType(STOCK_COUNT_RECORDED),
-    events.ofType(STOCK_COUNT_CONFIRMED),
-    events.ofType(STOCK_COUNT_LINE_DISCARDED),
-    events.ofType(STOCK_ADJUSTED),
-  ]);
+  const [products, counts, confirmed, discarded, adjusted, sold] =
+    await Promise.all([
+      listProducts({ events }),
+      events.ofType(STOCK_COUNT_RECORDED),
+      events.ofType(STOCK_COUNT_CONFIRMED),
+      events.ofType(STOCK_COUNT_LINE_DISCARDED),
+      events.ofType(STOCK_ADJUSTED),
+      events.ofType(SALE_RECORDED),
+    ]);
   return {
     productIds: products.map((product) => product.id),
     counts,
     // Devices share no other clock. Counts are read first, so clock skew
     // cannot put a confirmation before the count it confirms.
-    timeline: [...confirmed, ...discarded, ...adjusted].toSorted(inDeviceTime),
+    timeline: [...confirmed, ...discarded, ...adjusted, ...sold].toSorted(
+      inDeviceTime,
+    ),
   };
 }
 
@@ -135,7 +141,17 @@ export function fold(source: LedgerSource, until?: Date) {
 
   for (const event of source.timeline) {
     if (until && event.deviceTime > until) break;
-    if (event.type === STOCK_ADJUSTED) {
+    if (event.type === SALE_RECORDED) {
+      // A movement: known Stock goes down, never refusing the Sale, and an
+      // Uncounted Product stays unknown until it is counted.
+      for (const { productId, quantity } of soldUnits(event)) {
+        const product = stock.get(productId);
+        if (!product) continue;
+        product.movements.push({ at: event.deviceTime, delta: -quantity });
+        if (product.quantity === null) product.movedWhileUncounted += quantity;
+        else setQuantity(product, product.quantity - quantity, event);
+      }
+    } else if (event.type === STOCK_ADJUSTED) {
       // A correction of recorded Stock, not a movement: a count noted before
       // it and applied after it replaces it.
       const { productId, units } = stockAdjusted(event);

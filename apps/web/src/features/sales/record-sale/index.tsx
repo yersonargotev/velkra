@@ -1,0 +1,316 @@
+import { eq, useLiveQuery } from "@tanstack/react-db";
+import { useState } from "react";
+
+import {
+  recordSale,
+  type RecordSaleError,
+  type Sale,
+} from "@velkra/core/sales";
+import { Icon } from "@velkra/ui/components/icon";
+import { formatPesos } from "@velkra/ui/lib/format";
+
+import { devicePorts } from "../../../adapters/device-ports";
+import { currentActor } from "../../../adapters/session";
+import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
+import {
+  CASH,
+  cashPayment,
+  type Draft,
+  draftDiscounts,
+  draftTotal,
+  emptyDraft,
+  linePrice,
+  paymentProblem,
+  saleInput,
+  settled,
+  unitCount,
+  unitsLabel,
+} from "./draft";
+import { PaymentStep } from "./payment-step";
+import { ProductsStep } from "./products-step";
+
+const MESSAGES: Record<
+  Exclude<RecordSaleError["kind"], "PaymentsDoNotMatchTotal">,
+  string
+> = {
+  NoLines: "Añade al menos un producto.",
+  QuantityNotWholeNumber: "Cada cantidad es un número entero.",
+  PriceNotPositivePesos: "Hay un precio en cero.",
+  ProductNotFound: "Un producto de la venta no existe en este teléfono.",
+  ReferencePriceMissing:
+    "Un producto no tiene precio de referencia: el Administrador debe fijarlo.",
+  NoPayments: "Falta la forma de pago.",
+  PaymentNotPositivePesos: "Cada forma de pago necesita un monto.",
+  PaymentMethodRepeated: "Cada forma de pago va una sola vez.",
+  TransferAccountUnavailable: "Esa cuenta ya no está disponible.",
+  EvidenceOnCash: "El comprobante va solo con transferencias.",
+  PhotoInvalid: "La foto no se pudo guardar. Tómala de nuevo.",
+};
+
+function message(error: RecordSaleError) {
+  if (error.kind !== "PaymentsDoNotMatchTotal") return MESSAGES[error.kind];
+  return error.paid < error.total
+    ? `Faltan ${formatPesos(error.total - error.paid)} por asignar.`
+    : `Sobran ${formatPesos(error.paid - error.total)}.`;
+}
+
+type Step =
+  | { name: "products" }
+  | { name: "payment" }
+  | { name: "confirmed"; sale: Sale; change: number };
+
+const STEPS = {
+  products: "Paso 1 de 3 · Productos",
+  payment: "Paso 2 de 3 · Forma de pago",
+  confirmed: "Paso 3 de 3 · Confirmada",
+};
+
+const headerButton =
+  "inline-flex size-11 items-center justify-center rounded-xl text-ink";
+
+/**
+ * A Sale with the Variant A assistant: Sale Lines by search at agreed unit
+ * prices, then payment in cash and any Transfer Accounts, confirmed only
+ * when the payments exactly equal the total. Until then it is a draft that
+ * records nothing; once confirmed, the next Sale is one tap away.
+ */
+export function RecordSale({
+  onHome,
+}: {
+  /** Leaves for Home, with a notice when there is one. */
+  onHome: (notice?: string) => void;
+}) {
+  const { data: accounts } = useLiveQuery((q) =>
+    q
+      .from({ account: transferAccountsCollection })
+      .where(({ account }) => eq(account.active, true))
+      .orderBy(({ account }) => account.position, "asc"),
+  );
+  const methods = [
+    { id: CASH, name: "Efectivo" },
+    ...accounts.map(({ id, name }) => ({ id, name })),
+  ];
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [step, setStep] = useState<Step>({ name: "products" });
+  const [error, setError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const total = draftTotal(draft.lines);
+  const discounts = draftDiscounts(draft.lines);
+  const summary = `${unitsLabel(unitCount(draft.lines))}${discounts ? ` · descuentos ${formatPesos(discounts)}` : ""}`;
+
+  function update(next: Draft) {
+    setDraft(next);
+    setError(null);
+  }
+
+  function charge() {
+    if (draft.lines.length === 0) {
+      setError("Añade al menos un producto.");
+      return;
+    }
+    if (draft.lines.some((line) => linePrice(line) <= 0)) {
+      setError("Hay un precio en cero.");
+      return;
+    }
+    update({ ...draft, payments: settled(draft.payments, total) });
+    setStep({ name: "payment" });
+  }
+
+  async function confirm() {
+    const problem = paymentProblem(draft, total);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setSaving(true);
+    const result = await recordSale(
+      devicePorts,
+      currentActor(),
+      saleInput(draft),
+    );
+    setSaving(false);
+    if (!result.ok) {
+      setError(message(result.error));
+      return;
+    }
+    const cash = cashPayment(draft);
+    setStep({
+      name: "confirmed",
+      sale: result.sale,
+      change:
+        cash && draft.received !== ""
+          ? Number(draft.received) - cash.amount
+          : 0,
+    });
+    setDraft(emptyDraft);
+  }
+
+  function startOver() {
+    setDraft(emptyDraft);
+    setError(null);
+    setDiscarding(false);
+    setStep({ name: "products" });
+  }
+
+  function discard() {
+    if (draft.lines.length === 0) onHome();
+    else setDiscarding(true);
+  }
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 pt-0.5 pb-2">
+        {step.name === "products" ? (
+          <button
+            type="button"
+            aria-label="Descartar venta"
+            className={headerButton}
+            onClick={discard}
+          >
+            <Icon name="x" />
+          </button>
+        ) : step.name === "payment" ? (
+          <button
+            type="button"
+            aria-label="Volver a productos"
+            className={headerButton}
+            onClick={() => {
+              setError(null);
+              setStep({ name: "products" });
+            }}
+          >
+            <Icon name="back" />
+          </button>
+        ) : (
+          <span />
+        )}
+        <div className="text-center">
+          <h1 className="text-base font-bold">
+            {step.name === "confirmed"
+              ? "Venta confirmada"
+              : step.name === "payment"
+                ? "Cobro"
+                : "Nueva venta"}
+          </h1>
+          <p className="text-xs text-quiet">{STEPS[step.name]}</p>
+        </div>
+      </header>
+
+      {discarding ? (
+        <section
+          role="alertdialog"
+          aria-labelledby="discard-title"
+          aria-describedby="discard-detail"
+          className="mx-4 mb-3 rounded-xl bg-surface p-4 shadow-[0_0_0_1px_var(--color-line)]"
+        >
+          <h2 id="discard-title" className="text-[15px] font-semibold">
+            ¿Descartar la venta?
+          </h2>
+          <p id="discard-detail" className="mt-1 text-[13px] text-quiet">
+            Se quitan sus productos y no se registra nada.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              className="min-h-11 flex-1 rounded-xl bg-sunk px-3 text-[14px] font-semibold"
+              onClick={() => setDiscarding(false)}
+            >
+              Seguir vendiendo
+            </button>
+            <button
+              type="button"
+              className="min-h-11 flex-1 rounded-xl bg-bad px-3 text-[14px] font-semibold text-white"
+              onClick={() => onHome("Venta descartada. No se registró nada.")}
+            >
+              Descartar
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {step.name === "products" ? (
+        <ProductsStep
+          lines={draft.lines}
+          error={error}
+          onLines={(lines) => update({ ...draft, lines })}
+          onCharge={charge}
+        />
+      ) : step.name === "payment" ? (
+        <PaymentStep
+          draft={draft}
+          total={total}
+          summary={summary}
+          methods={methods}
+          error={error}
+          saving={saving}
+          onDraft={update}
+          onError={setError}
+          onConfirm={() => void confirm()}
+        />
+      ) : (
+        <Confirmed
+          sale={step.sale}
+          change={step.change}
+          onNewSale={startOver}
+          onHome={() => onHome()}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Step 3: the Sale is recorded; the next Customer is one tap away. */
+function Confirmed({
+  sale,
+  change,
+  onNewSale,
+  onHome,
+}: {
+  sale: Sale;
+  change: number;
+  onNewSale: () => void;
+  onHome: () => void;
+}) {
+  const paidWith = sale.payments
+    .map(({ method }) => (method === "cash" ? "Efectivo" : method.name))
+    .join(" + ");
+  return (
+    <>
+      <div className="flex flex-1 flex-col gap-3 px-4 pt-4 pb-5">
+        <output className="flex flex-col items-center gap-2 text-center">
+          <span className="grid size-16 place-items-center rounded-full bg-ok-soft text-ok">
+            <Icon name="check" size={32} />
+          </span>
+          <strong className="text-[22px]">
+            Venta registrada · {formatPesos(sale.total)}
+          </strong>
+          <span className="text-[13px] text-quiet">{paidWith}</span>
+        </output>
+        {change > 0 ? (
+          <p className="flex items-center justify-between rounded-xl bg-ok-soft px-3.5 py-2.5 text-ok">
+            <span className="text-[13px] font-semibold">Entregar vuelto</span>
+            <strong className="text-lg">{formatPesos(change)}</strong>
+          </p>
+        ) : null}
+      </div>
+      <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
+        <button
+          type="button"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-[18px] text-[15px] font-semibold text-white"
+          onClick={onNewSale}
+        >
+          <Icon name="plus" size={18} />
+          Nueva venta
+        </button>
+        <button
+          type="button"
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-xl px-[18px] text-[15px] font-semibold text-brand"
+          onClick={onHome}
+        >
+          Ir al inicio
+        </button>
+      </footer>
+    </>
+  );
+}
