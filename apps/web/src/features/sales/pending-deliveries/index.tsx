@@ -1,7 +1,11 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import { receiptNumber, recordDelivery } from "@velkra/core/sales";
+import {
+  receiptNumber,
+  recordDelivery,
+  type RecordDeliveryError,
+} from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDate, formatBogotaDateTime } from "@velkra/ui/lib/format";
 
@@ -15,6 +19,11 @@ import { useUserName } from "../../../adapters/users-collection";
 
 const card =
   "rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]";
+
+const MESSAGES: Record<RecordDeliveryError["kind"], string> = {
+  PendingDeliveryNotFound: "Esa entrega no existe en este teléfono.",
+  AlreadyDelivered: "Esa entrega ya estaba registrada.",
+};
 
 const bogotaDay = new Intl.DateTimeFormat("en-CA", {
   year: "numeric",
@@ -82,6 +91,7 @@ export function PendingDeliveries({ onBack }: { onBack: () => void }) {
     customers.find((customer) => customer.id === id)?.details ?? null;
   const waiting = deliveries
     .filter((delivery) => delivery.delivered === null)
+    // A live query keeps no order: the oldest Sale first, as core lists them.
     .toSorted((a, b) => a.soldAt.getTime() - b.soldAt.getTime());
   const delivered = deliveries
     .flatMap((delivery) =>
@@ -100,12 +110,7 @@ export function PendingDeliveries({ onBack }: { onBack: () => void }) {
     if (result.ok) {
       setError(null);
       setNotice(`Entrega registrada · ${name}`);
-    } else
-      setError(
-        result.error.kind === "AlreadyDelivered"
-          ? "Esa entrega ya estaba registrada."
-          : "Esa entrega no existe en este teléfono.",
-      );
+    } else setError(MESSAGES[result.error.kind]);
   }
 
   return (

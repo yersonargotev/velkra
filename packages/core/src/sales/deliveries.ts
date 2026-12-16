@@ -22,7 +22,6 @@ export type PendingDelivery = DeliveryInput & {
   receiptSeq: number;
   deviceId: string;
   soldAt: Date;
-  soldBy: string;
   /** Who handed it over, and when; null while it waits at the Store. */
   delivered: { by: string; at: Date } | null;
 };
@@ -96,7 +95,6 @@ export async function listPendingDeliveries(
                 receiptSeq: sale.receiptSeq,
                 deviceId: sale.deviceId,
                 soldAt: sale.recordedAt,
-                soldBy: sale.recordedBy,
                 delivered:
                   delivered.get(deliveryKey({ saleId: sale.id, line })) ?? null,
               },

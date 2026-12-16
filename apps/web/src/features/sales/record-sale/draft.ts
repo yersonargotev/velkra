@@ -162,7 +162,8 @@ export function digits(value: string) {
 /** The command's input for the draft. */
 export function saleInput(draft: Draft): SaleInput {
   return {
-    customerId: draft.customerId,
+    // The Customer is asked for only with a line delivered later.
+    customerId: pendingLines(draft).length > 0 ? draft.customerId : null,
     lines: draft.lines.map((line) => ({
       productId: line.productId,
       quantity: line.quantity,

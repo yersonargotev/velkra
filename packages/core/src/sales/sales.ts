@@ -200,10 +200,9 @@ export async function recordSale(
     )
   )
     return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
-  const [products, accounts, customers] = await Promise.all([
+  const [products, accounts] = await Promise.all([
     listProducts(ports),
     accountsById(ports),
-    listCustomers(ports),
   ]);
   const prices = new Map(products.map((p) => [p.id, p.referencePrice]));
   const saleLines: SaleLinePayload[] = [];
@@ -228,7 +227,9 @@ export async function recordSale(
     if (saleLines.some((line) => line.pendingDelivery))
       return { ok: false, error: { kind: "CustomerRequired" } };
   } else {
-    const customer = customers.find(({ id }) => id === customerId);
+    const customer = (await listCustomers(ports)).find(
+      ({ id }) => id === customerId,
+    );
     if (!customer) return { ok: false, error: { kind: "CustomerNotFound" } };
     if (customer.anonymized)
       return { ok: false, error: { kind: "CustomerAnonymized" } };
@@ -428,9 +429,15 @@ function isPayment(value: unknown): value is SalePaymentPayload {
   );
 }
 
-function saleRecorded(event: BusinessEvent): Required<SaleRecorded> & {
-  lines: Required<SaleLinePayload>[];
-} {
+/** A Sale's Business Event as read, older payloads filled in. */
+type StoredSale = {
+  customerId: string | null;
+  lines: SaleLine[];
+  payments: SalePaymentPayload[];
+  receiptSeq: number;
+};
+
+function saleRecorded(event: BusinessEvent): StoredSale {
   const { payload } = event;
   if (
     isRecord(payload) &&

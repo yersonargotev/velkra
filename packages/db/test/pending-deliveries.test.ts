@@ -4,10 +4,12 @@ import { createProduct, type NewProductInput } from "@velkra/core/catalog";
 import { anonymizeCustomer, recordCustomer } from "@velkra/core/customers";
 import type { Ports } from "@velkra/core/events";
 import {
+  DELIVERY_RECORDED,
   listPendingDeliveries,
   listSales,
   recordDelivery,
   recordSale,
+  SALE_RECORDED,
 } from "@velkra/core/sales";
 import { listStock, recordStockCount } from "@velkra/core/stock";
 
@@ -159,7 +161,6 @@ describe("Pending Deliveries", () => {
         receiptSeq: 1,
         deviceId: "device-a",
         soldAt: new Date("2026-12-15T14:00:00Z"),
-        soldBy: seller.userId,
         delivered: null,
       },
       {
@@ -171,7 +172,6 @@ describe("Pending Deliveries", () => {
         receiptSeq: 2,
         deviceId: "device-a",
         soldAt: new Date("2026-12-16T14:00:00Z"),
-        soldBy: seller.userId,
         delivered: null,
       },
     ]);
@@ -282,5 +282,65 @@ describe("a Sale's Customer", () => {
         payments: [cash(200_000)],
       }),
     ).toEqual({ ok: false, error: { kind: "CustomerAnonymized" } });
+  });
+});
+
+describe("a delivery recorded on two Devices offline", () => {
+  test("keeps the earlier one", async () => {
+    const s = await store();
+    const sale = await sellForLater(s, s.mattress, 900_000);
+    s.clock.set("2026-12-16T16:00:00Z");
+    await recordDelivery(s.ports, seller, { saleId: sale.id, line: 0 });
+    // Device B handed it over earlier, and its record arrives later.
+    s.clock.set("2026-12-16T15:00:00Z");
+    await s.ports.events.append({
+      id: s.ports.ids.next(),
+      type: DELIVERY_RECORDED,
+      domain: "sales",
+      payload: { saleId: sale.id, line: 0 },
+      corrects: null,
+      userId: administrator.userId,
+      deviceId: "device-b",
+      deviceTime: s.clock.now(),
+      authorization: null,
+    });
+
+    expect((await listPendingDeliveries(s.ports))[0]?.delivered).toEqual({
+      by: administrator.userId,
+      at: new Date("2026-12-16T15:00:00Z"),
+    });
+  });
+});
+
+describe("a Sale recorded before Pending Deliveries", () => {
+  test("reads with no Customer and every line handed over at Sale time", async () => {
+    const s = await store();
+    await s.ports.events.append({
+      id: s.ports.ids.next(),
+      type: SALE_RECORDED,
+      domain: "sales",
+      payload: {
+        lines: [
+          {
+            productId: s.blender,
+            quantity: 1,
+            referencePrice: 200_000,
+            unitPrice: 200_000,
+          },
+        ],
+        payments: [{ method: "cash", amount: 200_000, evidencePhotoId: null }],
+        receiptSeq: 1,
+      },
+      corrects: null,
+      userId: seller.userId,
+      deviceId: seller.deviceId,
+      deviceTime: s.clock.now(),
+      authorization: null,
+    });
+
+    const [sale] = await listSales(s.ports);
+    expect(sale?.customerId).toBeNull();
+    expect(sale?.lines[0]?.pendingDelivery).toBe(false);
+    expect(await listPendingDeliveries(s.ports)).toEqual([]);
   });
 });
