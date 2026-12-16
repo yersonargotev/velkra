@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { bootstrapCode, enroll } from "./support";
+import { bootstrapCode, enroll, uniquePrefix } from "./support";
 
 test("a new phone opens on enrollment and refuses a code that does not exist", async ({
   page,
@@ -20,14 +20,16 @@ test("a new phone opens on enrollment and refuses a code that does not exist", a
 test("the first phone enrolls with the bootstrap code and shows its receipt prefix", async ({
   page,
 }) => {
-  await enroll(page, bootstrapCode("ZQA"));
+  const prefix = uniquePrefix();
+  await enroll(page, bootstrapCode(prefix));
 
   await expect(page.getByRole("status")).toHaveText(
-    "Teléfono vinculado · recibos con prefijo ZQA",
+    `Teléfono vinculado · recibos con prefijo ${prefix}`,
   );
   const sync = page.getByRole("region", { name: "Sincronización" });
-  await expect(sync).toContainText("Teléfono ZQA");
-  await expect(sync).toContainText("Sin servidor de sincronización");
+  await expect(sync).toContainText(`Teléfono ${prefix}`);
+  await expect(sync).toContainText("Sincronizado");
+  await expect(sync).toContainText("Última sincronización:");
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
@@ -38,8 +40,9 @@ test("an Administrator's phone issues a code that enrolls another phone with the
   browser,
 }) => {
   await enroll(page);
+  const prefix = uniquePrefix();
   await page.getByRole("link", { name: "Vincular teléfono" }).click();
-  await page.getByLabel("Prefijo de recibos").fill("zqb");
+  await page.getByLabel("Prefijo de recibos").fill(prefix.toLowerCase());
   await page.getByRole("button", { name: "Crear código" }).click();
   const code = await page
     .getByRole("region", { name: "Código de vinculación" })
@@ -52,12 +55,12 @@ test("an Administrator's phone issues a code that enrolls another phone with the
   await enroll(otherPhone, code!);
   await expect(
     otherPhone.getByRole("region", { name: "Sincronización" }),
-  ).toContainText("Teléfono ZQB");
+  ).toContainText(`Teléfono ${prefix}`);
   await otherPhone.close();
 
   await page.getByRole("button", { name: "Listo" }).click();
   await page.getByRole("link", { name: "Vincular teléfono" }).click();
-  await page.getByLabel("Prefijo de recibos").fill("ZQB");
+  await page.getByLabel("Prefijo de recibos").fill(prefix);
   await page.getByRole("button", { name: "Crear código" }).click();
   await expect(page.getByRole("alert")).toHaveText(
     "Ese prefijo ya es de otro teléfono. Elige otro.",

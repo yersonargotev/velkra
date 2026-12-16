@@ -9,7 +9,10 @@ const SYNC_EVERY_MS = 30_000;
 /** A token this close to expiring is replaced before Turso Sync uses it. */
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
-export type SyncStatus = {
+/** The name of the Web Lock that gives one tab at a time the Device database. */
+const DATABASE_LOCK = "velkra-device-database";
+
+export type DeviceStatus = {
   /**
    * `local-only`: no sync server is configured, so records stay on this Device.
    * `offline`: the last attempt found no connection; `failed`: it failed otherwise.
@@ -20,20 +23,29 @@ export type SyncStatus = {
   pending: number | null;
   /** When this Device last received the Store's records. */
   lastSyncedAt: Date | null;
+  /**
+   * The database opens in one tab at a time (OPFS allows one writer);
+   * `in-another-tab` waits until that tab closes.
+   */
+  access: "open" | "in-another-tab";
+  /** Whether the browser promised not to evict this Device's data; null until asked. */
+  persistentStorage: boolean | null;
 };
 
 const changeListeners = new Set<() => void>();
 const statusListeners = new Set<() => void>();
-let status: SyncStatus = {
+let status: DeviceStatus = {
   state: "starting",
   pending: null,
   lastSyncedAt: null,
+  access: "open",
+  persistentStorage: null,
 };
 let opened:
   | Promise<{ store: EventStore; database: DeviceDatabase; syncs: boolean }>
   | undefined;
 
-function setStatus(next: Partial<SyncStatus>) {
+function setStatus(next: Partial<DeviceStatus>) {
   status = { ...status, ...next };
   for (const listener of statusListeners) listener();
 }
@@ -49,8 +61,43 @@ async function authToken() {
   return token.token;
 }
 
+/** Waits for this tab's turn with the Device database, then holds it until the tab closes. */
+function exclusiveAccess() {
+  return new Promise<void>((granted) => {
+    const hold = () => {
+      setStatus({ access: "open" });
+      granted();
+      return new Promise<never>(() => undefined);
+    };
+    void navigator.locks.request(
+      DATABASE_LOCK,
+      { ifAvailable: true },
+      (lock) => {
+        if (lock) return hold();
+        setStatus({ access: "in-another-tab" });
+        void navigator.locks.request(DATABASE_LOCK, hold);
+        return undefined;
+      },
+    );
+  });
+}
+
+/** Asks the browser to keep this Device's data under storage pressure. */
+async function keepStoragePersistent() {
+  try {
+    const granted =
+      (await navigator.storage.persisted()) ||
+      (await navigator.storage.persist());
+    setStatus({ persistentStorage: granted });
+  } catch {
+    setStatus({ persistentStorage: false });
+  }
+}
+
 function device() {
   opened ??= (async () => {
+    await exclusiveAccess();
+    void keepStoragePersistent();
     const url = enrollment()?.syncUrl ?? null;
     const database = await openDeviceDatabase(url ? { url, authToken } : null);
     const syncs = url !== null;
@@ -111,12 +158,11 @@ async function syncNow(): Promise<void> {
   return syncing;
 }
 
-/** This Device's sync state, for screens to subscribe to. */
-export const deviceSync = {
-  status: () => status,
+/** This Device's state, for screens to subscribe to. Reading it never opens the database. */
+export const deviceStatus = {
+  current: () => status,
   subscribe: (listener: () => void) => {
     statusListeners.add(listener);
-    void device();
     return () => {
       statusListeners.delete(listener);
     };

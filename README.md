@@ -47,15 +47,16 @@ An enrolled Device then issues single-use enrollment codes, valid for 10 minutes
 
 With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
 
-`turso dev` (`bun run db:local`) does not speak the Turso Sync protocol. To sync phones locally, install `tursodb` once and run its sync server:
+`turso dev` (`bun run db:local`) does not speak the Turso Sync protocol. To sync phones locally, run `tursodb`'s sync server, the engine Turso Cloud runs:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/tursodatabase/turso/releases/download/v0.8.4/turso_cli-installer.sh | sh
 bun run db:sync                                # sync server on http://127.0.0.1:8081, data in packages/db/sync.db
 SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sync through it
 ```
 
-The local sync server checks no tokens and allows any origin. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
+[packages/db/scripts/tursodb.ts](./packages/db/scripts/tursodb.ts) downloads `tursodb` on first use, at the version `@tursodatabase/sync-wasm` speaks, and checks its SHA-256. `bun run test:e2e` starts one too, so the two-device proof in [two-device-proof.e2e.ts](./apps/web/e2e/two-device-proof.e2e.ts) runs on every CI build: phone-sized browsers as Devices, offline and back, a Device enrolled later, a second tab, and refused persistent storage. Real Android phones and Turso Cloud tokens stay with the human proof (#23).
+
+The local sync server checks no tokens and allows any origin. The Device database opens in one tab at a time (a Web Lock); a second tab waits and says so. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
 ## Formatting and linting
 
