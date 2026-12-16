@@ -333,6 +333,14 @@ export async function listProducts({
     .toSorted((a, b) => a.details.name.localeCompare(b.details.name, "es"));
 }
 
+/**
+ * A unit's serial as kept: trimmed and in capitals, so "lg300-4412 " is
+ * "LG300-4412". A blank serial is a pending one.
+ */
+export function serialOf(typed: string) {
+  return typed.trim().toUpperCase();
+}
+
 function isPositivePesos(value: number): value is Pesos {
   return isPesos(value) && value > 0;
 }

@@ -88,9 +88,9 @@ export function ProductDetail({
     q.from({ category: categoriesCollection }),
   );
   const product = products.find(({ id }) => id === productId);
+  const productStock = stock.find((s) => s.productId === productId);
   // An Uncounted Product's Stock is null: unknown, never zero.
-  const quantity =
-    stock.find((s) => s.productId === productId)?.quantity ?? null;
+  const quantity = productStock?.quantity ?? null;
   const session = useSession();
   const isAdministrator = session?.actor.role === "administrator";
   const [notice, setNotice] = useState<string | null>(null);
@@ -186,6 +186,12 @@ export function ProductDetail({
                 <span className="text-quiet">Stock</span>
                 <StockBadge quantity={quantity} />
               </div>
+              {product.serialized && productStock ? (
+                <UnitSerials
+                  serials={productStock.serials}
+                  pending={productStock.pendingSerials}
+                />
+              ) : null}
               {quantity === null ? (
                 <p className="text-xs leading-[1.45] text-quiet">
                   Stock desconocido, no cero: se puede vender, y su primer
@@ -249,6 +255,40 @@ export function ProductDetail({
           </section>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A Serialized Product's units in Stock: the known serials, and how many are pending. */
+function UnitSerials({
+  serials,
+  pending,
+}: {
+  serials: string[];
+  pending: number;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 text-[14px]">
+      <span className="text-quiet">Seriales en Stock</span>
+      {serials.length > 0 ? (
+        <ul aria-label="Seriales en Stock" className="flex flex-wrap gap-1">
+          {serials.map((serial) => (
+            <li
+              key={serial}
+              className="rounded-full bg-sunk px-2 font-mono text-[12px] leading-5"
+            >
+              {serial}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <span className="text-xs leading-[1.45] text-quiet">
+        {pending === 0
+          ? serials.length === 0
+            ? "Ningún serial registrado."
+            : "Ningún serial pendiente."
+          : `${pending === 1 ? "1 unidad" : `${pending} unidades`} con serial pendiente: se exige al venderla.`}
+      </span>
     </div>
   );
 }

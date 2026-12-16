@@ -3,6 +3,7 @@
  * count is blind and its differences await the Administrator, whose own
  * counts apply at once. She alone records a reasoned Stock Adjustment.
  */
+import { serialOf } from "../catalog";
 import type { Actor, Ports } from "../events";
 import {
   type CountLinePayload,
@@ -29,7 +30,11 @@ export type RecordStockCountError =
   | { kind: "NothingCounted" }
   | { kind: "CountNotWholeNumber" }
   | { kind: "ProductCountedTwice" }
-  | ProductNotFound;
+  | ProductNotFound
+  /** A Product counted by quantity takes no serials. */
+  | { kind: "ProductNotSerialized"; productId: string }
+  | { kind: "MoreSerialsThanUnits"; productId: string }
+  | { kind: "SerialRepeated"; serial: string };
 export type ConfirmStockCountError =
   AdministratorOnly | StockCountNotFound | { kind: "NothingToConfirm" };
 export type DiscardCountLineError =
@@ -50,6 +55,11 @@ export type AdjustStockError =
 export type CountLineInput = {
   productId: string;
   counted: number;
+  /**
+   * A Serialized Product's serials, at most one per unit; a unit without
+   * one, or with a blank one, stays pending until it is sold.
+   */
+  serials?: readonly string[];
   notedAt: Date;
 };
 
@@ -80,6 +90,18 @@ export async function recordStockCount(
   const source = await readLedgerSource(ports);
   if (lines.some(({ productId }) => !source.productIds.includes(productId)))
     return { ok: false, error: { kind: "ProductNotFound" } };
+  const serialsOf = new Map<string, string[]>();
+  for (const { productId, counted, serials: typed = [] } of lines) {
+    const serials = typed.map(serialOf).filter(Boolean);
+    if (serials.length > 0 && !source.serializedIds.has(productId))
+      return { ok: false, error: { kind: "ProductNotSerialized", productId } };
+    if (serials.length > counted)
+      return { ok: false, error: { kind: "MoreSerialsThanUnits", productId } };
+    const repeated = serials.find((serial, i) => serials.indexOf(serial) < i);
+    if (repeated !== undefined)
+      return { ok: false, error: { kind: "SerialRepeated", serial: repeated } };
+    serialsOf.set(productId, serials);
+  }
 
   const now = ports.clock.now();
   const payload: StockCountRecorded = {
@@ -89,6 +111,7 @@ export async function recordStockCount(
       return {
         productId,
         counted,
+        serials: serialsOf.get(productId) ?? [],
         recorded: fold(source, noted).stock.get(productId)?.quantity ?? null,
         notedAt: noted.toISOString(),
       };

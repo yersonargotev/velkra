@@ -15,7 +15,7 @@ import {
   storedMethod,
   usable,
 } from "../cash";
-import { listProducts } from "../catalog";
+import { listProducts, serialOf } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
@@ -28,6 +28,8 @@ export type SaleLineInput = {
   quantity: number;
   /** The unit price agreed with the Customer, in whole pesos. */
   unitPrice: number;
+  /** A Serialized Product's serial for each unit; none for any other. */
+  serials?: readonly string[];
 };
 
 export type SalePaymentInput = {
@@ -51,6 +53,8 @@ export type SaleLine = {
   referencePrice: Pesos;
   /** The unit price agreed with the Customer, above or below the Reference Price. */
   unitPrice: Pesos;
+  /** The serial of each unit of a Serialized Product; empty for any other. */
+  serials: string[];
 };
 
 export type SalePayment = {
@@ -78,6 +82,14 @@ export type RecordSaleError =
   | { kind: "ProductNotFound" }
   /** A Product is sold only once the Administrator sets its Reference Price. */
   | { kind: "ReferencePriceMissing"; productId: string }
+  /** Each unit of a Serialized Product is sold with its serial. */
+  | { kind: "SerialRequired"; productId: string }
+  | { kind: "MoreSerialsThanUnits"; productId: string }
+  /** A Product sold by quantity takes no serial. */
+  | { kind: "ProductNotSerialized"; productId: string }
+  | { kind: "SerialRepeated"; serial: string }
+  /** A Sale this Device knows already sold the unit. */
+  | { kind: "SerialAlreadySold"; serial: string }
   | { kind: "NoPayments" }
   | { kind: "PaymentNotPositivePesos" }
   /** Each payment method pays once: cash once, each Transfer Account once. */
@@ -98,6 +110,7 @@ type SaleLinePayload = {
   quantity: number;
   referencePrice: Pesos;
   unitPrice: Pesos;
+  serials: string[];
 };
 type SalePaymentPayload = {
   method: PaymentMethod;
@@ -132,7 +145,9 @@ function pesos(amount: number): Pesos {
 
 /**
  * Records a Sale whose payments exactly equal its total, or rejects it
- * without recording anything. Stock never refuses a Sale.
+ * without recording anything. Stock never refuses a Sale, but each unit of
+ * a Serialized Product needs its serial, and a serial this Device knows was
+ * sold is not sold again.
  */
 export async function recordSale(
   ports: Ports,
@@ -147,21 +162,46 @@ export async function recordSale(
     )
   )
     return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
-  const [products, accounts] = await Promise.all([
+  const [products, accounts, sales] = await Promise.all([
     listProducts(ports),
     accountsById(ports),
+    ports.events.ofType(SALE_RECORDED),
   ]);
-  const prices = new Map(products.map((p) => [p.id, p.referencePrice]));
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const sold = new Set(
+    sales.flatMap((event) =>
+      saleRecorded(event).lines.flatMap((line) =>
+        line.serials.map((serial) => unitKey(line.productId, serial)),
+      ),
+    ),
+  );
+  const inSale = new Set<string>();
   const saleLines: SaleLinePayload[] = [];
-  for (const { productId, quantity, unitPrice } of lines) {
+  for (const line of lines) {
+    const { productId, quantity, unitPrice } = line;
     if (!isPesos(unitPrice) || unitPrice <= 0)
       return { ok: false, error: { kind: "PriceNotPositivePesos" } };
-    const referencePrice = prices.get(productId);
-    if (referencePrice === undefined)
-      return { ok: false, error: { kind: "ProductNotFound" } };
+    const product = byId.get(productId);
+    if (!product) return { ok: false, error: { kind: "ProductNotFound" } };
+    const { referencePrice } = product;
     if (referencePrice === null)
       return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
-    saleLines.push({ productId, quantity, referencePrice, unitPrice });
+    const serials = (line.serials ?? []).map(serialOf).filter(Boolean);
+    if (!product.serialized && serials.length > 0)
+      return { ok: false, error: { kind: "ProductNotSerialized", productId } };
+    if (product.serialized && serials.length < quantity)
+      return { ok: false, error: { kind: "SerialRequired", productId } };
+    if (serials.length > quantity)
+      return { ok: false, error: { kind: "MoreSerialsThanUnits", productId } };
+    for (const serial of serials) {
+      const key = unitKey(productId, serial);
+      if (inSale.has(key))
+        return { ok: false, error: { kind: "SerialRepeated", serial } };
+      if (sold.has(key))
+        return { ok: false, error: { kind: "SerialAlreadySold", serial } };
+      inSale.add(key);
+    }
+    saleLines.push({ productId, quantity, referencePrice, unitPrice, serials });
   }
 
   if (payments.length === 0)
@@ -224,14 +264,52 @@ export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
   return events.map((event) => toSale(event, accounts));
 }
 
-/** The units a Sale's Business Event takes out of each Product's Stock. */
+/**
+ * The units a Sale's Business Event takes out of each Product's Stock, with
+ * the serials of a Serialized Product's units.
+ */
 export function soldUnits(
   event: BusinessEvent,
-): { productId: string; quantity: number }[] {
-  return saleRecorded(event).lines.map(({ productId, quantity }) => ({
+): { productId: string; quantity: number; serials: string[] }[] {
+  return saleRecorded(event).lines.map(({ productId, quantity, serials }) => ({
     productId,
     quantity,
+    serials,
   }));
+}
+
+/** A sold unit, found by its serial. */
+export type SoldSerial = { serial: string; productId: string; sale: Sale };
+
+/**
+ * The sold units whose serial holds what is typed, newest Sale first: what a
+ * warranty claim starts from. Fewer than three characters find nothing, as
+ * they would match too many serials.
+ */
+export function findSoldSerials(
+  sales: readonly Sale[],
+  query: string,
+): SoldSerial[] {
+  const typed = serialOf(query);
+  if (typed.length < 3) return [];
+  return sales
+    .toSorted(
+      (a, b) =>
+        b.recordedAt.getTime() - a.recordedAt.getTime() ||
+        b.id.localeCompare(a.id),
+    )
+    .flatMap((sale) =>
+      sale.lines.flatMap(({ productId, serials }) =>
+        serials
+          .filter((serial) => serial.includes(typed))
+          .map((serial) => ({ serial, productId, sale })),
+      ),
+    );
+}
+
+/** One unit of one Product: the same serial on two Products is two units. */
+function unitKey(productId: string, serial: string) {
+  return `${productId}\n${serial}`;
 }
 
 function toSale(
@@ -254,14 +332,20 @@ function toSale(
   };
 }
 
+/** A line as stored: Sales recorded before serials were kept have none. */
+type StoredLine = Omit<SaleLinePayload, "serials"> & { serials?: string[] };
+
 // Payloads arrive through sync from other Devices, so they are checked.
-function isLine(value: unknown): value is SaleLinePayload {
+function isLine(value: unknown): value is StoredLine {
   return (
     isRecord(value) &&
     typeof value.productId === "string" &&
     Number.isSafeInteger(value.quantity) &&
     isPesos(value.referencePrice) &&
-    isPesos(value.unitPrice)
+    isPesos(value.unitPrice) &&
+    (value.serials === undefined ||
+      (Array.isArray(value.serials) &&
+        value.serials.every((serial) => typeof serial === "string")))
   );
 }
 
@@ -286,11 +370,12 @@ function saleRecorded(event: BusinessEvent): SaleRecorded {
   )
     return {
       lines: payload.lines.map(
-        ({ productId, quantity, referencePrice, unitPrice }) => ({
+        ({ productId, quantity, referencePrice, unitPrice, serials }) => ({
           productId,
           quantity,
           referencePrice,
           unitPrice,
+          serials: serials ?? [],
         }),
       ),
       payments: payload.payments.map(({ method, amount, evidencePhotoId }) => ({

@@ -14,10 +14,10 @@ import {
   recordExpense,
   renameTransferAccount,
 } from "@velkra/core/cash";
-import { createProduct } from "@velkra/core/catalog";
+import { createCategory, createProduct } from "@velkra/core/catalog";
 import type { Actor } from "@velkra/core/events";
-import { reviewList } from "@velkra/core/oversight";
-import { recordSale, type SaleInput } from "@velkra/core/sales";
+import { markReviewed, reviewList } from "@velkra/core/oversight";
+import { listSales, recordSale, type SaleInput } from "@velkra/core/sales";
 import { listStock, recordStockCount } from "@velkra/core/stock";
 
 import { businessEvents } from "../src/schema";
@@ -357,7 +357,13 @@ describe("concurrent Sales on two Devices", () => {
     for (const device of [a, b])
       // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
       expect(await listStock(device.ports)).toEqual([
-        { productId: fridge, quantity: 0, negativeSince: null },
+        {
+          productId: fridge,
+          quantity: 0,
+          negativeSince: null,
+          serials: [],
+          pendingSerials: 0,
+        },
       ]);
 
     await sync(a, b);
@@ -373,6 +379,8 @@ describe("concurrent Sales on two Devices", () => {
           productId: fridge,
           quantity: -1,
           negativeSince: second.ok ? second.sale.id : "",
+          serials: [],
+          pendingSerials: 0,
         },
       ]);
       expect(
@@ -381,5 +389,88 @@ describe("concurrent Sales on two Devices", () => {
         [{ reason: "NegativeStock", quantity: -1 }, "SaleRecorded", fridge],
       ]);
     }
+  });
+});
+
+describe("one serial sold on two Devices offline", () => {
+  test("keeps both Sales and enters the Review List once", async () => {
+    const { clock, a, b } = await twoDevices();
+    const fridges = await createCategory(b.ports, atDeviceB, {
+      name: "Neveras",
+      attributes: [],
+      serializedByDefault: true,
+    });
+    if (!fridges.ok) throw new Error("No Category.");
+    const created = await createProduct(b.ports, atDeviceB, {
+      name: "Nevera LG 300 L",
+      brand: "LG",
+      reference: "",
+      color: "",
+      categoryId: fridges.category.id,
+      attributes: [],
+      photo: null,
+      serialized: null,
+      referencePrice: 1_500_000,
+    });
+    if (!created.ok) throw new Error("No Product.");
+    const fridge = created.product.id;
+    await sync(a, b);
+
+    // Offline, each Device sells the unit with the same serial.
+    const sale: SaleInput = {
+      lines: [
+        {
+          productId: fridge,
+          quantity: 1,
+          unitPrice: 1_500_000,
+          serials: ["LG300-4412"],
+        },
+      ],
+      payments: [{ method: "cash", amount: 1_500_000, evidencePhoto: null }],
+    };
+    clock.set("2026-12-15T15:00:00Z");
+    const first = await recordSale(a.ports, atDeviceA, sale);
+    clock.set("2026-12-15T15:05:00Z");
+    const second = await recordSale(b.ports, atDeviceB, sale);
+    if (!first.ok || !second.ok) throw new Error("A Sale was refused.");
+
+    await sync(a, b);
+
+    for (const device of [a, b]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
+      const [sales, items] = await Promise.all([
+        listSales(device.ports),
+        reviewList(device.ports),
+      ]);
+      expect(sales.map((s) => s.id)).toEqual([first.sale.id, second.sale.id]);
+      expect(
+        items.map((item) => [
+          item.flag,
+          item.record.eventId,
+          item.product?.id,
+          item.sale?.id,
+        ]),
+      ).toEqual([
+        [
+          {
+            reason: "SerialSoldTwice",
+            serial: "LG300-4412",
+            earlierSaleId: first.sale.id,
+          },
+          second.sale.id,
+          fridge,
+          second.sale.id,
+        ],
+      ]);
+    }
+
+    const [item] = await reviewList(b.ports);
+    expect(
+      await markReviewed(b.ports, atDeviceB, { itemId: item?.id ?? "" }),
+    ).toEqual({ ok: true });
+    expect((await reviewList(b.ports))[0]?.reviewed).toEqual({
+      by: atDeviceB.userId,
+      at: new Date("2026-12-15T15:05:00Z"),
+    });
   });
 });

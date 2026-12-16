@@ -120,7 +120,13 @@ describe("any User creates a Product", () => {
     const product = await recorded(ports, fridge);
 
     expect(await listStock(ports)).toEqual([
-      { productId: product.id, quantity: null, negativeSince: null },
+      {
+        productId: product.id,
+        quantity: null,
+        negativeSince: null,
+        serials: [],
+        pendingSerials: 0,
+      },
     ]);
   });
 

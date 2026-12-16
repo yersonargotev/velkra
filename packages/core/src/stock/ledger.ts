@@ -4,6 +4,8 @@
  * Sales join the fold as movements, as Purchases will: a count applied after
  * them still adds what they moved since it was noted. A Sale takes known
  * Stock down, below zero too, and leaves an Uncounted Product unknown.
+ * A Serialized Product's units in Stock keep their serials, as the count
+ * that set its Stock recorded them, less the serials sold since.
  */
 import { listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
@@ -34,6 +36,8 @@ export type CountLineStatus =
 export type StockCountLine = {
   productId: string;
   counted: number;
+  /** The serials of the units counted; the rest are pending. */
+  serials: string[];
   /** The Stock recorded when the line was noted; null for an Uncounted Product. */
   recorded: number | null;
   notedAt: Date;
@@ -59,15 +63,19 @@ export type ProductLedger = {
   negativeSince: string | null;
   /** When the count that set its Stock was noted; null until one did. */
   countedAt: Date | null;
-  /** What Sales and Purchases moved, and when, once they are recorded. */
-  movements: { at: Date; delta: number }[];
+  /** What Sales and Purchases moved, and when, once they are recorded, with the serials they moved. */
+  movements: { at: Date; delta: number; serials: string[] }[];
   /** Units Sales and Purchases moved while it was an Uncounted Product. */
   movedWhileUncounted: number;
+  /** The known serials of its units in Stock. */
+  serials: Set<string>;
 };
 
 export type CountLinePayload = {
   productId: string;
   counted: number;
+  /** A Serialized Product's known serials, at most one per unit counted. */
+  serials: string[];
   recorded: number | null;
   /** ISO 8601. */
   notedAt: string;
@@ -89,6 +97,8 @@ export type StockAdjusted = {
 /** What the ledger is folded from, read once. */
 export type LedgerSource = {
   productIds: string[];
+  /** The Products whose units are identified by their serials. */
+  serializedIds: Set<string>;
   counts: BusinessEvent[];
   /** Confirmations, discards, adjustments, and Sales, oldest first in Device time. */
   timeline: BusinessEvent[];
@@ -108,6 +118,9 @@ export async function readLedgerSource({
     ]);
   return {
     productIds: products.map((product) => product.id),
+    serializedIds: new Set(
+      products.filter((product) => product.serialized).map(({ id }) => id),
+    ),
     counts,
     // Devices share no other clock. Counts are read first, so clock skew
     // cannot put a confirmation before the count it confirms.
@@ -131,6 +144,7 @@ export function fold(source: LedgerSource, until?: Date) {
         countedAt: null,
         movements: [],
         movedWhileUncounted: 0,
+        serials: new Set(),
       },
     ]),
   );
@@ -144,10 +158,15 @@ export function fold(source: LedgerSource, until?: Date) {
     if (event.type === SALE_RECORDED) {
       // A movement: known Stock goes down, never refusing the Sale, and an
       // Uncounted Product stays unknown until it is counted.
-      for (const { productId, quantity } of soldUnits(event)) {
+      for (const { productId, quantity, serials } of soldUnits(event)) {
         const product = stock.get(productId);
         if (!product) continue;
-        product.movements.push({ at: event.deviceTime, delta: -quantity });
+        product.movements.push({
+          at: event.deviceTime,
+          delta: -quantity,
+          serials,
+        });
+        for (const serial of serials) product.serials.delete(serial);
         if (product.quantity === null) product.movedWhileUncounted += quantity;
         else setQuantity(product, product.quantity - quantity, event);
       }
@@ -172,6 +191,14 @@ export function fold(source: LedgerSource, until?: Date) {
         const quantity = line.counted + movedSince(product, line.notedAt);
         setQuantity(product, quantity, event);
         product.countedAt = line.notedAt;
+        const movedOut = new Set(
+          product.movements
+            .filter((movement) => movement.at > line.notedAt)
+            .flatMap((movement) => movement.serials),
+        );
+        product.serials = new Set(
+          line.serials.filter((serial) => !movedOut.has(serial)),
+        );
         line.status = { state: "applied", stock: quantity };
       }
       count.confirmed = { by: event.userId, at: event.deviceTime };
@@ -242,6 +269,7 @@ function newCount(event: BusinessEvent): StockCount {
     lines: stockCountRecorded(event).lines.map((line) => ({
       productId: line.productId,
       counted: line.counted,
+      serials: line.serials,
       recorded: line.recorded,
       notedAt: new Date(line.notedAt),
       status: proposesAdjustment(line)
@@ -268,11 +296,19 @@ function invalid(event: BusinessEvent): never {
   throw new Error(`Business Event ${event.id} is not a valid ${event.type}.`);
 }
 
-function isCountLine(value: unknown): value is CountLinePayload {
+/** A line as stored: counts recorded before serials were kept have none. */
+type StoredCountLine = Omit<CountLinePayload, "serials"> & {
+  serials?: string[];
+};
+
+function isCountLine(value: unknown): value is StoredCountLine {
   return (
     isObject(value) &&
     typeof value.productId === "string" &&
     Number.isInteger(value.counted) &&
+    (value.serials === undefined ||
+      (Array.isArray(value.serials) &&
+        value.serials.every((serial) => typeof serial === "string"))) &&
     (value.recorded === null || Number.isInteger(value.recorded)) &&
     typeof value.notedAt === "string"
   );
@@ -285,7 +321,17 @@ function stockCountRecorded(event: BusinessEvent): StockCountRecorded {
     Array.isArray(payload.lines) &&
     payload.lines.every(isCountLine)
   )
-    return { lines: payload.lines };
+    return {
+      lines: payload.lines.map(
+        ({ productId, counted, serials, recorded, notedAt }) => ({
+          productId,
+          counted,
+          serials: serials ?? [],
+          recorded,
+          notedAt,
+        }),
+      ),
+    };
   return invalid(event);
 }
 

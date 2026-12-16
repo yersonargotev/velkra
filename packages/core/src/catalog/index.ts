@@ -31,6 +31,7 @@ export {
   type ProductHistoryEntry,
   type ProductDetails,
   type ProductDetailsInput,
+  serialOf,
   setProductSerialized,
   type SetProductSerializedError,
   setReferencePrice,

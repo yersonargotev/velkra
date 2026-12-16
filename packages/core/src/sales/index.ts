@@ -1,10 +1,12 @@
 /**
  * Sales: Sale Lines at agreed unit prices beside each Reference Price, paid
- * exactly with cash and any Transfer Accounts. So far: recording a Sale and
- * listing Sales.
+ * exactly with cash and any Transfer Accounts, each unit of a Serialized
+ * Product with its serial. So far: recording a Sale, listing Sales, and
+ * finding a sold unit by its serial.
  */
 export {
   discountPercent,
+  findSoldSerials,
   listSales,
   recordSale,
   type RecordSaleError,
@@ -17,5 +19,6 @@ export {
   type SalePayment,
   type SalePaymentInput,
   saleTotal,
+  type SoldSerial,
   soldUnits,
 } from "./sales";

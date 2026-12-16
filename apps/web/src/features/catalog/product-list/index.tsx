@@ -2,19 +2,29 @@ import { useLiveQuery } from "@tanstack/react-db";
 import { useMemo, useState } from "react";
 
 import { type Product, productSearch } from "@velkra/core/catalog";
+import { findSoldSerials } from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
-import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
+import {
+  formatBogotaDateTime,
+  formatDigits,
+  formatPesos,
+} from "@velkra/ui/lib/format";
 
 import {
   productsCollection,
   stockCollection,
 } from "../../../adapters/products-collection";
+import { salesCollection } from "../../../adapters/sales-collection";
 import { useSession } from "../../../adapters/session";
+import { useUserName } from "../../../adapters/users-collection";
 
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
 /** How many Products the list shows at once; typing narrows the rest. */
 const SHOWN = 50;
+
+/** How many sold units a serial typed lists at once. */
+const SOLD_SHOWN = 5;
 
 /** A count grouped by thousands, as in "5.000". */
 const grouped = (count: number) => formatDigits(String(count));
@@ -70,20 +80,22 @@ export function PriceBadge({ price }: { price: number | null }) {
 /**
  * The Products screen: every Product this Device knows, by name, with its
  * Stock and Reference Price, and one search box that finds them offline by
- * name, brand, reference, color, Category, or serial. The Administrator also
- * reaches the Categories.
+ * name, brand, reference, color, Category, or serial. A sold unit's serial
+ * also lists its Sale. The Administrator also reaches the Categories.
  */
 export function ProductList({
   notice,
   onBack,
   onNew,
   onOpen,
+  onOpenSale,
   onCategories,
 }: {
   notice: string | undefined;
   onBack: () => void;
   onNew: () => void;
   onOpen: (productId: string) => void;
+  onOpenSale: (saleId: string) => void;
   onCategories: () => void;
 }) {
   const { data: products, isReady } = useLiveQuery((q) =>
@@ -92,21 +104,32 @@ export function ProductList({
   const { data: stock } = useLiveQuery((q) =>
     q.from({ stock: stockCollection }),
   );
-  const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
-  // Indexed only when the Products change, so typing only scans the index.
-  const search = useMemo(
-    () =>
-      productSearch(
-        products.toSorted((a, b) =>
-          a.details.name.localeCompare(b.details.name, "es"),
-        ),
-      ),
-    [products],
+  const { data: sales } = useLiveQuery((q) =>
+    q.from({ sale: salesCollection }),
   );
+  const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
+  // Indexed only when the Products or their units change, so typing only
+  // scans the index. Each Product is found by its units' serials, in Stock
+  // or sold.
+  const search = useMemo(() => {
+    const serials = new Map(stock.map((s) => [s.productId, [...s.serials]]));
+    for (const sale of sales)
+      for (const line of sale.lines)
+        serials.get(line.productId)?.push(...line.serials);
+    return productSearch(
+      products.toSorted((a, b) =>
+        a.details.name.localeCompare(b.details.name, "es"),
+      ),
+      serials,
+    );
+  }, [products, stock, sales]);
   const [query, setQuery] = useState("");
   const found = search(query);
+  const sold = findSoldSerials(sales, query);
   const summary = searchSummary(query, found.length);
   const session = useSession();
+  const userName = useUserName();
+  const names = new Map(products.map((p) => [p.id, p.details.name]));
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -165,6 +188,45 @@ export function ProductList({
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
+
+        {sold.length > 0 ? (
+          <section aria-labelledby="sold-title">
+            <h2
+              id="sold-title"
+              className="mb-2 text-[13px] font-semibold text-quiet"
+            >
+              Seriales vendidos
+            </h2>
+            <ul className="flex flex-col gap-1.5">
+              {sold.slice(0, SOLD_SHOWN).map(({ serial, productId, sale }) => (
+                <li key={`${sale.id}:${productId}:${serial}`}>
+                  <button
+                    type="button"
+                    className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-surface px-3 py-[11px] text-left shadow-[0_0_0_1px_var(--color-line)]"
+                    onClick={() => onOpenSale(sale.id)}
+                  >
+                    <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
+                      <Icon name="cart" size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate font-mono text-sm">
+                        Serial {serial}
+                      </strong>
+                      <span className="block truncate text-xs text-quiet">
+                        {names.get(productId) ?? "Producto"} · vendido por{" "}
+                        {userName(sale.recordedBy)} ·{" "}
+                        {formatBogotaDateTime(sale.recordedAt)}
+                      </span>
+                    </span>
+                    <span className="text-[13px] font-semibold text-brand">
+                      Ver venta
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section aria-labelledby="catalog-title">
           <h2

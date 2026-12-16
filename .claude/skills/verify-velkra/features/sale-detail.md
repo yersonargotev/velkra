@@ -1,0 +1,33 @@
+# Sale
+
+A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Productos vendidos` with each line's quantity, agreed and Reference Price, line total, and the serial of each serialized unit (`Serial <serial>`), `Pago` with each payment method and the `Total`, and `Vendida por <name> · <Bogota time>`. It opens from a sold serial in the search on `Productos` and from a `Serial vendido dos veces` item in `Revisión`. Everything works offline.
+
+## Sub-features
+
+- `sale-detail-open` `Ver venta` under `Seriales vendidos` on `Productos`, or `Ver esta venta` and `Ver la venta anterior` in `Revisión`, opens the heading `Venta`; `Volver` returns where it came from.
+- `sale-detail-lines` each line reads its Product's name (a button that opens [Product](./product-detail.md)), its total, `<qty> × $ <price> · Referencia $ <price>`, and the list `Seriales de <name>` with `Serial <serial>` per unit.
+- `sale-detail-payment` `Pago` lists `Efectivo` and each Transfer Account with its amount, then `Total`.
+- `sale-detail-missing` an unknown id reads `Esa venta no existe en este teléfono.`
+
+## How to get to it (user POV)
+
+- On `Productos`, type three or more characters of a sold serial and tap its `Seriales vendidos` item.
+- As the Administrator, tap `Ver esta venta` on a `Serial vendido dos veces` item in `Revisión`.
+- Open `$VELKRA_APP_URL/ventas/<sale id>` directly.
+
+## Driving it with playwright-cli
+
+Preconditions:
+
+- Baseline from [README.md](./README.md): unlocked as `Marta`, with `Televisor LG 50` sold with the serials `TV50-0091` and `TV50-0777` at `$ 2.000.000` each, in cash, as in [Record a Sale](./record-sale.md). For the offline proof, first go offline as in [Offline app](./offline-app.md).
+
+- **Open.** On `Productos`, fill `getByRole('searchbox', { name: 'Buscar productos' })` with `0777` and click `Serial TV50-0777` under `Seriales vendidos`: `Venta` opens.
+- **Lines.** `Productos vendidos` lists `Televisor LG 50` with `$ 4.000.000`, `2 × $ 2.000.000 · Referencia $ 2.000.000`, and `Seriales de Televisor LG 50` with `Serial TV50-0091` and `Serial TV50-0777`.
+- **Payment.** `Pago` reads `Efectivo $ 4.000.000` and `Total $ 4.000.000`; the footer `Vendida por Marta · <Bogota time>`.
+- **Persist.** `reload` (offline when proving offline): the same Sale.
+- **Proof.** Snapshot and screenshot the search with `Seriales vendidos` and the Sale, before and after the reload.
+
+## Gotchas
+
+- The numbered Sales Receipt (`A-000123`), with printing and PDF, comes with #31; until then this screen is how a sold serial's Sale is retrieved.
+- `apps/web/e2e/serials.e2e.ts` drives `sale-detail-open` and `sale-detail-lines` offline on every CI build.
