@@ -22,35 +22,36 @@ const alertClass =
 const inputClass =
   "min-h-[46px] w-full rounded-[10px] bg-sunk px-3 text-[15px] outline-0";
 
+const MESSAGES: Record<
+  Exclude<
+    RecordSupplierReturnError["kind"],
+    "MoreThanReceived" | "SerialNotReturnable" | "SerialMissing"
+  >,
+  string
+> = {
+  AdministratorOnly: "Solo un Administrador registra devoluciones.",
+  PurchaseNotFound: "Esa compra no existe en este teléfono.",
+  PurchaseVoided: "Esta compra está anulada.",
+  NothingReturned: "Escribe cuántas unidades devuelves.",
+  QuantityNotWholeNumber: "Cada cantidad es un número entero mayor que cero.",
+  ProductNotInPurchase: "Un producto de la devolución no está en esta compra.",
+  ProductReturnedTwice: "Un producto está dos veces en la devolución.",
+  MoreSerialsThanUnits: "Marcaste más seriales que unidades.",
+};
+
 function message(
   error: RecordSupplierReturnError,
   name: (productId: string) => string,
 ) {
-  switch (error.kind) {
-    case "AdministratorOnly":
-      return "Solo un Administrador registra devoluciones.";
-    case "PurchaseNotFound":
-      return "Esa compra no existe en este teléfono.";
-    case "PurchaseVoided":
-      return "Esta compra está anulada.";
-    case "NothingReturned":
-      return "Escribe cuántas unidades devuelves.";
-    case "QuantityNotWholeNumber":
-      return "Cada cantidad es un número entero mayor que cero.";
-    case "ProductNotInPurchase":
-    case "ProductReturnedTwice":
-      return "Un producto de la devolución no está en esta compra.";
-    case "MoreThanReceived":
-      return error.left === 1
-        ? `De ${name(error.productId)} queda 1 unidad por devolver.`
-        : `De ${name(error.productId)} quedan ${error.left} unidades por devolver.`;
-    case "SerialNotReturnable":
-      return `El serial ${error.serial} no está en Stock de esta compra.`;
-    case "SerialMissing":
-      return `Marca el serial de cada unidad de ${name(error.productId)} que devuelves.`;
-    default:
-      return "Marcaste más seriales que unidades.";
-  }
+  if (error.kind === "MoreThanReceived")
+    return error.left === 1
+      ? `De ${name(error.productId)} queda 1 unidad por devolver.`
+      : `De ${name(error.productId)} quedan ${error.left} unidades por devolver.`;
+  if (error.kind === "SerialNotReturnable")
+    return `El serial ${error.serial} no está en Stock de esta compra.`;
+  if (error.kind === "SerialMissing")
+    return `Marca el serial de cada unidad de ${name(error.productId)} que devuelves.`;
+  return MESSAGES[error.kind];
 }
 
 type Draft = { quantity: string; serials: string[] };

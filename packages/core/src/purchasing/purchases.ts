@@ -95,7 +95,7 @@ export type Purchase = {
   pendingCosts: boolean;
   /** Who completed the costs of a receipt recorded without them, and when. */
   costsCompleted: { by: string; at: Date } | null;
-  /** The products sent back to the Supplier from it, oldest first. */
+  /** The products sent back to the Supplier from it, oldest first in Device time. */
   returns: SupplierReturn[];
   /** The reasoned void that cancels it, or null while it stands. */
   voided: PurchaseVoid | null;
@@ -124,6 +124,8 @@ export type PurchaseVoid = {
   reason: string;
   by: string;
   at: Date;
+  /** The units it took out of Stock: those not returned before it. */
+  lines: UnitsOut[];
 };
 
 /** The Administrator's costs for a Purchase recorded without them. */
@@ -337,7 +339,10 @@ async function appendPurchase(
   const event = await append(ports, actor, PURCHASE_RECORDED, payload);
   return {
     ok: true,
-    purchase: { ...newPurchase(event, payload), returns: [], voided: null },
+    purchase: newPurchase(event, payload, undefined, {
+      returns: [],
+      voided: null,
+    }),
   };
 }
 
@@ -418,25 +423,16 @@ export async function listPurchases({
     events.ofType(SUPPLIER_RETURN_RECORDED),
     events.ofType(PURCHASE_VOIDED),
   ]);
-  const returns = new Map<string, SupplierReturn[]>();
-  for (const event of returned.toSorted(inDeviceTime)) {
-    const { purchaseId, lines } = supplierReturnRecorded(event);
-    returns.set(purchaseId, [
-      ...(returns.get(purchaseId) ?? []),
-      { id: event.id, by: event.userId, at: event.deviceTime, lines },
+  const corrections = new Map<string, BusinessEvent[]>();
+  for (const event of [...returned, ...voidEvents]) {
+    const { purchaseId } =
+      event.type === PURCHASE_VOIDED
+        ? purchaseVoided(event)
+        : supplierReturnRecorded(event);
+    corrections.set(purchaseId, [
+      ...(corrections.get(purchaseId) ?? []),
+      event,
     ]);
-  }
-  // Two offline Devices may void the same Purchase; the earlier void stands.
-  const voids = new Map<string, PurchaseVoid>();
-  for (const event of voidEvents.toSorted(inDeviceTime)) {
-    const { purchaseId, reason } = purchaseVoided(event);
-    if (!voids.has(purchaseId))
-      voids.set(purchaseId, {
-        id: event.id,
-        reason,
-        by: event.userId,
-        at: event.deviceTime,
-      });
   }
   // The first completion in Device time stands; another Device's later one,
   // made before it learned of the first, changes nothing.
@@ -448,15 +444,70 @@ export async function listPurchases({
   return recorded
     .toSorted(inDeviceTime)
     .toReversed()
-    .map((event) =>
-      Object.assign(
-        newPurchase(event, purchaseRecorded(event), completions.get(event.id)),
-        {
-          returns: returns.get(event.id) ?? [],
-          voided: voids.get(event.id) ?? null,
-        },
-      ),
-    );
+    .map((event) => {
+      const payload = purchaseRecorded(event);
+      return newPurchase(
+        event,
+        payload,
+        completions.get(event.id),
+        corrected(payload.lines, corrections.get(event.id) ?? []),
+      );
+    });
+}
+
+/**
+ * A Purchase's Supplier Returns and void, folded in Device time over the
+ * units it received. Devices offline may record more than is left: a return
+ * takes out only units the Purchase still has, a void the units not yet
+ * returned, and only the earliest void stands; a return recorded after it
+ * takes nothing out.
+ */
+function corrected(
+  received: readonly PurchaseLine[],
+  events: readonly BusinessEvent[],
+): Pick<Purchase, "returns" | "voided"> {
+  const left = new Map(
+    received.map(({ productId, quantity, serials }) => [
+      productId,
+      { quantity, serials: new Set(serials) },
+    ]),
+  );
+  const takeOut = (lines: readonly UnitsOut[]) =>
+    lines.flatMap(({ productId, quantity, serials }) => {
+      const units = left.get(productId);
+      const taken = Math.min(quantity, units?.quantity ?? 0);
+      if (!units || taken === 0) return [];
+      const named = serials
+        .filter((serial) => units.serials.has(serial))
+        .slice(0, taken);
+      units.quantity -= taken;
+      for (const serial of named) units.serials.delete(serial);
+      return [{ productId, quantity: taken, serials: named }];
+    });
+  const returns: SupplierReturn[] = [];
+  let voided: PurchaseVoid | null = null;
+  for (const event of events.toSorted(inDeviceTime)) {
+    const at = { id: event.id, by: event.userId, at: event.deviceTime };
+    if (event.type === PURCHASE_VOIDED) {
+      if (voided) continue;
+      voided = {
+        ...at,
+        reason: purchaseVoided(event).reason,
+        lines: takeOut(
+          [...left].map(([productId, { quantity, serials }]) => ({
+            productId,
+            quantity,
+            serials: [...serials],
+          })),
+        ),
+      };
+    } else
+      returns.push({
+        ...at,
+        lines: voided ? [] : takeOut(supplierReturnRecorded(event).lines),
+      });
+  }
+  return { returns, voided };
 }
 
 /** Each Product's unit cost in its latest Purchase with a known cost, voided ones aside. */
@@ -475,16 +526,33 @@ export function lastUnitCosts(purchases: readonly Purchase[]) {
 }
 
 /**
- * What a Supplier Return or a Purchase's void takes out of Stock, for the
- * Stock ledger, with the Purchase it comes from.
+ * What each Supplier Return and standing void took out of Stock, by the id of
+ * the event that recorded it, for the Stock ledger.
  */
-export function removedUnits(event: BusinessEvent): {
-  purchaseId: string;
-  lines: UnitsOut[];
-} {
-  return event.type === PURCHASE_VOIDED
-    ? purchaseVoided(event)
-    : supplierReturnRecorded(event);
+export function removedUnits(purchases: readonly Purchase[]) {
+  const removed = new Map<string, UnitsOut[]>();
+  for (const { returns, voided } of purchases) {
+    for (const { id, lines } of returns) removed.set(id, lines);
+    if (voided) removed.set(voided.id, voided.lines);
+  }
+  return removed;
+}
+
+/** What units sent back from a Purchase cost, at its unit costs. */
+export function returnValue(
+  purchase: Purchase,
+  lines: readonly { productId: string; quantity: number }[],
+): Pesos {
+  const costs = new Map(
+    purchase.lines.map(({ productId, unitCost }) => [productId, unitCost ?? 0]),
+  );
+  return pesos(
+    lines.reduce(
+      (sum, { productId, quantity }) =>
+        sum + quantity * (costs.get(productId) ?? 0),
+      0,
+    ),
+  );
 }
 
 /** What a recorded Purchase put into Stock, for the Stock ledger. */
@@ -502,8 +570,9 @@ export function receivedUnits(event: BusinessEvent) {
 function newPurchase(
   event: BusinessEvent,
   payload: PurchaseRecorded,
-  completionEvent?: BusinessEvent,
-): Omit<Purchase, "returns" | "voided"> {
+  completionEvent: BusinessEvent | undefined,
+  { returns, voided }: Pick<Purchase, "returns" | "voided">,
+): Purchase {
   const recordedPending = payload.lines.some((line) => line.unitCost === null);
   const completion =
     recordedPending && completionEvent
@@ -537,6 +606,8 @@ function newPurchase(
       completionEvent && completion && !pendingCosts
         ? { by: completionEvent.userId, at: completionEvent.deviceTime }
         : null,
+    returns,
+    voided,
   };
 }
 
@@ -621,7 +692,8 @@ export type SupplierReturnRecorded = { purchaseId: string; lines: UnitsOut[] };
 
 /**
  * What a Purchase's void records, beside `corrects`: its reason and the units
- * it took out of Stock, those not already returned.
+ * not yet returned as its Device knew them. The Purchase folds what it
+ * actually takes out, with returns other Devices recorded before it.
  */
 export type PurchaseVoided = { reason: string; lines: UnitsOut[] };
 

@@ -1,7 +1,5 @@
-import { useLiveQuery } from "@tanstack/react-db";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { purchasesCollection } from "../adapters/purchasing-collection";
 import { useSession } from "../adapters/session";
 import { RecordPurchase } from "../features/purchasing/record-purchase";
 
@@ -21,17 +19,9 @@ function NewPurchaseScreen() {
   const navigate = Route.useNavigate();
   const { desde } = Route.useSearch();
   const isAdministrator = useSession()?.actor.role === "administrator";
-  const { data: purchases, isReady } = useLiveQuery((q) =>
-    q.from({ purchase: purchasesCollection }),
-  );
-  // A Purchase recorded again starts from the one it replaces, once loaded.
-  if (desde && !isReady) return null;
-  const copyOf = desde
-    ? purchases.find((purchase) => purchase.id === desde)
-    : undefined;
   return (
     <RecordPurchase
-      copyOf={copyOf}
+      copyOfId={desde}
       onBack={() => void navigate({ to: isAdministrator ? "/compras" : "/" })}
       onSuppliers={() => void navigate({ to: "/proveedores" })}
       onRecorded={(purchase) =>

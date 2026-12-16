@@ -8,7 +8,7 @@
  * reason, so it can be recorded again: it stays listed, its units still in
  * Stock leave it, its Payable closes with what was paid held as the
  * Supplier's advance (less what its returns left the Supplier owing back),
- * and earlier Sales keep their Product Cost. A void that
+ * and no recorded Sale changes. A void that
  * would take known Stock below zero is refused: the difference is a Stock
  * Adjustment instead.
  *
@@ -17,12 +17,13 @@
  */
 import type { Actor, Ports } from "../events";
 import type { Pesos } from "../money";
-import { ledger, returnValue } from "./payments";
+import { ledger } from "./payments";
 import {
   listPurchases,
   type Purchase,
   PURCHASE_VOIDED,
   type PurchaseVoided,
+  returnValue,
   SUPPLIER_RETURN_RECORDED,
   type SupplierReturnRecorded,
   type UnitsOut,

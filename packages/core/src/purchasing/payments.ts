@@ -23,7 +23,12 @@ import {
 } from "../cash";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { listPurchases, type Purchase, type SupplierReturn } from "./purchases";
+import {
+  listPurchases,
+  type Purchase,
+  returnValue,
+  type SupplierReturn,
+} from "./purchases";
 import { append, invalid, isObject, pesos } from "./records";
 import { knownSuppliers } from "./suppliers";
 
@@ -444,23 +449,6 @@ export async function ledger(ports: Pick<Ports, "events">) {
     });
   }
   return { payables, payments, advances };
-}
-
-/** What units sent back from a Purchase cost, at its unit costs. */
-export function returnValue(
-  purchase: Purchase,
-  lines: readonly { productId: string; quantity: number }[],
-): Pesos {
-  const costs = new Map(
-    purchase.lines.map(({ productId, unitCost }) => [productId, unitCost ?? 0]),
-  );
-  return pesos(
-    lines.reduce(
-      (sum, { productId, quantity }) =>
-        sum + quantity * (costs.get(productId) ?? 0),
-      0,
-    ),
-  );
 }
 
 function isSupplierPaymentSourceInput(

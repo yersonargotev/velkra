@@ -309,6 +309,77 @@ describe("a Supplier Return", () => {
   });
 });
 
+/** What another Device recorded before learning of this one's records. */
+function offline(s: Store, type: string, at: string, payload: unknown) {
+  return s.ports.events.append({
+    id: `offline-${at}`,
+    type,
+    domain: "purchasing",
+    payload,
+    corrects: type === "PurchaseVoided" ? s.purchaseId : null,
+    userId: administrator.userId,
+    deviceId: "device-b",
+    deviceTime: new Date(at),
+    authorization: null,
+  });
+}
+
+describe("Supplier Returns and voids recorded offline", () => {
+  test("never send back more than the Purchase received", async () => {
+    const s = await store();
+    await recordSupplierReturn(
+      s.ports,
+      administrator,
+      {
+        purchaseId: s.purchaseId,
+        lines: [{ productId: s.fridge, quantity: 2 }],
+      },
+      s.readStock,
+    );
+    await offline(s, "SupplierReturnRecorded", "2026-12-16T15:00:00Z", {
+      purchaseId: s.purchaseId,
+      lines: [{ productId: s.fridge, quantity: 2, serials: [] }],
+    });
+
+    expect(await stockOf(s, s.fridge)).toMatchObject({ quantity: 3 });
+    expect(await payableOf(s, s.purchaseId)).toMatchObject({
+      returned: 2_000_000,
+      balance: 0,
+    });
+    expect(
+      (await purchaseOf(s, s.purchaseId))?.returns.map(({ lines }) => lines),
+    ).toEqual([[{ productId: s.fridge, quantity: 2, serials: [] }], []]);
+  });
+
+  test("take each unit out once: a void takes what returns before it left, and a return after it takes nothing", async () => {
+    const s = await store();
+    s.clock.set("2026-12-16T16:00:00Z");
+    await voidPurchase(
+      s.ports,
+      administrator,
+      { purchaseId: s.purchaseId, reason: "Error" },
+      s.readStock,
+    );
+    await offline(s, "SupplierReturnRecorded", "2026-12-16T15:00:00Z", {
+      purchaseId: s.purchaseId,
+      lines: [{ productId: s.fridge, quantity: 1, serials: [] }],
+    });
+    await offline(s, "SupplierReturnRecorded", "2026-12-16T17:00:00Z", {
+      purchaseId: s.purchaseId,
+      lines: [{ productId: s.fridge, quantity: 1, serials: [] }],
+    });
+
+    expect(await stockOf(s, s.fridge)).toMatchObject({ quantity: 3 });
+    expect((await purchaseOf(s, s.purchaseId))?.voided?.lines).toEqual([
+      { productId: s.fridge, quantity: 1, serials: [] },
+    ]);
+    expect(await payableOf(s, s.purchaseId)).toMatchObject({
+      returned: 1_000_000,
+      voided: { heldAsAdvance: 0 },
+    });
+  });
+});
+
 describe("a Purchase's void", () => {
   test("keeps the Purchase listed, takes its units out of Stock, and closes its Payable", async () => {
     const s = await store();

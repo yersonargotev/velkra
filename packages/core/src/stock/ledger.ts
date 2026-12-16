@@ -13,11 +13,13 @@
 import { isStoredSerials, listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
 import {
+  listPurchases,
   PURCHASE_RECORDED,
   PURCHASE_VOIDED,
   receivedUnits,
   removedUnits,
   SUPPLIER_RETURN_RECORDED,
+  type UnitsOut,
 } from "../purchasing";
 import { SALE_RECORDED, soldUnits } from "../sales";
 
@@ -114,6 +116,8 @@ export type LedgerSource = {
   counts: BusinessEvent[];
   /** Confirmations, discards, adjustments, Sales, Purchases, Supplier Returns, and voids, oldest first in Device time. */
   timeline: BusinessEvent[];
+  /** What each Supplier Return and standing void took out, by its event's id. */
+  removed: ReadonlyMap<string, UnitsOut[]>;
 };
 
 export async function readLedgerSource({
@@ -129,6 +133,7 @@ export async function readLedgerSource({
     received,
     returned,
     voided,
+    purchases,
   ] = await Promise.all([
     listProducts({ events }),
     events.ofType(STOCK_COUNT_RECORDED),
@@ -139,6 +144,7 @@ export async function readLedgerSource({
     events.ofType(PURCHASE_RECORDED),
     events.ofType(SUPPLIER_RETURN_RECORDED),
     events.ofType(PURCHASE_VOIDED),
+    listPurchases({ events }),
   ]);
   return {
     productIds: products.map((product) => product.id),
@@ -157,6 +163,7 @@ export async function readLedgerSource({
       ...returned,
       ...voided,
     ].toSorted(inDeviceTime),
+    removed: removedUnits(purchases),
   };
 }
 
@@ -206,20 +213,17 @@ export function fold(source: LedgerSource, until?: Date) {
       else setQuantity(product, product.quantity - quantity, event);
     }
   };
-  // Two offline Devices may void the same Purchase; the earlier void stands.
-  const voidedPurchases = new Set<string>();
 
   for (const event of source.timeline) {
     if (until && event.deviceTime > until) break;
     if (event.type === SALE_RECORDED) takeOut(event, soldUnits(event));
-    else if (event.type === SUPPLIER_RETURN_RECORDED)
-      takeOut(event, removedUnits(event).lines);
-    else if (event.type === PURCHASE_VOIDED) {
-      const { purchaseId, lines } = removedUnits(event);
-      if (voidedPurchases.has(purchaseId)) continue;
-      voidedPurchases.add(purchaseId);
-      takeOut(event, lines);
-    } else if (event.type === PURCHASE_RECORDED) {
+    else if (
+      event.type === SUPPLIER_RETURN_RECORDED ||
+      event.type === PURCHASE_VOIDED
+    )
+      // As its Purchase folds it: a void that does not stand takes nothing.
+      takeOut(event, source.removed.get(event.id) ?? []);
+    else if (event.type === PURCHASE_RECORDED) {
       // A movement: known Stock goes up. A Product first created in this
       // Purchase, with nothing moved before, starts with the Stock received;
       // any other Uncounted Product stays unknown until it is counted.

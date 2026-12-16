@@ -107,13 +107,13 @@ test("the Administrator returns products to the Supplier, records the money hand
       .getByRole("button", { name: new RegExp(sofa) }),
   ).toContainText("0 en Stock");
 
-  // Recorded again from the voided one.
+  // Recorded again from the voided one, with the unit not sent back.
   await page.goto(purchaseUrl);
   await page.getByRole("button", { name: "Registrar de nuevo" }).click();
   await expect(
     page.getByRole("combobox", { name: "Proveedor" }).locator("option:checked"),
   ).toHaveText(supplier);
-  await expect(page.getByLabel(`Cantidad de ${sofa}`)).toHaveValue("3");
+  await expect(page.getByLabel(`Cantidad de ${sofa}`)).toHaveValue("1");
   await expect(page.getByLabel(`Costo unitario de ${sofa}`)).toHaveValue(
     "500.000",
   );
