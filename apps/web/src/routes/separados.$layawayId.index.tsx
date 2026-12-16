@@ -21,6 +21,27 @@ function LayawayScreen() {
           params: { layawayId },
         })
       }
+      onRenew={() =>
+        void navigate({
+          to: "/separados/$layawayId/renovar",
+          params: { layawayId },
+        })
+      }
+      onChangeProduct={(lineIndex) =>
+        void navigate({
+          to: "/separados/$layawayId/cambiar/$lineIndex",
+          params: { layawayId, lineIndex: String(lineIndex) },
+        })
+      }
+      onConvert={() =>
+        void navigate({
+          to: "/separados/$layawayId/convertir",
+          params: { layawayId },
+        })
+      }
+      onOpenSale={(saleId) =>
+        void navigate({ to: "/ventas/$saleId", params: { saleId } })
+      }
     />
   );
 }

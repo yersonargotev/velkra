@@ -7,9 +7,10 @@ const STATE_STYLES: Record<LayawayState, string> = {
   active: "bg-ok-soft text-ok",
   expired: "bg-warn-soft text-warn",
   paidInFull: "bg-brand text-white",
+  completed: "bg-sunk text-quiet",
 };
 
-/** A Layaway's state as a badge: Activo, Vencido, or Pagado. */
+/** A Layaway's state as a badge: Activo, Vencido, Pagado, or Completado. */
 export function LayawayStateBadge({ state }: { state: LayawayState }) {
   return (
     <span
@@ -69,7 +70,7 @@ export function LayawaySummary({
       </p>
       <p className="flex justify-between text-[15px]">
         <span className="text-quiet">Saldo</span>
-        <strong>{formatPesos(Math.max(0, layaway.balance))}</strong>
+        <strong>{formatPesos(layaway.balance)}</strong>
       </p>
       {state === "expired" ? (
         <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn">
@@ -82,10 +83,16 @@ export function LayawaySummary({
           Separado pagado por completo.
         </p>
       ) : null}
-      {layaway.balance < 0 ? (
-        // Two phones offline can each take the last Installment.
+      {state === "completed" ? (
+        <p className="rounded-xl bg-sunk px-3 py-2 text-[13px] font-medium">
+          Convertido en venta.
+        </p>
+      ) : null}
+      {layaway.pendingRefund > 0 ? (
+        // A Product Change to a cheaper product, or two phones offline each
+        // taking the last Installment, leaves money paid beyond the total.
         <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn">
-          Abonado de más: {formatPesos(layaway.paid - layaway.total)}.
+          Reembolso pendiente: {formatPesos(layaway.pendingRefund)}.
         </p>
       ) : null}
       <p className="text-xs leading-[1.45] text-quiet">
