@@ -22,6 +22,9 @@ function ReviewScreen() {
         onOpenPurchase={(purchaseId) =>
           void navigate({ to: "/compras/$purchaseId", params: { purchaseId } })
         }
+        onOpenLayaway={(layawayId) =>
+          void navigate({ to: "/separados/$layawayId", params: { layawayId } })
+        }
       />
     </AdministratorOnly>
   );
