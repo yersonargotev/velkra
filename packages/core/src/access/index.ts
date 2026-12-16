@@ -1,6 +1,6 @@
 /**
  * Access: Devices and their enrollment, Users with their roles and personal
- * PINs, and the sessions Users unlock on a Device.
+ * PINs, their removal, and the sessions Users unlock on a Device.
  */
 export { PIN_LENGTH } from "./pin";
 export {
@@ -11,6 +11,8 @@ export {
   createUser,
   type CreateUserError,
   listUsers,
+  removeUser,
+  type RemoveUserError,
   type Session,
   sessionIdle,
   type UnlockError,

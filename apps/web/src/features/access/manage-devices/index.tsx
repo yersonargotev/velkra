@@ -1,0 +1,217 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { Icon } from "@velkra/ui/components/icon";
+import { formatBogotaDateTime } from "@velkra/ui/lib/format";
+
+import {
+  listDevices,
+  type ListDevicesError,
+  revokeDevice,
+  type RevokeDeviceError,
+  type StoreDevice,
+  thisDeviceId,
+} from "../../../adapters/enrollment";
+
+const MESSAGES: Record<
+  ListDevicesError["kind"] | RevokeDeviceError["kind"],
+  string
+> = {
+  Unreachable: "Sin conexión. Ver y desvincular teléfonos necesita internet.",
+  DeviceNotEnrolled: "Este teléfono ya no está vinculado.",
+  DeviceRevoked: "Este teléfono fue desvinculado.",
+  DeviceNotFound: "Ese teléfono no está vinculado a la tienda.",
+  RevokingThisDevice: "No puedes desvincular el teléfono que estás usando.",
+};
+
+const alertClass =
+  "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
+
+/**
+ * The Administrator's view of the Store's Devices, online: she revokes a lost
+ * one, which loses access at its next sync. What it sent before is kept.
+ */
+export function ManageDevices({ onBack }: { onBack: () => void }) {
+  const devices = useQuery({
+    queryKey: ["devices"],
+    queryFn: listDevices,
+    // Offline, the API answers at once that it cannot be reached.
+    networkMode: "always",
+    retry: false,
+  });
+  const [notice, setNotice] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const listed = devices.data?.ok ? devices.data.devices : [];
+  const failure =
+    devices.data && !devices.data.ok ? MESSAGES[devices.data.error.kind] : null;
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 pt-0.5 pb-2">
+        <button
+          type="button"
+          aria-label="Volver"
+          className="inline-flex size-11 items-center justify-center rounded-xl text-ink"
+          onClick={onBack}
+        >
+          <Icon name="back" />
+        </button>
+        <div className="text-center">
+          <h1 className="text-base font-bold">Teléfonos</h1>
+          <p className="text-xs text-quiet">Vinculados a la tienda</p>
+        </div>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-6 px-4 pt-1 pb-8">
+        {notice ? (
+          <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
+            {notice}
+          </output>
+        ) : null}
+
+        <section aria-labelledby="devices-title">
+          <h2
+            id="devices-title"
+            className="mb-2 text-[13px] font-semibold text-quiet"
+          >
+            Teléfonos de la tienda
+          </h2>
+          {devices.isPending ? (
+            <p className="px-3 py-5 text-center text-[13px] text-quiet">
+              Cargando…
+            </p>
+          ) : null}
+          {failure ? (
+            <div className="flex flex-col gap-2">
+              <p role="alert" className={alertClass}>
+                {failure}
+              </p>
+              <button
+                type="button"
+                className="min-h-11 rounded-xl bg-sunk text-[14px] font-semibold"
+                onClick={() => void devices.refetch()}
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : null}
+          <ul className="flex flex-col gap-1.5">
+            {listed.map((device) => (
+              <li
+                key={device.deviceId}
+                className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm">
+                      Teléfono {device.receiptPrefix}
+                    </strong>
+                    <span className="block text-xs text-quiet">
+                      {describe(device)}
+                    </span>
+                  </span>
+                  {device.revokedAt ||
+                  device.deviceId === thisDeviceId() ||
+                  revoking === device.deviceId ? null : (
+                    <button
+                      type="button"
+                      aria-label={`Desvincular teléfono ${device.receiptPrefix}`}
+                      className="min-h-9 rounded-full bg-bad-soft px-[13px] text-[13px] font-semibold text-bad"
+                      onClick={() => {
+                        setRevoking(device.deviceId);
+                        setNotice(null);
+                      }}
+                    >
+                      Desvincular
+                    </button>
+                  )}
+                </div>
+                {revoking === device.deviceId ? (
+                  <RevokeDevice
+                    device={device}
+                    onDone={async (revoked) => {
+                      if (revoked) {
+                        await devices.refetch();
+                        setNotice(
+                          `Teléfono ${device.receiptPrefix} desvinculado`,
+                        );
+                      }
+                      setRevoking(null);
+                    }}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function describe(device: StoreDevice) {
+  if (device.revokedAt)
+    return `Desvinculado · ${formatBogotaDateTime(device.revokedAt)}`;
+  const enrolled = `Vinculado · ${formatBogotaDateTime(device.enrolledAt)}`;
+  return device.deviceId === thisDeviceId()
+    ? `Este teléfono · ${enrolled}`
+    : enrolled;
+}
+
+/** Asks before revoking a Device: it cannot be undone. */
+function RevokeDevice({
+  device,
+  onDone,
+}: {
+  device: StoreDevice;
+  onDone: (revoked: boolean) => Promise<void>;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState(false);
+
+  async function revoke() {
+    setRevoking(true);
+    setError(null);
+    const result = await revokeDevice(device.deviceId);
+    if (result.ok) await onDone(true);
+    else {
+      setRevoking(false);
+      setError(MESSAGES[result.error.kind]);
+    }
+  }
+
+  return (
+    <fieldset
+      aria-label={`Desvincular teléfono ${device.receiptPrefix}`}
+      className="mt-3"
+    >
+      <p className="text-[13px] leading-[1.45] text-quiet">
+        El teléfono {device.receiptPrefix} deja de funcionar en su próxima
+        sincronización y no se puede volver a vincular. Lo que ya registró se
+        conserva.
+      </p>
+      {error ? (
+        <p role="alert" className={`mt-3 ${alertClass}`}>
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className="min-h-11 rounded-xl bg-sunk text-[14px] font-semibold"
+          onClick={() => void onDone(false)}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={revoking}
+          className="min-h-11 rounded-xl bg-bad text-[14px] font-semibold text-white disabled:opacity-45"
+          onClick={() => void revoke()}
+        >
+          Sí, desvincular
+        </button>
+      </div>
+    </fieldset>
+  );
+}

@@ -2,6 +2,8 @@ const PATHS = {
   back: "M15 18l-6-6 6-6",
   backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  devices:
+    "M4 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-3M8 17h1",
   phone:
     "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
   users:

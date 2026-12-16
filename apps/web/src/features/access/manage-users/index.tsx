@@ -7,24 +7,27 @@ import {
   type ChangePinError,
   createUser,
   type CreateUserError,
+  removeUser,
+  type RemoveUserError,
   type User,
 } from "@velkra/core/access";
 import type { Role } from "@velkra/core/events";
 import { Icon } from "@velkra/ui/components/icon";
 
 import { devicePorts } from "../../../adapters/device-ports";
-import { currentActor } from "../../../adapters/session";
+import { currentActor, useSession } from "../../../adapters/session";
 import { usersCollection } from "../../../adapters/users-collection";
 import { PinField, RoleLabel } from "../unlock-session";
 
 const MESSAGES: Record<
-  CreateUserError["kind"] | ChangePinError["kind"],
+  CreateUserError["kind"] | ChangePinError["kind"] | RemoveUserError["kind"],
   string
 > = {
   NameMissing: "Falta el nombre.",
   PinInvalid: "El PIN es de 4 dígitos.",
   AdministratorOnly: "Solo un Administrador puede hacerlo.",
   UserNotFound: "Ese usuario no existe en este teléfono.",
+  RemovingSelf: "No puedes quitar tu propio usuario.",
 };
 
 const ROLES: Role[] = ["seller", "administrator"];
@@ -35,15 +38,19 @@ const submitClass =
   "inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand px-[18px] text-[15px] font-semibold text-white disabled:opacity-45";
 
 /**
- * The Administrator's Users: each with a role and a personal PIN. A new User
- * or a changed PIN works on another Device once that Device syncs.
+ * The Administrator's Users: each with a role and a personal PIN. A new User,
+ * a changed PIN, or a removal takes effect on another Device once it syncs.
  */
 export function ManageUsers({ onBack }: { onBack: () => void }) {
   const { data: users } = useLiveQuery((q) =>
     q.from({ user: usersCollection }).orderBy(({ user }) => user.name, "asc"),
   );
+  const session = useSession();
   const [notice, setNotice] = useState<string | null>(null);
-  const [changing, setChanging] = useState<string | null>(null);
+  const [open, setOpen] = useState<{
+    userId: string;
+    action: "change-pin" | "remove";
+  } | null>(null);
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -91,26 +98,50 @@ export function ManageUsers({ onBack }: { onBack: () => void }) {
                       <RoleLabel role={user.role} />
                     </span>
                   </span>
-                  {changing === user.id ? null : (
-                    <button
-                      type="button"
-                      aria-label={`Cambiar PIN de ${user.name}`}
-                      className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
-                      onClick={() => {
-                        setChanging(user.id);
-                        setNotice(null);
-                      }}
-                    >
-                      Cambiar PIN
-                    </button>
+                  {open?.userId === user.id ? null : (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={`Cambiar PIN de ${user.name}`}
+                        className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+                        onClick={() => {
+                          setOpen({ userId: user.id, action: "change-pin" });
+                          setNotice(null);
+                        }}
+                      >
+                        Cambiar PIN
+                      </button>
+                      {user.id === session?.actor.userId ? null : (
+                        <button
+                          type="button"
+                          aria-label={`Quitar a ${user.name}`}
+                          className="min-h-9 rounded-full bg-bad-soft px-[13px] text-[13px] font-semibold text-bad"
+                          onClick={() => {
+                            setOpen({ userId: user.id, action: "remove" });
+                            setNotice(null);
+                          }}
+                        >
+                          Quitar
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
-                {changing === user.id ? (
+                {open?.userId === user.id && open.action === "change-pin" ? (
                   <ChangePin
                     user={user}
                     onDone={(changed) => {
-                      setChanging(null);
+                      setOpen(null);
                       if (changed) setNotice(`PIN cambiado · ${user.name}`);
+                    }}
+                  />
+                ) : null}
+                {open?.userId === user.id && open.action === "remove" ? (
+                  <RemoveUser
+                    user={user}
+                    onDone={(removed) => {
+                      setOpen(null);
+                      if (removed) setNotice(`Usuario quitado · ${user.name}`);
                     }}
                   />
                 ) : null}
@@ -293,5 +324,61 @@ function ChangePin({
         </form.Subscribe>
       </div>
     </form>
+  );
+}
+
+/** Asks before removing a User: the removal reaches every Device as it syncs. */
+function RemoveUser({
+  user,
+  onDone,
+}: {
+  user: User;
+  onDone: (removed: boolean) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  async function remove() {
+    setRemoving(true);
+    setError(null);
+    const result = await removeUser(devicePorts, currentActor(), {
+      userId: user.id,
+    });
+    if (result.ok) onDone(true);
+    else {
+      setRemoving(false);
+      setError(MESSAGES[result.error.kind]);
+    }
+  }
+
+  return (
+    <fieldset aria-label={`Quitar a ${user.name}`} className="mt-3">
+      <p className="text-[13px] leading-[1.45] text-quiet">
+        {user.name} dejará de poder entrar en cada teléfono cuando este
+        sincronice. Lo que ya registró se conserva.
+      </p>
+      {error ? (
+        <p role="alert" className={`mt-3 ${alertClass}`}>
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className="min-h-11 rounded-xl bg-sunk text-[14px] font-semibold"
+          onClick={() => onDone(false)}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={removing}
+          className="min-h-11 rounded-xl bg-bad text-[14px] font-semibold text-white disabled:opacity-45"
+          onClick={() => void remove()}
+        >
+          Sí, quitar
+        </button>
+      </div>
+    </fieldset>
   );
 }

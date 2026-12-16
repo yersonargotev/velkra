@@ -1,0 +1,37 @@
+# Manage Devices
+
+The Administrator's `Teléfonos` screen lists every Device enrolled in the Store, from the API, with its receipt prefix and when it was enrolled or revoked, and revokes a lost Device. A revoked Device loses access at its next sync: it pushes what it recorded while its last token lasts, then shows `Este teléfono fue desvinculado` for good. Records it sent before are kept.
+
+## Sub-features
+
+- `devices-open` opens `Teléfonos` from the Home tile, for Administrators only, and lists `Teléfono <prefix>`, marking `Este teléfono`.
+- `devices-offline` offline, shows the alert `Sin conexión. Ver y desvincular teléfonos necesita internet.` and a `Reintentar` button.
+- `devices-revoke` asks before revoking another Device, then lists it as `Desvinculado · <Bogota time>`. This Device has no `Desvincular` button.
+- `device-revoked` the revoked Device, at its next sync, sends its pending records and shows `Este teléfono fue desvinculado`, also after a reload.
+
+## How to get to it (user POV)
+
+- Tap the `Teléfonos` tile on Home in an Administrator's session.
+- Open `http://localhost:4174/telefonos` directly (Sellers land on Home).
+
+## Driving it with playwright-cli
+
+Preconditions:
+
+- A sync server and an API that points at it, as in [Device status](./device-status.md); `device-revoked` needs a Device that syncs. Without `SYNC_URL`, `devices-open`, `devices-offline`, and `devices-revoke` are still reachable, but a revoked Device never syncs, so it only sees `Este teléfono fue desvinculado.` as an alert when it asks for an enrollment code.
+- Baseline from [README.md](./README.md), unlocked as `Marta`, plus a second session (`-s=velkra-verify-b`) enrolled with an enrollment code for prefix `B` and unlocked as `Marta`.
+
+- **Open.** On A, click `getByRole('link', { name: 'Teléfonos' })`. The region `Teléfonos de la tienda` lists `Teléfono A` with `Este teléfono · Vinculado · <time>` and `Teléfono B`.
+- **Offline.** On A, `network-state-set offline`, go back Home and reopen `Teléfonos`: the alert reads `Sin conexión. Ver y desvincular teléfonos necesita internet.` Go online and click `Reintentar`: the list returns.
+- **Pending on B.** On B, go offline as in [Offline app](./offline-app.md) and record an Expense as in [Record an Expense](./record-expense.md).
+- **Revoke.** On A, click `getByRole('button', { name: 'Desvincular teléfono B' })`, read the warning, and click `Sí, desvincular`. The status reads `Teléfono B desvinculado`, and B's row reads `Desvinculado · <Bogota time>`.
+- **Revoked.** On B, `network-state-set online`. Within seconds the heading `Este teléfono fue desvinculado` replaces the app. `reload`: it stays.
+- **Kept.** On A, return Home: within 30 seconds the Expense B recorded offline appears in `Desde el último cierre`.
+- **Proof.** Snapshot and screenshot the list before and after revoking, the confirmation, B's revoked screen after reload, and A's list with B's Expense.
+
+## Gotchas
+
+- Listing and revoking need the API; offline they fail at once rather than wait.
+- Revocation cannot be undone, and the revoked phone cannot be enrolled again in the same browser storage.
+- The local sync server checks no tokens, so the final push always succeeds locally; with Turso Cloud it succeeds only while the Device's last token lasts (60 minutes at most).
+- `apps/web/e2e/revocation.e2e.ts` drives `devices-revoke` and `device-revoked` on every CI build.

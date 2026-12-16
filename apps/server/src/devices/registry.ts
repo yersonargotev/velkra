@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import type { Client } from "@libsql/client";
+import { z } from "zod";
 
 import { parseReceiptPrefix } from "@velkra/core/access";
 import type { Clock } from "@velkra/core/events";
@@ -22,6 +23,22 @@ export type EnrolledDevice = {
   receiptPrefix: string;
 };
 
+/** A Device as the Administrator sees it in the Store's list. */
+export type ListedDevice = {
+  deviceId: string;
+  receiptPrefix: string;
+  enrolledAt: Date;
+  /** When an Administrator revoked it, or null while it may sync. */
+  revokedAt: Date | null;
+};
+
+export type RevokeResult =
+  | { ok: true; revokedAt: Date }
+  | {
+      ok: false;
+      error: { kind: "DeviceNotFound" } | { kind: "RevokingThisDevice" };
+    };
+
 export type IssueCodeResult =
   | { ok: true; issued: IssuedCode }
   | {
@@ -35,6 +52,13 @@ export type RedeemResult =
       ok: false;
       error: { kind: "CodeNotRedeemable" } | { kind: "ReceiptPrefixTaken" };
     };
+
+const deviceRow = z.object({
+  id: z.string(),
+  receipt_prefix: z.string(),
+  enrolled_at: z.number(),
+  revoked_at: z.number().nullable(),
+});
 
 function hash(secret: string) {
   return createHash("sha256").update(secret).digest("hex");
@@ -99,7 +123,8 @@ export function createDeviceRegistry(db: Client, clock: Clock) {
             id text primary key,
             secret_hash text not null unique,
             receipt_prefix text not null unique,
-            enrolled_at integer not null
+            enrolled_at integer not null,
+            revoked_at integer
           )`,
           `create table if not exists enrollment_codes (
             code_hash text primary key,
@@ -111,6 +136,10 @@ export function createDeviceRegistry(db: Client, clock: Clock) {
         ],
         "write",
       );
+      // Access databases created before revocation lack its column.
+      const { rows } = await db.execute("pragma table_info(devices)");
+      if (!rows.some((column) => column["name"] === "revoked_at"))
+        await db.execute("alter table devices add column revoked_at integer");
     },
 
     /** A single-use code for the first Device, issued by the developer on the server. */
@@ -136,6 +165,8 @@ export function createDeviceRegistry(db: Client, clock: Clock) {
               sql: `insert into devices (id, secret_hash, receipt_prefix, enrolled_at)
                     select ?, ?, receipt_prefix, ? from enrollment_codes
                     where code_hash = ? and redeemed_by is null and expires_at > ?
+                      and (issued_by is null or issued_by not in
+                        (select id from devices where revoked_at is not null))
                     returning receipt_prefix`,
               args: [
                 deviceId,
@@ -168,14 +199,53 @@ export function createDeviceRegistry(db: Client, clock: Clock) {
       }
     },
 
-    /** The enrolled Device a credential belongs to, or null. */
-    async authenticate(deviceSecret: string): Promise<string | null> {
+    /** The enrolled Device a credential belongs to, revoked or not, or null. */
+    async authenticate(
+      deviceSecret: string,
+    ): Promise<{ deviceId: string; revoked: boolean } | null> {
       const { rows } = await db.execute({
-        sql: "select id from devices where secret_hash = ?",
+        sql: "select id, revoked_at from devices where secret_hash = ?",
         args: [hash(deviceSecret)],
       });
       const id = rows[0]?.["id"];
-      return typeof id === "string" ? id : null;
+      return typeof id === "string"
+        ? { deviceId: id, revoked: rows[0]?.["revoked_at"] != null }
+        : null;
+    },
+
+    /** Every Device ever enrolled, revoked ones included, by receipt prefix. */
+    async list(): Promise<ListedDevice[]> {
+      const { rows } = await db.execute(
+        "select id, receipt_prefix, enrolled_at, revoked_at from devices order by receipt_prefix",
+      );
+      return rows.map((row) => {
+        const device = deviceRow.parse(row);
+        return {
+          deviceId: device.id,
+          receiptPrefix: device.receipt_prefix,
+          enrolledAt: new Date(device.enrolled_at),
+          revokedAt:
+            device.revoked_at === null ? null : new Date(device.revoked_at),
+        };
+      });
+    },
+
+    /**
+     * Revokes another Device: it gets no more tokens, and codes it issued stop
+     * enrolling. Revoking it again keeps the first time.
+     */
+    async revoke(deviceId: string, by: string): Promise<RevokeResult> {
+      if (deviceId === by)
+        return { ok: false, error: { kind: "RevokingThisDevice" } };
+      const { rows } = await db.execute({
+        sql: `update devices set revoked_at = coalesce(revoked_at, ?)
+              where id = ? returning revoked_at`,
+        args: [clock.now().getTime(), deviceId],
+      });
+      const revokedAt = rows[0]?.["revoked_at"];
+      if (revokedAt == null)
+        return { ok: false, error: { kind: "DeviceNotFound" } };
+      return { ok: true, revokedAt: new Date(Number(revokedAt)) };
     },
   };
 }

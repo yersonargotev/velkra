@@ -141,3 +141,19 @@ export async function issueEnrollmentCode(page: Page, receiptPrefix: string) {
 export async function installed(page: Page) {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
+
+/** Creates a User on the Users screen, as the Administrator does, and returns Home. */
+export async function createUser(
+  page: Page,
+  user: { name: string; role: "Vendedor" | "Administrador"; pin: string },
+) {
+  await page.getByRole("link", { name: "Usuarios" }).click();
+  await page.getByLabel("Nombre").fill(user.name);
+  await page.getByRole("button", { name: user.role }).click();
+  await page.getByLabel("PIN de 4 dígitos").fill(user.pin);
+  await page.getByRole("button", { name: "Crear usuario" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    `Usuario creado · ${user.name}`,
+  );
+  await page.getByRole("button", { name: "Volver" }).click();
+}

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 
 import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 import { cn } from "@velkra/ui/lib/utils";
@@ -56,6 +56,34 @@ export function SyncStatus() {
         </p>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Shows the app only while this Device is not revoked. A revoked Device says
+ * so for good: it neither syncs nor unlocks again.
+ */
+export function RevokedDeviceGate({ children }: { children: ReactNode }) {
+  const { state, pending } = useDeviceStatus();
+  if (state !== "revoked") return children;
+  return (
+    <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-2 px-8 text-center">
+      <h1 className="text-xl font-semibold">Este teléfono fue desvinculado</h1>
+      <p className="text-sm leading-[1.45] text-quiet">
+        Un Administrador lo desvinculó de la tienda, así que ya no sincroniza ni
+        se puede usar. Lo que envió antes se conserva.
+      </p>
+      {pending ? (
+        <p
+          role="note"
+          className="mt-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-[1.45] font-medium text-warn"
+        >
+          {pending === 1
+            ? "1 registro no alcanzó a enviarse y queda solo en este teléfono."
+            : `${pending} registros no alcanzaron a enviarse y quedan solo en este teléfono.`}
+        </p>
+      ) : null}
+    </main>
   );
 }
 

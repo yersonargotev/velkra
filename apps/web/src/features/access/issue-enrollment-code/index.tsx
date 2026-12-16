@@ -14,6 +14,7 @@ const MESSAGES: Record<IssueCodeError["kind"], string> = {
   ReceiptPrefixInvalid: "El prefijo es de una a tres letras, de la A a la Z.",
   ReceiptPrefixTaken: "Ese prefijo ya es de otro teléfono. Elige otro.",
   DeviceNotEnrolled: "Este teléfono ya no está vinculado.",
+  DeviceRevoked: "Este teléfono fue desvinculado.",
   Unreachable: "Sin conexión. Crear un código necesita internet.",
 };
 

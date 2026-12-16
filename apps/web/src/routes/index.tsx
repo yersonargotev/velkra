@@ -66,6 +66,10 @@ function HomeComponent() {
               <Icon name="users" size={22} />
               Usuarios
             </Link>
+            <Link to="/telefonos" className={tile}>
+              <Icon name="devices" size={22} />
+              Teléfonos
+            </Link>
           </>
         ) : null}
       </div>

@@ -7,7 +7,10 @@ import {
 } from "@tanstack/react-router";
 
 import { enrollment } from "../adapters/enrollment";
-import { OtherTabNotice } from "../features/access/device-status";
+import {
+  OtherTabNotice,
+  RevokedDeviceGate,
+} from "../features/access/device-status";
 import { SessionGate } from "../features/access/unlock-session";
 
 import "../index.css";
@@ -31,7 +34,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootComponent() {
-  // Every screen but enrollment needs an unlocked session too.
+  // Every screen but enrollment needs an unlocked session too, on a Device
+  // that is not revoked.
   const enrolling = useLocation({
     select: (location) => location.pathname === ENROLL_PATH,
   });
@@ -40,9 +44,11 @@ function RootComponent() {
       {enrolling ? (
         <Outlet />
       ) : (
-        <SessionGate>
-          <Outlet />
-        </SessionGate>
+        <RevokedDeviceGate>
+          <SessionGate>
+            <Outlet />
+          </SessionGate>
+        </RevokedDeviceGate>
       )}
       <OtherTabNotice />
     </div>

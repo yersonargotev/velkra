@@ -6,6 +6,7 @@ import { createApp } from "./app";
 import { openDeviceRegistry } from "./devices/open-registry";
 import { ENV } from "./env.server";
 import {
+  reusedTokens,
   tursoPlatformTokens,
   unauthenticatedTokens,
 } from "./sync/turso-tokens";
@@ -15,12 +16,15 @@ const { TURSO_ORGANIZATION, TURSO_DATABASE, TURSO_API_TOKEN } = ENV;
 
 function tokenIssuer() {
   if (TURSO_ORGANIZATION && TURSO_DATABASE && TURSO_API_TOKEN)
-    return tursoPlatformTokens(
-      {
-        organization: TURSO_ORGANIZATION,
-        database: TURSO_DATABASE,
-        apiToken: TURSO_API_TOKEN,
-      },
+    return reusedTokens(
+      tursoPlatformTokens(
+        {
+          organization: TURSO_ORGANIZATION,
+          database: TURSO_DATABASE,
+          apiToken: TURSO_API_TOKEN,
+        },
+        clock,
+      ),
       clock,
     );
   if (ENV.NODE_ENV === "production" && ENV.SYNC_URL)

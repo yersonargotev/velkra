@@ -45,6 +45,30 @@ export function tursoPlatformTokens(
   };
 }
 
+/** A token this close to expiring is not handed out again. */
+const REUSE_MARGIN_MS = 5 * 60_000;
+
+/**
+ * Hands out the last minted token until it nears expiry. Devices ask for a
+ * token on every sync, which is how a revoked Device learns it is revoked, so
+ * this keeps that from minting a token each time.
+ */
+export function reusedTokens(issuer: TokenIssuer, clock: Clock): TokenIssuer {
+  let last: Promise<{ token: string; expiresAt: Date }> | null = null;
+  return {
+    async issue() {
+      const current = await last?.catch(() => null);
+      if (
+        current &&
+        current.expiresAt.getTime() - clock.now().getTime() > REUSE_MARGIN_MS
+      )
+        return current;
+      last = issuer.issue();
+      return last;
+    },
+  };
+}
+
 /**
  * For a local sync server, which checks no tokens: Devices get an empty one.
  * Development only.

@@ -2,7 +2,12 @@ import type { EventStore, Ports } from "@velkra/core/events";
 import { type DeviceDatabase, openDeviceDatabase } from "@velkra/db/device";
 import { createEventStore } from "@velkra/db/event-store";
 
-import { enrollment, requestSyncToken } from "./enrollment";
+import {
+  enrollment,
+  markThisDeviceRevoked,
+  requestSyncToken,
+  type SyncToken,
+} from "./enrollment";
 
 /** How often an open app syncs, besides after each record and on reconnecting. */
 const SYNC_EVERY_MS = 30_000;
@@ -16,9 +21,16 @@ export type DeviceStatus = {
   /**
    * `local-only`: no sync server is configured, so records stay on this Device.
    * `offline`: the last attempt found no connection; `failed`: it failed otherwise.
+   * `revoked`: an Administrator revoked this Device; it never syncs again.
    */
   state:
-    "starting" | "local-only" | "syncing" | "synced" | "offline" | "failed";
+    | "starting"
+    | "local-only"
+    | "syncing"
+    | "synced"
+    | "offline"
+    | "failed"
+    | "revoked";
   /** Records on this Device not yet sent to the Store's database. */
   pending: number | null;
   /** When this Device last received the Store's records. */
@@ -35,7 +47,7 @@ export type DeviceStatus = {
 const changeListeners = new Set<() => void>();
 const statusListeners = new Set<() => void>();
 let status: DeviceStatus = {
-  state: "starting",
+  state: enrollment()?.revoked ? "revoked" : "starting",
   pending: null,
   lastSyncedAt: null,
   access: "open",
@@ -54,10 +66,33 @@ function announceChange() {
   for (const listener of changeListeners) listener();
 }
 
-let token: { token: string; expiresAt: Date } | null = null;
+let token: SyncToken | null = null;
+
+/**
+ * Asks the API for a token. The API refuses a revoked Device, so asking on
+ * every sync is how this Device learns it was revoked.
+ */
+async function renewToken() {
+  const result = await requestSyncToken();
+  if (result.ok) token = result.token;
+  return result;
+}
+
+/** Locks this Device out for good, as the API refused it. */
+function revoked() {
+  markThisDeviceRevoked();
+  setStatus({ state: "revoked" });
+}
+
 async function authToken() {
-  if (!token || token.expiresAt.getTime() - Date.now() < TOKEN_MARGIN_MS)
-    token = await requestSyncToken();
+  if (!token || token.expiresAt.getTime() - Date.now() < TOKEN_MARGIN_MS) {
+    const renewed = await renewToken();
+    if (!renewed.ok) {
+      if (renewed.error.kind === "DeviceRevoked") revoked();
+      throw new Error(`No sync token: ${renewed.error.kind}`);
+    }
+    return renewed.token.token;
+  }
   return token.token;
 }
 
@@ -135,8 +170,19 @@ async function syncNow(): Promise<void> {
   }
   syncing = (async () => {
     const { database, syncs } = await device();
-    if (!syncs) return;
+    if (!syncs || status.state === "revoked") return;
     setStatus({ state: "syncing" });
+    const renewed = await renewToken();
+    if (!renewed.ok && renewed.error.kind === "DeviceRevoked") {
+      // What this Device recorded before learning it was revoked still goes
+      // out while its last token lasts; it receives nothing more.
+      await database.client
+        .push()
+        .catch((error: unknown) => console.warn("Last push failed", error));
+      await refreshStats(database).catch(() => undefined);
+      revoked();
+      return;
+    }
     try {
       await database.client.push();
       if (await database.client.pull()) announceChange();
