@@ -15,6 +15,7 @@ import { reviewListCollection } from "../../../adapters/review-list-collection";
 import { currentActor } from "../../../adapters/session";
 import { usersCollection } from "../../../adapters/users-collection";
 import { ReferencePriceForm } from "../../catalog/set-reference-price";
+import { DiscountLimit } from "../../sales/discount-limit";
 import { StockCountReview } from "../../stock/review-stock-count";
 import { kindLabel } from "../activity-history/kinds";
 import { ExpenseThreshold } from "../expense-threshold";
@@ -178,6 +179,7 @@ export function ReviewList({
           </output>
         ) : null}
         <ExpenseThreshold />
+        <DiscountLimit />
 
         <section aria-labelledby="pending-title">
           <h2

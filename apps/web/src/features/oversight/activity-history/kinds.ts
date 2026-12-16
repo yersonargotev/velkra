@@ -33,6 +33,7 @@ const KINDS: Record<string, string> = {
   StockCountLineDiscarded: "Ajuste de conteo descartado",
   StockAdjusted: "Stock ajustado",
   SaleRecorded: "Venta registrada",
+  DiscountLimitSet: "Tope de descuento fijado",
   FiscalDocumentReferenceAdded: "Documento fiscal anotado",
   RegisterDeviceDesignated: "Teléfono de caja elegido",
   DailyCloseConfirmed: "Cierre del día confirmado",

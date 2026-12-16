@@ -23,6 +23,7 @@ import {
   draftDiscounts,
   type DraftLine,
   draftTotal,
+  formatPercent,
   linePrice,
   unitCount,
   unitsLabel,
@@ -32,9 +33,11 @@ import {
 /** How many search results show at once; typing narrows the rest. */
 const HITS = 6;
 
-const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
+const badge =
+  "inline-flex items-center gap-1 rounded-full px-2 text-[11px] leading-5 font-semibold";
 
-const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+/** Whether a line's Discount needs an Administrator's Authorization, and has it. */
+type LineAuthorization = "none" | "needed" | "granted";
 
 /** Brand, reference, and color, as one line. */
 function identityLine(product: Product) {
@@ -47,17 +50,25 @@ function identityLine(product: Product) {
 /**
  * Step 1 of a Sale: the User adds Sale Lines by search, sets each quantity
  * and the unit price agreed with the Customer, and sees each Discount as a
- * percentage of the Reference Price. Each unit of a Serialized Product takes
- * its serial, typed or chosen from those in Stock; a serial typed in the
- * search finds its Product. Stock is shown, never enforced.
+ * percentage of the Reference Price, marked when a Seller's goes beyond the
+ * Discount Limit. Each unit of a Serialized Product takes its serial, typed
+ * or chosen from those in Stock; a serial typed in the search finds its
+ * Product. Stock is shown, never enforced.
  */
 export function ProductsStep({
   lines,
+  beyondLimit,
+  authorized,
   error,
   onLines,
   onCharge,
 }: {
   lines: DraftLine[];
+  /** The Discount Limit, as a percentage. */
+  /** The Products of the lines that need an Authorization. */
+  beyondLimit: ReadonlySet<string>;
+  /** Whether the Administrator authorized them. */
+  authorized: boolean;
   error: string | null;
   onLines: (lines: DraftLine[]) => void;
   onCharge: () => void;
@@ -85,6 +96,12 @@ export function ProductsStep({
   const hits = query.trim() ? search(query).slice(0, HITS) : [];
   const total = draftTotal(lines);
   const discounts = draftDiscounts(lines);
+  const authorizationOf = (line: DraftLine): LineAuthorization =>
+    !beyondLimit.has(line.productId)
+      ? "none"
+      : authorized
+        ? "granted"
+        : "needed";
 
   /** Adds a unit, with the serial found by the search if there is one. */
   function add(product: Product, referencePrice: number, serial?: string) {
@@ -182,6 +199,7 @@ export function ProductsStep({
                 <Line
                   key={line.productId}
                   line={line}
+                  authorization={authorizationOf(line)}
                   quantity={quantities.get(line.productId)}
                   inStock={inStock.get(line.productId) ?? []}
                   onChange={(next) => change(index, next)}
@@ -301,12 +319,14 @@ function Hit({
  */
 function Line({
   line,
+  authorization,
   quantity,
   inStock,
   onChange,
   onRemove,
 }: {
   line: DraftLine;
+  authorization: LineAuthorization;
   quantity: number | null | undefined;
   /** The Product's known serials in Stock. */
   inStock: string[];
@@ -376,13 +396,23 @@ function Line({
           Referencia {formatPesos(line.referencePrice)}
           {line.quantity > 1 ? " c/u" : ""}
         </span>
-        {off > 0 ? (
+        {off > 0 && authorization === "needed" ? (
           <span className={`${badge} bg-warn-soft text-warn`}>
-            Descuento {percent.format(off)} %
+            <Icon name="shield" size={14} />
+            Descuento {formatPercent(off)} % · pide Autorización
+          </span>
+        ) : off > 0 && authorization === "granted" ? (
+          <span className={`${badge} bg-ok-soft text-ok`}>
+            <Icon name="shield" size={14} />
+            Descuento {formatPercent(off)} % · autorizado
+          </span>
+        ) : off > 0 ? (
+          <span className={`${badge} bg-sunk text-quiet`}>
+            Descuento {formatPercent(off)} %
           </span>
         ) : off < 0 ? (
           <span className={`${badge} bg-sunk text-quiet`}>
-            {percent.format(-off)} % sobre la referencia
+            {formatPercent(-off)} % sobre la referencia
           </span>
         ) : null}
         <span className="ml-auto">

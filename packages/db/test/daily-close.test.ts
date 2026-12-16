@@ -245,7 +245,8 @@ describe("the open Daily Close", () => {
       { method: "cash", amount: 400_000 },
       { method: nequi, amount: 500_000 },
     ]);
-    await sellSofa(s, beto, 850_000, [{ method: "cash", amount: 850_000 }]);
+    // Her own Discount needs no Authorization.
+    await sellSofa(s, marta, 850_000, [{ method: "cash", amount: 850_000 }]);
     await recordExpense(a.ports, beto, taxi);
     await recordExpense(a.ports, beto, {
       ...taxi,
