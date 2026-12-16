@@ -10,6 +10,9 @@ async function createProduct(page: Page, name: string) {
   await page.getByRole("button", { name: "Nuevo producto" }).click();
   await page.getByLabel("Nombre").fill(name);
   await page.getByRole("button", { name: "Guardar producto" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    `Producto creado · ${name}`,
+  );
   await page.getByRole("button", { name: "Volver" }).click();
 }
 
