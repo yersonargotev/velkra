@@ -4,8 +4,20 @@
  * Supplier Payments and Supplier Advances that pay Payables down. So far:
  * Suppliers; Purchases the Administrator records with their costs; Sellers'
  * receipts without costs, pending until she completes them; and her
- * Supplier Payments, from the Register or outside it, and Supplier Advances.
+ * Supplier Payments, from the Register or outside it, and Supplier Advances;
+ * Supplier Returns; and voids of Purchases recorded by mistake.
  */
+export {
+  type ReadStock,
+  recordSupplierReturn,
+  type RecordSupplierReturnError,
+  type StockOnHand,
+  type SupplierReturnInput,
+  type SupplierReturnOutcome,
+  unitsNotReturned,
+  voidPurchase,
+  type VoidPurchaseError,
+} from "./corrections";
 export {
   applySupplierAdvance,
   type ApplySupplierAdvanceError,
@@ -14,6 +26,7 @@ export {
   listSupplierPayments,
   type Payable,
   type PayablePayment,
+  type PayableReturn,
   recordSupplierPayment,
   type RecordSupplierPaymentError,
   type SupplierAdvance,
@@ -35,15 +48,21 @@ export {
   type Purchase,
   PURCHASE_COSTS_COMPLETED,
   PURCHASE_RECORDED,
+  PURCHASE_VOIDED,
+  type PurchaseVoid,
   type PurchaseInput,
   type PurchaseLine,
   type PurchaseLineInput,
   type PurchaseWithoutCostsInput,
   type PurchaseWithoutCostsLineInput,
   receivedUnits,
+  removedUnits,
   recordPurchase,
   type RecordPurchaseError,
   recordPurchaseWithoutCosts,
+  SUPPLIER_RETURN_RECORDED,
+  type SupplierReturn,
+  type UnitsOut,
 } from "./purchases";
 export {
   editSupplier,

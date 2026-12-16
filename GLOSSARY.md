@@ -127,7 +127,7 @@ The Administrator's view of who recorded, corrected, or authorized each record, 
 _Avoid_: Log, audit table
 
 **Review List**:
-The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Four items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, a Product with negative Stock once a count or a Stock Adjustment raises it, and a Purchase pending costs once she completes its costs.
+The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Four items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, a Product with negative Stock once a count or a Stock Adjustment raises it, and a Purchase pending costs once she completes its costs or voids it.
 _Avoid_: Inbox, approvals queue
 
 ### Stock and money
@@ -243,7 +243,7 @@ A Payable brought into the Opening State with its Supplier, balance, and due dat
 _Avoid_: Historical Purchase
 
 **Purchase**:
-Products received from a Supplier in one delivery, recorded when they physically arrive, adding to Stock at once and preserving each unit cost, payments, and any remaining Payable. A Seller may record the products and quantities alone, leaving the Purchase pending costs until the Administrator completes it.
+Products received from a Supplier in one delivery, recorded when they physically arrive, adding to Stock at once and preserving each unit cost, payments, and any remaining Payable. A Seller may record the products and quantities alone, leaving the Purchase pending costs until the Administrator completes it. A Purchase recorded by mistake is voided with a reason and recorded again; it stays listed.
 _Avoid_: Purchase order, Stock entry, expense
 
 **Supplier Advance**:

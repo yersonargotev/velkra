@@ -259,7 +259,7 @@ export async function reviewList({
     if (product.referencePrice === null)
       flag(product.id, { reason: "ProductWithoutReferencePrice" });
   for (const purchase of purchases)
-    if (purchase.pendingCosts)
+    if (purchase.pendingCosts && !purchase.voided)
       flag(purchase.id, { reason: "PurchasePendingCosts" });
   for (const count of counts) {
     const adjustments = proposedLines(count).length;
