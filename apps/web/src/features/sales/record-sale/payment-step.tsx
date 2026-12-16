@@ -201,7 +201,7 @@ export function PaymentStep({
           </button>
         ) : null}
 
-        {cash ? (
+        {cash && cash.amount > 0 ? (
           <section
             aria-label="Efectivo"
             className="rounded-xl bg-surface p-3 shadow-[0_0_0_1px_var(--color-line)]"
