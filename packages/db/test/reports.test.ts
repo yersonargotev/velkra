@@ -25,7 +25,11 @@ import {
   periodReport,
   presetPeriod,
 } from "@velkra/core/reports";
-import { recordSale, type SaleLineInput } from "@velkra/core/sales";
+import {
+  recordSale,
+  reverseSale,
+  type SaleLineInput,
+} from "@velkra/core/sales";
 
 import {
   administrator,
@@ -253,6 +257,62 @@ describe("the Sales report", () => {
       ["2026-10", 0],
       ["2026-11", 200_000],
       ["2026-12", 150_000],
+    ]);
+  });
+});
+
+describe("Sale Reversals", () => {
+  test("take the lines they undo out of Sales and Estimated Margin, on the Sale's date", async () => {
+    const s = await store();
+    s.at("2026-12-10 09:00");
+    await s.buy(s.blender, 4, 120_000);
+    await s.buy(s.fridge, 1, 1_000_000);
+    s.at("2026-12-10 10:00");
+    const partly = await s.sell(
+      { productId: s.blender, quantity: 1, unitPrice: 180_000 },
+      { productId: s.fridge, quantity: 1, unitPrice: 1_500_000 },
+    );
+    const whole = await s.sell({
+      productId: s.blender,
+      quantity: 1,
+      unitPrice: 200_000,
+    });
+    // Reversed the next day: the lines leave the 10th, not the 11th.
+    s.at("2026-12-11 09:00");
+    for (const [saleId, line] of [
+      [partly, 1],
+      [whole, 0],
+    ] as const) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each reversal reads the one before
+      const reversed = await reverseSale(s.ports, administrator, {
+        saleId,
+        reason: "Devolución",
+        lines: [{ line, restock: true }],
+      });
+      if (!reversed.ok) throw new Error(`Not reversed: ${reversed.error.kind}`);
+    }
+
+    const report = await reportOf(s, "2026-12-10", "2026-12-11");
+
+    expect(report.sales).toEqual({
+      total: 180_000,
+      count: 1,
+      discounts: 20_000,
+    });
+    expect(report.margin).toEqual({
+      figure: {
+        amount: 60_000,
+        percent: (60_000 * 100) / 180_000,
+        revenue: 180_000,
+      },
+      excludedSales: 0,
+    });
+    expect(report.buckets.map(({ key, sales }) => [key, sales.count])).toEqual([
+      ["2026-12-10", 1],
+      ["2026-12-11", 0],
+    ]);
+    expect(report.products.map(({ name, units }) => [name, units])).toEqual([
+      ["Licuadora Oster", 1],
     ]);
   });
 });

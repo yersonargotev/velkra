@@ -14,7 +14,7 @@ import { listProducts } from "../catalog";
 import type { Actor, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { listSupplierPayments } from "../purchasing";
-import { listSales, type SaleLine } from "../sales";
+import { listSales, type SaleLine, standingLines } from "../sales";
 
 /** Bogota dates, both included, as `2026-12-15`. */
 export type Period = { from: string; to: string };
@@ -146,7 +146,9 @@ export function presetPeriod(preset: PeriodPreset, now: Date): Period {
 
 /**
  * The Administrator's report over a period of Bogota dates. A Sale counts
- * on its Bogota date; a Sale from a Layaway counts when it was converted.
+ * on its Bogota date; a Sale from a Layaway counts when it was converted. A
+ * Sale Reversal takes the lines it undid out of their Sale, on that Sale's
+ * date.
  */
 export async function periodReport(
   ports: Pick<Ports, "events">,
@@ -187,7 +189,8 @@ export async function periodReport(
   let excludedSales = 0;
   for (const sale of sales) {
     if (!within(sale.recordedAt)) continue;
-    const lines = sale.lines;
+    // Lines a Sale Reversal undid never sold; a Sale undone whole is no Sale.
+    const lines = standingLines(sale);
     if (lines.length === 0) continue;
     const costed = lines.every((line) => line.productCost !== null);
     if (!costed) excludedSales += 1;

@@ -1,6 +1,6 @@
 # Reports
 
-The Administrator's `Reportes` screen reports a period of Bogota dates from the Business Events the Device holds, offline too: Sales (total, count, Discounts), Estimated Margin in value and percentage per day or month, per Product and per Category, Expenses by category, and Cash Movements by kind. Each report has a TanStack chart and a TanStack table that fit a phone. Sales with an unknown Product Cost stay in Sales but out of Estimated Margin, and their count is shown. Voided Expenses and Cash Movements count for nothing. Sellers never see it.
+The Administrator's `Reportes` screen reports a period of Bogota dates from the Business Events the Device holds, offline too: Sales (total, count, Discounts), Estimated Margin in value and percentage per day or month, per Product and per Category, Expenses by category, and Cash Movements by kind. Each report has a TanStack chart and a TanStack table that fit a phone. A Sale Reversal takes the lines it undid out of every figure, on the Sale's own date. Sales with an unknown Product Cost stay in Sales but out of Estimated Margin, and their count is shown. Voided Expenses and Cash Movements count for nothing. Sellers never see it.
 
 ## Sub-features
 
@@ -33,6 +33,7 @@ Preconditions:
 - **Expenses and Cash Movements.** `Gastos por categoría` reads `Total $ 12.000` and `Gastos 1` (the voided one left out); `Movimientos de caja por tipo` lists `Gastos` `Sale` `$ 12.000` and `Retiro de la dueña` `Sale` `$ 50.000`.
 - **Charts.** Each section shows an `img` named after its chart (`Ventas por día`, `Margen estimado por día`, `Ventas por producto`, …) that fits the phone's width without sideways scrolling of the page; tapping a bar shows its amount.
 - **Period.** Select `Otras fechas` and fill `Hasta` with yesterday's Bogota date: the error line appears and the reports hide. Fill `Desde` with a date two months back and `Hasta` with today: the charts and tables go month by month. Select `Mes anterior`: `No hay ventas en este periodo.`
+- **Reversal.** Reverse the Licuadora's Sale as in [Reverse a Sale](./reverse-sale.md) and reopen `Reportes`: `Total $ 1.500.000`, `Ventas 1`, `Descuentos $ 0`, and `Margen` `—` with `1 venta con costo desconocido no se incluye.`
 - **Offline.** Go offline as in [Offline app](./offline-app.md) and `reload`, then open `Reportes` again: the same figures.
 - **Seller.** Switch to Beto: Home has no `Reportes` tile, and `goto $VELKRA_APP_URL/reportes` lands on Home.
 - **Proof.** Snapshot and screenshot each section, the period error, the month-by-month view, the offline reload, and the Seller's Home.
