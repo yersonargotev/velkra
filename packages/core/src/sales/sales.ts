@@ -27,7 +27,15 @@ import { listCustomers } from "../customers";
 import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
+import { listPurchases } from "../purchasing";
 import { beyondDiscountLimit, discountLimit } from "./discount-limit";
+import {
+  isStoredCost,
+  lineCost,
+  productCosts,
+  purchaseCosts,
+  type StoredCost,
+} from "./product-cost";
 
 export const SALE_RECORDED = "SaleRecorded";
 export const FISCAL_DOCUMENT_REFERENCE_ADDED = "FiscalDocumentReferenceAdded";
@@ -74,6 +82,11 @@ export type SaleLine = {
   serials: string[];
   /** Whether its units left Stock at Sale time but stay at the Store until delivered. */
   pendingDelivery: boolean;
+  /**
+   * What its units cost the Store together, fixed at Sale time; null while
+   * any unit's cost is unknown. Administrator-only.
+   */
+  productCost: Pesos | null;
 };
 
 export type SalePayment = {
@@ -150,6 +163,8 @@ type SaleLinePayload = {
   serials: string[];
   /** Absent on Sales recorded before Pending Deliveries existed. */
   pendingDelivery?: boolean;
+  /** Absent on Sales recorded before Product Cost was fixed on them. */
+  cost?: StoredCost;
 };
 type SalePaymentPayload = {
   method: PaymentMethod;
@@ -228,10 +243,11 @@ export async function recordSale(
     )
   )
     return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
-  const [products, accounts, sales] = await Promise.all([
+  const [products, accounts, sales, purchases] = await Promise.all([
     listProducts(ports),
     accountsById(ports),
     ports.events.ofType(SALE_RECORDED),
+    listPurchases(ports),
   ]);
   const byId = new Map(products.map((p) => [p.id, p]));
   const sold = new Set(
@@ -240,6 +256,15 @@ export async function recordSale(
         line.serials.map((serial) => unitKey(line.productId, serial)),
       ),
     ),
+  );
+  // Each line's Product Cost is fixed as the Sale is recorded.
+  const costOf = productCosts(
+    purchases,
+    sales.map((event) => ({
+      at: event.deviceTime,
+      id: event.id,
+      lines: saleRecorded(event).lines,
+    })),
   );
   const inSale = new Set<string>();
   const saleLines: SaleLinePayload[] = [];
@@ -272,6 +297,7 @@ export async function recordSale(
       unitPrice,
       serials,
       pendingDelivery: line.pendingDelivery === true,
+      cost: costOf({ productId, quantity, serials }),
     });
   }
   const customerId = input.customerId ?? null;
@@ -342,7 +368,10 @@ export async function recordSale(
     deviceTime: ports.clock.now(),
     authorization: approved.authorization,
   });
-  return { ok: true, sale: toSale(event, accounts, null) };
+  return {
+    ok: true,
+    sale: toSale(event, accounts, null, purchaseCosts(purchases)),
+  };
 }
 
 /**
@@ -388,9 +417,13 @@ export async function addFiscalDocumentReference(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
+  const [accounts, purchases] = await Promise.all([
+    accountsById(ports),
+    listPurchases(ports),
+  ]);
   return {
     ok: true,
-    sale: toSale(sale, await accountsById(ports), reference),
+    sale: toSale(sale, accounts, reference, purchaseCosts(purchases)),
   };
 }
 
@@ -429,13 +462,15 @@ async function discountAuthorization(
 
 /** Every Sale, oldest first, naming its Transfer Accounts as they are named now. */
 export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
-  const [events, accounts, references] = await Promise.all([
+  const [events, accounts, references, purchases] = await Promise.all([
     ports.events.ofType(SALE_RECORDED),
     accountsById(ports),
     fiscalDocumentReferences(ports),
+    listPurchases(ports),
   ]);
+  const costs = purchaseCosts(purchases);
   return events.map((event) =>
-    toSale(event, accounts, references.get(event.id) ?? null),
+    toSale(event, accounts, references.get(event.id) ?? null, costs),
   );
 }
 
@@ -542,12 +577,16 @@ function toSale(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
+  costs: ReturnType<typeof purchaseCosts>,
 ): Sale {
   const { customerId, lines, payments, receiptSeq } = saleRecorded(event);
   return {
     id: event.id,
     customerId,
-    lines,
+    lines: lines.map(({ cost, ...line }) => ({
+      ...line,
+      productCost: lineCost(cost, line.productId, costs),
+    })),
     payments: payments.map((payment) => ({
       method: namedMethod(payment.method, accounts, event.id),
       amount: payment.amount,
@@ -576,7 +615,8 @@ function isLine(value: unknown): value is StoredLine {
     isPesos(value.unitPrice) &&
     isStoredSerials(value.serials) &&
     (value.pendingDelivery === undefined ||
-      typeof value.pendingDelivery === "boolean")
+      typeof value.pendingDelivery === "boolean") &&
+    (value.cost === undefined || isStoredCost(value.cost))
   );
 }
 
@@ -593,7 +633,7 @@ function isPayment(value: unknown): value is SalePaymentPayload {
 /** A Sale's Business Event as read, older payloads filled in. */
 type StoredSale = {
   customerId: string | null;
-  lines: SaleLine[];
+  lines: (Omit<SaleLine, "productCost"> & { cost: StoredCost | null })[];
   payments: SalePaymentPayload[];
   receiptSeq: number;
 };
@@ -621,6 +661,7 @@ function saleRecorded(event: BusinessEvent): StoredSale {
           unitPrice,
           serials,
           pendingDelivery,
+          cost,
         }) => ({
           productId,
           quantity,
@@ -628,6 +669,7 @@ function saleRecorded(event: BusinessEvent): StoredSale {
           unitPrice,
           serials: serials ?? [],
           pendingDelivery: pendingDelivery === true,
+          cost: cost ?? null,
         }),
       ),
       payments: payload.payments.map(({ method, amount, evidencePhotoId }) => ({
