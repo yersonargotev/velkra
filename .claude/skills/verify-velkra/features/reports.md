@@ -1,6 +1,6 @@
 # Reports
 
-The Administrator's `Reportes` screen reports a period of Bogota dates from the Business Events the Device holds, offline too: Sales (total, count, Discounts), Estimated Margin in value and percentage per day or month, per Product and per Category, Expenses by category, and Cash Movements by kind. Each report has a TanStack chart and a TanStack table that fit a phone. A Sale Reversal takes the lines it undid out of every figure, on the Sale's own date. Sales with an unknown Product Cost stay in Sales but out of Estimated Margin, and their count is shown. Voided Expenses and Cash Movements count for nothing. Sellers never see it.
+The Administrator's `Reportes` screen reports a period of Bogota dates from the Business Events the Device holds, offline too: Sales (total, count, Discounts), Estimated Margin in value and percentage per day or month, per Product and per Category, Expenses by category, and Cash Movements by kind. Each report has a TanStack chart and a TanStack table that fit a phone. A Sale Reversal takes the lines it undid out of every figure, on the Sale's own date; a Product Change does too, and its new product counts on its own date, adding no Sale to the count. Sales with an unknown Product Cost stay in Sales but out of Estimated Margin, and their count is shown. Voided and reversed Expenses and Cash Movements count for nothing. Sellers never see it.
 
 ## Sub-features
 

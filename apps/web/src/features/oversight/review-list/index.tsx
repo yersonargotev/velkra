@@ -113,6 +113,9 @@ function flagDetail<R extends ReviewFlag["reason"]>(
 
 function summary(item: ReviewItem, supplierName: string | undefined) {
   const { expense, layaway, product, purchase, record, stockCount } = item;
+  // A Product Change's Refund is owed by the Sale it changed.
+  if (item.flag.reason === "RefundPending" && record.type === "SaleRecorded")
+    return "Cambio de producto";
   if (layaway)
     return layaway.cancelled
       ? "Separado cancelado · se devuelve lo abonado"

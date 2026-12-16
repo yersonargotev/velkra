@@ -54,9 +54,11 @@ export function LayawaySummary({
         </div>
         <LayawayStateBadge state={state} />
       </div>
-      <p className="text-[13px] text-quiet">
-        Precio guardado hasta {formatCalendarDate(layaway.holdUntil)}
-      </p>
+      {state === "cancelled" ? null : (
+        <p className="text-[13px] text-quiet">
+          Precio guardado hasta {formatCalendarDate(layaway.holdUntil)}
+        </p>
+      )}
       <progress
         aria-label="Abonado"
         max={100}

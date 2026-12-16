@@ -53,7 +53,7 @@ _Avoid_: Store credit, return
 ### Layaways
 
 **Layaway**:
-An agreement locally called a "separado" that holds agreed prices for one or more products for a set period while the Customer pays Installments; it reserves no Stock, and the products are received only after full payment, when it converts into a Sale its Installments paid and is Completed. Money paid beyond its total, as a Product Change to a cheaper product leaves, is a pending Refund.
+An agreement locally called a "separado" that holds agreed prices for one or more products for a set period while the Customer pays Installments; it reserves no Stock, and the products are received only after full payment, when it converts into a Sale its Installments paid and is Completed. Money paid beyond its total, as a Product Change to a cheaper product leaves, is a pending Refund. Only the Administrator cancels a Layaway, owing back everything paid as a pending Refund.
 _Avoid_: Credit Sale, reservation, installment sale
 
 **Layaway Line**:
@@ -173,7 +173,7 @@ A Store-managed bank or digital-wallet account that receives or sends transfers,
 _Avoid_: Bank, Nequi, payment account
 
 **Cash Movement**:
-Money entering or leaving the Register in cash or through a Transfer Account for a reason other than a Sale, an Installment, or a Refund.
+Money entering or leaving the Register in cash or through a Transfer Account for a reason other than a Sale, an Installment, or a Refund. Once a confirmed Daily Close covers one, it is not voided: the Administrator reverses it, and the reversal counts in the next Daily Close.
 _Avoid_: Accounting entry, transaction
 
 **Expense**:

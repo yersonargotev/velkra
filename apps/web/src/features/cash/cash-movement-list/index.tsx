@@ -44,10 +44,12 @@ export function CashMovementList({ closed = false }: { closed?: boolean }) {
     ...expenses.map((expense) => ({ at: expense.recordedAt, expense })),
     ...movements.map((movement) => ({ at: movement.recordedAt, movement })),
   ]
+    // Until the open close is read, no record is known to be open or closed.
     .filter(
       (item) =>
+        openReady &&
         open.has("expense" in item ? item.expense.id : item.movement.id) !==
-        closed,
+          closed,
     )
     .toSorted((a, b) => b.at.getTime() - a.at.getTime());
 
