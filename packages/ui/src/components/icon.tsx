@@ -27,6 +27,7 @@ const PATHS = {
   x: "M18 6L6 18M6 6l12 12",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   cart: "M3 4h2l3 12h11l2-8H7M9 20h.01M18 20h.01",
+  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
 } as const;
 
 /** A decorative stroke icon from the Variant A prototype. */

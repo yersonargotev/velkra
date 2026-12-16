@@ -2,6 +2,7 @@ import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
 import {
+  discountPercent,
   recordSale,
   type RecordSaleError,
   type Sale,
@@ -10,17 +11,22 @@ import { Icon } from "@velkra/ui/components/icon";
 import { formatPesos } from "@velkra/ui/lib/format";
 
 import { devicePorts } from "../../../adapters/device-ports";
-import { currentActor } from "../../../adapters/session";
+import { discountLimitCollection } from "../../../adapters/discount-limit-collection";
+import { currentActor, useSession } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
+import { type Approval, AuthorizationSheet } from "../../access/authorize";
 import {
   balanceProblem,
   CASH,
   cashPayment,
   type Draft,
   draftDiscounts,
+  type DraftLine,
   draftTotal,
   emptyDraft,
+  formatPercent,
   linePrice,
+  linesBeyondLimit,
   paymentProblem,
   saleInput,
   startingPayments,
@@ -40,6 +46,8 @@ const MESSAGES: Record<
   ProductNotFound: "Un producto de la venta no existe en este teléfono.",
   ReferencePriceMissing:
     "Un producto no tiene precio de referencia: el Administrador debe fijarlo.",
+  DiscountBeyondLimit:
+    "Un descuento supera el tope: vuelve a productos y pide Autorización.",
   NoPayments: "Falta la forma de pago.",
   PaymentNotPositivePesos: "Cada forma de pago necesita un monto.",
   PaymentMethodRepeated: "Cada forma de pago va una sola vez.",
@@ -65,14 +73,24 @@ const STEPS = {
   confirmed: "Paso 3 de 3 · Confirmada",
 };
 
+/** Usual reasons for a Discount beyond the Discount Limit. */
+const DISCOUNT_REASONS = [
+  "Cliente frecuente",
+  "Producto con detalle",
+  "Pago de contado",
+  "Igualar precio",
+];
+
 const headerButton =
   "inline-flex size-11 items-center justify-center rounded-xl text-ink";
 
 /**
  * A Sale with the Variant A assistant: Sale Lines by search at agreed unit
  * prices, then payment in cash and any Transfer Accounts, confirmed only
- * when the payments exactly equal the total. Until then it is a draft that
- * records nothing; once confirmed, the next Sale is one tap away.
+ * when the payments exactly equal the total. A Seller's lines beyond the
+ * Discount Limit go to payment only once an Administrator authorizes them in
+ * person. Until then it is a draft that records nothing; once confirmed, the
+ * next Sale is one tap away.
  */
 export function RecordSale({
   onHome,
@@ -95,6 +113,14 @@ export function RecordSale({
   const [error, setError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [authorizing, setAuthorizing] = useState(false);
+  const { data: limits } = useLiveQuery((q) =>
+    q.from({ limit: discountLimitCollection }),
+  );
+  const limit = limits[0]?.percent ?? 0;
+  // The Administrator's own Discounts need no Authorization.
+  const isSeller = useSession()?.actor.role === "seller";
+  const beyondLimit = isSeller ? linesBeyondLimit(draft.lines, limit) : [];
   const total = draftTotal(draft.lines);
   const discounts = draftDiscounts(draft.lines);
   const summary = `${unitsLabel(unitCount(draft.lines))}${discounts ? ` · descuentos ${formatPesos(discounts)}` : ""}`;
@@ -113,8 +139,21 @@ export function RecordSale({
       setError(MESSAGES.PriceNotPositivePesos);
       return;
     }
-    update({ ...draft, payments: startingPayments(draft.payments, total) });
+    if (beyondLimit.length > 0 && !draft.authorization) {
+      setAuthorizing(true);
+      return;
+    }
+    toPayment(draft);
+  }
+
+  function toPayment(next: Draft) {
+    update({ ...next, payments: startingPayments(next.payments, total) });
     setStep({ name: "payment" });
+  }
+
+  function authorized(approval: Approval) {
+    setAuthorizing(false);
+    toPayment({ ...draft, authorization: approval });
   }
 
   async function confirm() {
@@ -124,9 +163,12 @@ export function RecordSale({
       return;
     }
     setSaving(true);
+    const actor = currentActor();
     const result = await recordSale(
       devicePorts,
-      currentActor(),
+      draft.authorization
+        ? { ...actor, authorization: draft.authorization.authorization }
+        : actor,
       saleInput(draft),
     );
     setSaving(false);
@@ -229,11 +271,34 @@ export function RecordSale({
         </section>
       ) : null}
 
+      {authorizing ? (
+        <AuthorizationSheet
+          title={
+            limit === 0
+              ? "Este descuento pide Autorización"
+              : `Este descuento supera el tope del ${limit} %`
+          }
+          reasons={DISCOUNT_REASONS}
+          cancelLabel="Volver a la venta"
+          onAuthorized={authorized}
+          onCancel={() => setAuthorizing(false)}
+        >
+          <ul className="flex flex-col gap-1.5">
+            {beyondLimit.map((line) => (
+              <BeyondLimit key={line.productId} line={line} />
+            ))}
+          </ul>
+        </AuthorizationSheet>
+      ) : null}
+
       {step.name === "products" ? (
         <ProductsStep
           lines={draft.lines}
+          limit={limit}
+          authorized={draft.authorization !== null}
           error={error}
-          onLines={(lines) => update({ ...draft, lines })}
+          // Changed lines need a new Authorization.
+          onLines={(lines) => update({ ...draft, lines, authorization: null })}
           onCharge={charge}
         />
       ) : step.name === "payment" ? (
@@ -257,6 +322,24 @@ export function RecordSale({
         />
       )}
     </div>
+  );
+}
+
+/** A line beyond the Discount Limit: its Reference Price, agreed price, and Discount. */
+function BeyondLimit({ line }: { line: DraftLine }) {
+  const price = linePrice(line);
+  return (
+    <li className="flex items-center gap-3 rounded-xl bg-sunk px-3 py-2">
+      <span className="min-w-0 flex-1">
+        <strong className="block truncate text-sm">{line.name}</strong>
+        <span className="block text-xs text-quiet">
+          <s>{formatPesos(line.referencePrice)}</s> → {formatPesos(price)}
+        </span>
+      </span>
+      <span className="rounded-full bg-warn-soft px-2 text-[12px] leading-5 font-semibold text-warn">
+        −{formatPercent(discountPercent(line.referencePrice, price))} %
+      </span>
+    </li>
   );
 }
 

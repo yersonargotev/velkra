@@ -1,6 +1,7 @@
 /**
  * Access: Devices, their enrollment and revocation, Users with their roles and
- * personal PINs, their removal, and the sessions Users unlock on a Device.
+ * personal PINs, their removal, the sessions Users unlock on a Device, and the
+ * Authorizations an Administrator grants in person inside them.
  */
 export {
   listRevokedDevices,
@@ -10,6 +11,8 @@ export {
 } from "./devices";
 export { PIN_LENGTH } from "./pin";
 export {
+  authorize,
+  type AuthorizeError,
   changePin,
   type ChangePinError,
   createFirstAdministrator,

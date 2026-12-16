@@ -1,5 +1,11 @@
-import { type SaleInput, saleTotal } from "@velkra/core/sales";
+import {
+  beyondDiscountLimit,
+  type SaleInput,
+  saleTotal,
+} from "@velkra/core/sales";
 import { formatPesos } from "@velkra/ui/lib/format";
+
+import type { Approval } from "../../access/authorize";
 
 /** A payment method in the draft: cash, or a Transfer Account's id. */
 export const CASH = "cash";
@@ -25,9 +31,23 @@ export type Draft = {
   payments: DraftPayment[];
   /** The cash the Customer hands over, as digits; only to show the change. */
   received: string;
+  /** The Administrator's approval of the lines beyond the Discount Limit, until they change. */
+  authorization: Approval | null;
 };
 
-export const emptyDraft: Draft = { lines: [], payments: [], received: "" };
+export const emptyDraft: Draft = {
+  lines: [],
+  payments: [],
+  received: "",
+  authorization: null,
+};
+
+const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
+/** A percentage as shown, as "6,7". */
+export function formatPercent(value: number) {
+  return percent.format(value);
+}
 
 export function linePrice(line: DraftLine) {
   return Number(line.unitPrice || 0);
@@ -40,6 +60,15 @@ export function draftTotal(lines: DraftLine[]) {
       quantity: line.quantity,
       unitPrice: linePrice(line),
     })),
+  );
+}
+
+/** The lines whose Discount goes beyond the Discount Limit. */
+export function linesBeyondLimit(lines: DraftLine[], limit: number) {
+  return lines.filter(
+    (line) =>
+      linePrice(line) > 0 &&
+      beyondDiscountLimit(line.referencePrice, linePrice(line), limit),
   );
 }
 

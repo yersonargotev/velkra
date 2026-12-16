@@ -18,7 +18,9 @@ import {
   draftDiscounts,
   type DraftLine,
   draftTotal,
+  formatPercent,
   linePrice,
+  linesBeyondLimit,
   unitCount,
   unitsLabel,
 } from "./draft";
@@ -26,9 +28,11 @@ import {
 /** How many search results show at once; typing narrows the rest. */
 const HITS = 6;
 
-const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
+const badge =
+  "inline-flex items-center gap-1 rounded-full px-2 text-[11px] leading-5 font-semibold";
 
-const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+/** Whether a line's Discount needs the Administrator's Authorization, and has it. */
+type LineApproval = "none" | "needed" | "granted";
 
 /** Brand, reference, and color, as one line. */
 function identityLine(product: Product) {
@@ -41,15 +45,22 @@ function identityLine(product: Product) {
 /**
  * Step 1 of a Sale: the User adds Sale Lines by search, sets each quantity
  * and the unit price agreed with the Customer, and sees each Discount as a
- * percentage of the Reference Price. Stock is shown, never enforced.
+ * percentage of the Reference Price, marked when a Seller's goes beyond the
+ * Discount Limit. Stock is shown, never enforced.
  */
 export function ProductsStep({
   lines,
+  limit,
+  authorized,
   error,
   onLines,
   onCharge,
 }: {
   lines: DraftLine[];
+  /** The Discount Limit, as a percentage. */
+  limit: number;
+  /** Whether the Administrator authorized the lines beyond it. */
+  authorized: boolean;
   error: string | null;
   onLines: (lines: DraftLine[]) => void;
   onCharge: () => void;
@@ -68,6 +79,14 @@ export function ProductsStep({
   const hits = query.trim() ? search(query).slice(0, HITS) : [];
   const total = draftTotal(lines);
   const discounts = draftDiscounts(lines);
+  // The Administrator's own Discounts need no Authorization.
+  const beyond = new Set(
+    isAdministrator
+      ? []
+      : linesBeyondLimit(lines, limit).map((l) => l.productId),
+  );
+  const approvalOf = (line: DraftLine): LineApproval =>
+    !beyond.has(line.productId) ? "none" : authorized ? "granted" : "needed";
 
   function add(product: Product, referencePrice: number) {
     const index = lines.findIndex((line) => line.productId === product.id);
@@ -154,6 +173,7 @@ export function ProductsStep({
                 <Line
                   key={line.productId}
                   line={line}
+                  approval={approvalOf(line)}
                   quantity={quantities.get(line.productId)}
                   onChange={(next) => change(index, next)}
                   onRemove={() => onLines(lines.filter((_, i) => i !== index))}
@@ -261,11 +281,13 @@ function Hit({
 /** A Sale Line: quantity, agreed unit price, and its Discount as a percentage. */
 function Line({
   line,
+  approval,
   quantity,
   onChange,
   onRemove,
 }: {
   line: DraftLine;
+  approval: LineApproval;
   quantity: number | null | undefined;
   onChange: (next: Partial<DraftLine>) => void;
   onRemove: () => void;
@@ -333,13 +355,23 @@ function Line({
           Referencia {formatPesos(line.referencePrice)}
           {line.quantity > 1 ? " c/u" : ""}
         </span>
-        {off > 0 ? (
+        {off > 0 && approval === "needed" ? (
           <span className={`${badge} bg-warn-soft text-warn`}>
-            Descuento {percent.format(off)} %
+            <Icon name="shield" size={14} />
+            Descuento {formatPercent(off)} % · pide Autorización
+          </span>
+        ) : off > 0 && approval === "granted" ? (
+          <span className={`${badge} bg-ok-soft text-ok`}>
+            <Icon name="shield" size={14} />
+            Descuento {formatPercent(off)} % · autorizado
+          </span>
+        ) : off > 0 ? (
+          <span className={`${badge} bg-sunk text-quiet`}>
+            Descuento {formatPercent(off)} %
           </span>
         ) : off < 0 ? (
           <span className={`${badge} bg-sunk text-quiet`}>
-            {percent.format(-off)} % sobre la referencia
+            {formatPercent(-off)} % sobre la referencia
           </span>
         ) : null}
         <span className="ml-auto">

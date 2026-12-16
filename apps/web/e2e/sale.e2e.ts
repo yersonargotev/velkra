@@ -5,6 +5,7 @@ import {
   createUser,
   enroll,
   installed,
+  typePin,
   unlockAs,
 } from "./support";
 
@@ -37,7 +38,7 @@ function product(page: Page, name: string) {
     .getByRole("button", { name: new RegExp(name) });
 }
 
-test("a Seller records a Sale offline with a discounted line and exact split payment, and Stock goes down", async ({
+test("a Seller records a Sale offline with a Discount the Administrator authorizes in person, exact split payment, and Stock goes down", async ({
   page,
 }) => {
   await enroll(page);
@@ -72,6 +73,13 @@ test("a Seller records a Sale offline with a discounted line and exact split pay
     .fill(nequi);
   await page.getByRole("button", { name: "Agregar cuenta" }).click();
   await page.getByRole("button", { name: "Volver" }).click();
+  await page.getByRole("link", { name: /Revisión/ }).click();
+  await page.getByLabel("Porcentaje del tope de descuento").fill("5");
+  await page.getByRole("button", { name: "Fijar tope de descuento" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Tope de descuento guardado · 5 %",
+  );
+  await page.getByRole("button", { name: "Volver" }).click();
   await createUser(page, seller);
   await page.getByRole("button", { name: "Cambiar usuario" }).click();
   await unlockAs(page, seller);
@@ -88,10 +96,33 @@ test("a Seller records a Sale offline with a discounted line and exact split pay
   await expect(page.getByLabel(`Cantidad de ${blender}`)).toHaveText("2");
   await page.getByRole("button", { name: `Quitar ${blender}` }).click();
   await page.getByLabel(`Precio acordado de ${fridge}`).fill("1350000");
-  await expect(page.getByText("Descuento 10 %")).toBeVisible();
+  await expect(
+    page.getByText("Descuento 10 % · pide Autorización"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Cobrar" }).click();
 
+  const sheet = page.getByRole("dialog", {
+    name: "Este descuento supera el tope del 5 %",
+  });
+  await expect(sheet).toContainText(fridge);
+  await sheet.getByRole("button", { name: "1", exact: true }).click();
+  await expect(sheet.getByRole("alert")).toHaveText(
+    "Primero escribe el motivo.",
+  );
+  await sheet.getByRole("button", { name: "Cliente frecuente" }).click();
+  // A Seller's PIN authorizes nothing.
+  await typePin(page, seller.pin);
+  await expect(sheet.getByRole("alert")).toHaveText(
+    "PIN incorrecto. Intenta de nuevo.",
+  );
+  await typePin(page, ADMINISTRATOR.pin);
+
   await expect(page.getByText("Total a cobrar")).toBeVisible();
+  await expect(
+    page.getByText(
+      `Descuento autorizado por ${ADMINISTRATOR.name} · Cliente frecuente`,
+    ),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Dividir el pago" }).click();
   await page.getByLabel(`Monto en ${nequi}`).fill("1000000");
   await expect(page.getByLabel("Monto en Efectivo")).toHaveValue("350.000");
@@ -147,4 +178,17 @@ test("a Seller records a Sale offline with a discounted line and exact split pay
       .filter({ hasText: "Stock negativo" })
       .filter({ hasText: fridge }),
   ).toContainText("Stock -1");
+  await page.getByRole("button", { name: "Volver" }).click();
+  await page.getByRole("link", { name: "Actividad" }).click();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: "Venta registrada" })
+      .filter({ hasText: "Autorizó:" }),
+  ).toContainText(`${seller.name} · Teléfono`);
+  await expect(
+    page.getByText(
+      `Autorizó: ${ADMINISTRATOR.name} · Motivo: Cliente frecuente`,
+    ),
+  ).toBeVisible();
 });
