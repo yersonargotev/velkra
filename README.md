@@ -160,7 +160,7 @@ The Store's database is the backup of every Device, so the [Backup workflow](./.
 
 To turn it on, once the Store's Turso database exists:
 
-1. `age-keygen -o velkra-backup.key`, and keep the key file in a password manager, never in the repository. It prints the public key.
+1. With age 1.4 or later, `age-keygen -o velkra-backup.key`. It prints the public key, a post-quantum `age1pq1…` one. Keep the key file's `AGE-SECRET-KEY-…` line in a password manager, never in the repository; pasting the stored copy into `age-keygen -y` must print the same public key.
 2. In the repository's Actions settings, set the variables `SYNC_URL`, `TURSO_ORGANIZATION`, and `TURSO_DATABASE` to the API's values and `BACKUP_AGE_RECIPIENT` to the public key, and the secret `TURSO_API_TOKEN` to a Platform API token (`turso auth api-tokens mint velkra-backup`). Until `SYNC_URL` is set, the workflow skips.
 3. Run it once with `gh workflow run backup.yml`, then restore that backup as below.
 
