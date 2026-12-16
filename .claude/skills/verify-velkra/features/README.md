@@ -8,7 +8,7 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - The API is served by this run at `http://localhost:3174` on its own access database, without `SYNC_URL`.
 - `.claude/skills/verify-velkra/scripts/doctor.sh 4174` prints `DOCTOR OK`.
 - A fresh `velkra-verify` session, opened with `--device "Pixel 7"` and the skill's `playwright-cli.json` (time zone `Asia/Tokyo`), enrolled with a bootstrap code as in [Enroll a Device](./enroll-device.md).
-- Until PIN unlock exists, every record belongs to a provisional Administrator; there is no sign-in step.
+- After enrolling, the session's empty Store asks for its first Administrator: create `Marta` with PIN `4821` as in [Unlock a session](./unlock-session.md). Every record then belongs to the unlocked User.
 
 ## Driving conventions
 
@@ -27,6 +27,8 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 
 - [Enroll a Device](./enroll-device.md): a new Device opens on `Vincular este teléfono` and enrolls online with a single-use code.
 - [Issue an enrollment code](./issue-enrollment-code.md): an enrolled Device issues a 10-minute code that enrolls another Device with the receipt prefix assigned to it.
+- [Unlock a session](./unlock-session.md): a Device with no Users creates its first Administrator; Users unlock with their PIN, offline, switch Users, and lock after 10 idle minutes; Sellers see no Administrator-only screen.
+- [Manage Users](./manage-users.md): the Administrator creates Administrators and Sellers with a personal PIN and changes any User's PIN.
 - [Device status](./device-status.md): Home shows the Device's receipt prefix, its last sync time, its count of records not yet sent, and a warning when the browser may evict its data; a second tab waits for the first.
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.

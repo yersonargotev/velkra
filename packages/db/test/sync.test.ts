@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+  changePin,
+  createFirstAdministrator,
+  createUser,
+  unlockSession,
+} from "@velkra/core/access";
 import { listExpenses, recordExpense } from "@velkra/core/cash";
 import type { Actor } from "@velkra/core/events";
 
@@ -118,5 +124,106 @@ describe("two Devices exchange Business Events", () => {
         .map((row) => `${row.deviceId} #${row.deviceSeq}`)
         .toSorted((x, y) => x.localeCompare(y)),
     ).toEqual(["device-a #1", "device-a #2", "device-a #3", "device-b #1"]);
+  });
+});
+
+/** Two synced Devices whose first Administrator was created on A. */
+async function storeOnTwoDevices() {
+  const { a, b } = await twoDevices();
+  const created = await createFirstAdministrator(a.ports, "device-a", {
+    name: "Marta",
+    pin: "4821",
+  });
+  if (!created.ok) throw new Error("No first Administrator.");
+  await sync(a, b);
+  const marta: Actor = {
+    userId: created.user.id,
+    role: "administrator",
+    deviceId: "device-a",
+  };
+  return { a, b, marta };
+}
+
+describe("Users and PINs reach a Device only when it syncs", () => {
+  test("the Administrator unlocks offline on another Device with the hash it synced", async () => {
+    const { b, marta } = await storeOnTwoDevices();
+
+    const unlocked = await unlockSession(b.ports, "device-b", {
+      userId: marta.userId,
+      pin: "4821",
+    });
+
+    expect(unlocked.ok && unlocked.session.actor).toEqual({
+      userId: marta.userId,
+      role: "administrator",
+      deviceId: "device-b",
+    });
+  });
+
+  test("a new User unlocks on another Device only after it syncs", async () => {
+    const { a, b, marta } = await storeOnTwoDevices();
+    const created = await createUser(a.ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    const beto = { userId: created.ok ? created.user.id : "", pin: "1357" };
+
+    expect(await unlockSession(b.ports, "device-b", beto)).toEqual({
+      ok: false,
+      error: { kind: "UserNotFound" },
+    });
+    await sync(a, b);
+    expect((await unlockSession(b.ports, "device-b", beto)).ok).toBe(true);
+  });
+
+  test("a changed PIN replaces the old one on another Device only after it syncs", async () => {
+    const { a, b, marta } = await storeOnTwoDevices();
+
+    await changePin(a.ports, marta, { userId: marta.userId, pin: "0000" });
+
+    const withPin = (pin: string) =>
+      unlockSession(b.ports, "device-b", { userId: marta.userId, pin });
+    expect((await withPin("4821")).ok).toBe(true);
+    expect((await withPin("0000")).ok).toBe(false);
+    await sync(a, b);
+    expect((await withPin("4821")).ok).toBe(false);
+    expect((await withPin("0000")).ok).toBe(true);
+  });
+
+  test("Users switch on a shared Device, and each record carries its User and Device", async () => {
+    const { a, b, marta } = await storeOnTwoDevices();
+    const created = await createUser(a.ports, marta, {
+      name: "Beto",
+      role: "seller",
+      pin: "1357",
+    });
+    await sync(a, b);
+    const expense = {
+      category: "Aseo",
+      amount: 7_500,
+      description: "Escoba",
+      paidWith: "cash",
+    } as const;
+
+    const betoId = created.ok ? created.user.id : "";
+    const unlockAndRecord = async (userId: string, pin: string) => {
+      const unlocked = await unlockSession(b.ports, "device-b", {
+        userId,
+        pin,
+      });
+      if (!unlocked.ok) throw new Error("Not unlocked.");
+      await recordExpense(b.ports, unlocked.session.actor, expense);
+    };
+
+    await unlockAndRecord(betoId, "1357");
+    await unlockAndRecord(marta.userId, "4821");
+
+    expect(
+      (await listExpenses(b.ports)).map((e) => [e.recordedBy, e.deviceId]),
+    ).toEqual([
+      [betoId, "device-b"],
+      [marta.userId, "device-b"],
+    ]);
   });
 });

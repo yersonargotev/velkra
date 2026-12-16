@@ -12,21 +12,15 @@ import {
   expenseList,
   installed,
   issueEnrollmentCode,
+  newPhone,
   recordExpense,
   syncRegion,
   uniquePrefix,
+  unlockAs,
 } from "./support";
 
 /** Descriptions unique to this test run, since every test shares one Store. */
 const run = Math.random().toString(36).slice(2, 7);
-
-async function newPhone(browser: Browser) {
-  const context = await browser.newContext({
-    ...test.info().project.use,
-    baseURL: "http://localhost:4173",
-  });
-  return context.newPage();
-}
 
 /** Two enrolled phones: the first with a bootstrap code, the second with a code it issues. */
 async function twoPhones(browser: Browser, page: Page) {
@@ -143,6 +137,8 @@ test("a second tab waits for the first instead of failing, then takes over when 
 
   await page.close();
   await expect(secondTab.getByRole("alertdialog")).toHaveCount(0);
+  // A session belongs to its tab.
+  await unlockAs(secondTab);
   await recordExpense(secondTab, {
     amount: "2000",
     category: "Otro",

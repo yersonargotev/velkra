@@ -1,6 +1,21 @@
 /**
- * Access: Devices, their enrollment, and (later) Users and their sessions.
+ * Access: Devices and their enrollment, Users with their roles and personal
+ * PINs, and the sessions Users unlock on a Device.
  */
+export {
+  changePin,
+  type ChangePinError,
+  createFirstAdministrator,
+  type CreateFirstAdministratorError,
+  createUser,
+  type CreateUserError,
+  listUsers,
+  type Session,
+  sessionIdle,
+  type UnlockError,
+  unlockSession,
+  type User,
+} from "./users";
 
 /** The letters that start every receipt number a Device issues, as the "A" in "A-000123". */
 export type ReceiptPrefix = string & { readonly __brand: "ReceiptPrefix" };

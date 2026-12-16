@@ -3,8 +3,9 @@ import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { Button } from "@velkra/ui/components/button";
 import { Icon } from "@velkra/ui/components/icon";
 
-import { currentActor } from "../adapters/session";
+import { lockSession, useSession } from "../adapters/session";
 import { SyncStatus } from "../features/access/device-status";
+import { RoleLabel } from "../features/access/unlock-session";
 import { ExpenseList } from "../features/cash/expense-list";
 
 export const Route = createFileRoute("/")({
@@ -16,13 +17,32 @@ const tile =
 
 function HomeComponent() {
   const notice = useLocation({ select: (location) => location.state.notice });
-  // Only Administrators enroll phones. The API admits any enrolled Device, since
-  // it knows Devices, not Users; PIN sessions (#20) make this role real.
-  const isAdministrator = currentActor().role === "administrator";
+  const session = useSession();
+  // Sellers never see Administrator-only screens.
+  const isAdministrator = session?.actor.role === "administrator";
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8">
       <SyncStatus />
-      <h1 className="text-2xl font-semibold">Inicio</h1>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-quiet">
+            {session ? (
+              <>
+                {session.name} · <RoleLabel role={session.actor.role} />
+              </>
+            ) : null}
+          </p>
+          <h1 className="text-2xl font-semibold">Inicio</h1>
+        </div>
+        <button
+          type="button"
+          className="inline-flex min-h-10 flex-none items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-semibold shadow-[0_0_0_1px_var(--color-line)]"
+          onClick={lockSession}
+        >
+          <Icon name="lock" size={16} />
+          Cambiar usuario
+        </button>
+      </header>
       {notice ? (
         <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
           {notice}
@@ -37,10 +57,16 @@ function HomeComponent() {
           Gasto
         </Link>
         {isAdministrator ? (
-          <Link to="/nuevo-telefono" className={tile}>
-            <Icon name="phone" size={22} />
-            Vincular teléfono
-          </Link>
+          <>
+            <Link to="/nuevo-telefono" className={tile}>
+              <Icon name="phone" size={22} />
+              Vincular teléfono
+            </Link>
+            <Link to="/usuarios" className={tile}>
+              <Icon name="users" size={22} />
+              Usuarios
+            </Link>
+          </>
         ) : null}
       </div>
       <ExpenseList />

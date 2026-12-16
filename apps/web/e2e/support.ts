@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
 let devices = 0;
 
@@ -29,7 +29,45 @@ export function bootstrapCode(prefix = uniquePrefix()) {
   }).trim();
 }
 
-/** Enrolls the page's Device online with a code, landing on Home. */
+/**
+ * The Administrator every test unlocks as. Every test shares one Store, so the
+ * first Device of the run creates her and later Devices receive her by sync;
+ * Devices that raced to an empty Store each created one, all with this PIN.
+ */
+export const ADMINISTRATOR = { name: "Administradora", pin: "1234" };
+
+/** Another phone: a new browser context, so a Device of its own. */
+export async function newPhone(browser: Browser) {
+  const context = await browser.newContext({
+    ...test.info().project.use,
+    baseURL: "http://localhost:4173",
+  });
+  return context.newPage();
+}
+
+/** Taps a PIN on the unlock keypad. */
+export async function typePin(page: Page, pin: string) {
+  for (const digit of pin)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each tap follows the last
+    await page.getByRole("button", { name: digit, exact: true }).click();
+}
+
+/** Picks a User on the locked Device and unlocks with their PIN, landing on the app. */
+export async function unlockAs(
+  page: Page,
+  user: { name: string; pin: string } = ADMINISTRATOR,
+) {
+  await expect(
+    page.getByRole("heading", { name: "¿Quién usa el teléfono?" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: user.name, exact: true })
+    .first()
+    .click();
+  await typePin(page, user.pin);
+}
+
+/** Enrolls the page's Device online with a code and unlocks it as the Administrator, landing on Home. */
 export async function enroll(page: Page, code = bootstrapCode()) {
   await page.goto("/");
   await expect(
@@ -37,8 +75,25 @@ export async function enroll(page: Page, code = bootstrapCode()) {
   ).toBeVisible();
   await page.getByLabel("Código de vinculación").fill(code);
   await page.getByRole("button", { name: "Vincular" }).click();
+
+  const createAdministrator = page.getByRole("heading", {
+    name: "Crea el Administrador",
+  });
+  const chooseUser = page.getByRole("heading", {
+    name: "¿Quién usa el teléfono?",
+  });
+  // A new Device first downloads the Store's database, Users included.
+  await expect(createAdministrator.or(chooseUser)).toBeVisible({
+    timeout: 20_000,
+  });
+  if (await createAdministrator.isVisible()) {
+    await page.getByLabel("Nombre").fill(ADMINISTRATOR.name);
+    await page.getByLabel("PIN de 4 dígitos").fill(ADMINISTRATOR.pin);
+    await page.getByLabel("Repite el PIN").fill(ADMINISTRATOR.pin);
+    await page.getByRole("button", { name: "Crear y entrar" }).click();
+  } else await unlockAs(page);
+
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
-  // A new Device first downloads the Store's database; it is usable after that.
   await expect(syncRegion(page)).toContainText("Sincronizado", {
     timeout: 20_000,
   });

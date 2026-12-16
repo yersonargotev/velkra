@@ -1,6 +1,6 @@
 # Issue an enrollment code
 
-An Administrator's enrolled Device issues a single-use code, valid for 10 minutes, that enrolls another Device. The Administrator assigns the new Device's receipt prefix, one to three letters that no other Device has.
+In an Administrator's session, an enrolled Device issues a single-use code, valid for 10 minutes, that enrolls another Device. The Administrator assigns the new Device's receipt prefix, one to three letters that no other Device has.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ An Administrator's enrolled Device issues a single-use code, valid for 10 minute
 ## How to get to it (user POV)
 
 - Tap `Vincular teléfono` on Home.
-- Open `http://localhost:4174/nuevo-telefono` directly.
+- Open `http://localhost:4174/nuevo-telefono` directly. A Seller's session lands on Home instead.
 
 ## Driving it with playwright-cli
 

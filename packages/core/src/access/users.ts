@@ -1,0 +1,209 @@
+/**
+ * Users, their roles, and their personal PINs, recorded as Business Events so
+ * they sync to every Device (ADR 0002), and the sessions they unlock offline.
+ */
+import type { Actor, BusinessEvent, Ports, Role } from "../events";
+import { hashPin, isPin, isPinHash, type PinHash, pinMatches } from "./pin";
+
+const USER_CREATED = "UserCreated";
+const USER_PIN_CHANGED = "UserPinChanged";
+
+export type User = { id: string; name: string; role: Role };
+
+/** A User's unlocked session on one Device. */
+export type Session = { actor: Actor; name: string };
+
+/** An unattended session locks, so nobody records under someone else's name. */
+const SESSION_IDLE_LIMIT_MS = 10 * 60_000;
+
+/** Whether a session last used at `lastActiveAt` has been idle long enough to lock. */
+export function sessionIdle(lastActiveAt: Date, now: Date) {
+  return now.getTime() - lastActiveAt.getTime() >= SESSION_IDLE_LIMIT_MS;
+}
+
+type UserCreated = { name: string; role: Role; pin: PinHash };
+
+type NewUserError = { kind: "NameMissing" } | { kind: "PinInvalid" };
+
+/** Only an Administrator may run the command. */
+type AdministratorOnly = { kind: "AdministratorOnly" };
+
+export type CreateUserError = NewUserError | AdministratorOnly;
+
+export type CreateFirstAdministratorError =
+  NewUserError | { kind: "UsersExist" };
+
+export type ChangePinError =
+  AdministratorOnly | { kind: "UserNotFound" } | { kind: "PinInvalid" };
+
+type UserPinChanged = { userId: string; pin: PinHash };
+
+export type UnlockError = { kind: "PinIncorrect" } | { kind: "UserNotFound" };
+
+/** Appends the event that creates a User, recorded by `by` or, without one, by the new User. */
+async function appendUser(
+  { events, clock, ids }: Ports,
+  deviceId: string,
+  by: string | null,
+  input: { name: string; role: Role; pin: string },
+): Promise<{ ok: true; user: User } | { ok: false; error: NewUserError }> {
+  const name = input.name.trim();
+  if (!name) return { ok: false, error: { kind: "NameMissing" } };
+  if (!isPin(input.pin)) return { ok: false, error: { kind: "PinInvalid" } };
+
+  const id = ids.next();
+  const payload: UserCreated = {
+    name,
+    role: input.role,
+    pin: await hashPin(input.pin),
+  };
+  await events.append({
+    id,
+    type: USER_CREATED,
+    domain: "access",
+    payload,
+    corrects: null,
+    userId: by ?? id,
+    deviceId,
+    deviceTime: clock.now(),
+    authorization: null,
+  });
+  return { ok: true, user: { id, name, role: input.role } };
+}
+
+/**
+ * Creates the Store's first Administrator on a Device that knows no Users yet.
+ * She records her own creation, so it is attributed to her.
+ */
+export async function createFirstAdministrator(
+  ports: Ports,
+  deviceId: string,
+  input: { name: string; pin: string },
+): Promise<
+  { ok: true; user: User } | { ok: false; error: CreateFirstAdministratorError }
+> {
+  if ((await ports.events.ofType(USER_CREATED)).length > 0)
+    return { ok: false, error: { kind: "UsersExist" } };
+  return appendUser(ports, deviceId, null, { ...input, role: "administrator" });
+}
+
+/** The Administrator creates a User with a role and a personal PIN. */
+export async function createUser(
+  ports: Ports,
+  actor: Actor,
+  input: { name: string; role: Role; pin: string },
+): Promise<{ ok: true; user: User } | { ok: false; error: CreateUserError }> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  return appendUser(ports, actor.deviceId, actor.userId, input);
+}
+
+/** The Administrator sets a User's new PIN, her own included. */
+export async function changePin(
+  ports: Ports,
+  actor: Actor,
+  input: { userId: string; pin: string },
+): Promise<{ ok: true } | { ok: false; error: ChangePinError }> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  if (!(await knownUsers(ports)).has(input.userId))
+    return { ok: false, error: { kind: "UserNotFound" } };
+  if (!isPin(input.pin)) return { ok: false, error: { kind: "PinInvalid" } };
+
+  const payload: UserPinChanged = {
+    userId: input.userId,
+    pin: await hashPin(input.pin),
+  };
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: USER_PIN_CHANGED,
+    domain: "access",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true };
+}
+
+type KnownUser = User & { pin: PinHash };
+
+/** Every User this Device knows, with the PIN hash it last synced. */
+async function knownUsers({ events }: Pick<Ports, "events">) {
+  const users = new Map<string, KnownUser>();
+  for (const event of await events.ofType(USER_CREATED)) {
+    const { name, role, pin } = userCreated(event);
+    users.set(event.id, { id: event.id, name, role, pin });
+  }
+  // Applied after every creation, so clock skew between Devices cannot put a
+  // change before the User it belongs to. The latest change wins.
+  for (const event of await events.ofType(USER_PIN_CHANGED)) {
+    const { userId, pin } = userPinChanged(event);
+    const user = users.get(userId);
+    if (user) user.pin = pin;
+  }
+  return users;
+}
+
+/** Every User, by name. */
+export async function listUsers(ports: Pick<Ports, "events">): Promise<User[]> {
+  return [...(await knownUsers(ports)).values()]
+    .map(({ id, name, role }) => ({ id, name, role }))
+    .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+/** Unlocks a User's session on this Device, offline, against the last-synced PIN hash. */
+export async function unlockSession(
+  ports: Pick<Ports, "events">,
+  deviceId: string,
+  input: { userId: string; pin: string },
+): Promise<{ ok: true; session: Session } | { ok: false; error: UnlockError }> {
+  const user = (await knownUsers(ports)).get(input.userId);
+  if (!user) return { ok: false, error: { kind: "UserNotFound" } };
+  if (!(await pinMatches(input.pin, user.pin)))
+    return { ok: false, error: { kind: "PinIncorrect" } };
+  return {
+    ok: true,
+    session: {
+      actor: { userId: user.id, role: user.role, deviceId },
+      name: user.name,
+    },
+  };
+}
+
+function isRole(value: unknown): value is Role {
+  return value === "administrator" || value === "seller";
+}
+
+function userCreated(event: BusinessEvent): UserCreated {
+  const { payload } = event;
+  // Payloads arrive through sync from other Devices, so they are checked.
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "name" in payload &&
+    typeof payload.name === "string" &&
+    "role" in payload &&
+    isRole(payload.role) &&
+    "pin" in payload &&
+    isPinHash(payload.pin)
+  )
+    return { name: payload.name, role: payload.role, pin: payload.pin };
+  throw new Error(`Business Event ${event.id} is not a valid User.`);
+}
+
+function userPinChanged(event: BusinessEvent): UserPinChanged {
+  const { payload } = event;
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "userId" in payload &&
+    typeof payload.userId === "string" &&
+    "pin" in payload &&
+    isPinHash(payload.pin)
+  )
+    return { userId: payload.userId, pin: payload.pin };
+  throw new Error(`Business Event ${event.id} is not a valid PIN change.`);
+}

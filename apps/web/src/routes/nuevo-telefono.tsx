@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { IssueEnrollmentCode } from "../features/access/issue-enrollment-code";
+import { AdministratorOnly } from "../features/access/unlock-session";
 
 export const Route = createFileRoute("/nuevo-telefono")({
   component: NewPhoneScreen,
@@ -8,5 +9,9 @@ export const Route = createFileRoute("/nuevo-telefono")({
 
 function NewPhoneScreen() {
   const navigate = Route.useNavigate();
-  return <IssueEnrollmentCode onBack={() => void navigate({ to: "/" })} />;
+  return (
+    <AdministratorOnly otherwise={<Navigate to="/" />}>
+      <IssueEnrollmentCode onBack={() => void navigate({ to: "/" })} />
+    </AdministratorOnly>
+  );
 }

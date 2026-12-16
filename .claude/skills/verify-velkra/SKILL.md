@@ -25,7 +25,7 @@ All commands run from the repository root. One session name, `velkra-verify`, an
    The session has an empty, in-memory profile: not enrolled, no Expenses, no service worker yet.
 5. Enroll it as in [Enroll a Device](features/enroll-device.md): issue a bootstrap code with
    `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --cwd apps/server bootstrap-code A`
-   (it prints only the code) and redeem it on `Vincular este teléfono`.
+   (it prints only the code) and redeem it on `Vincular este teléfono`. Then create the first Administrator, `Marta` with PIN `4821`, as in [Unlock a session](features/unlock-session.md).
 6. Usable means the database started. Run
    `playwright-cli -s=velkra-verify eval "() => [crossOriginIsolated, Intl.DateTimeFormat().resolvedOptions().timeZone]"`
    and require `[true, "Asia/Tokyo"]`. Then the Home snapshot shows the heading `Inicio` and the region `Desde el último cierre`.

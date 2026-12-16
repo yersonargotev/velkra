@@ -37,13 +37,15 @@ Tests of `core` commands live in `packages/db/test`, because they run against an
 
 ## Enrollment and sync
 
-Every screen but `/vincular` needs an enrolled Device. The developer enrolls the Store's first Device with a single-use bootstrap code, valid for 24 hours, issued on the server:
+Every screen but `/vincular` needs an enrolled Device and an unlocked session. The developer enrolls the Store's first Device with a single-use bootstrap code, valid for 24 hours, issued on the server:
 
 ```sh
 bun run --cwd apps/server bootstrap-code A   # A is the Device's receipt prefix
 ```
 
-An enrolled Device then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
+A Device in a Store with no Users asks for the Store's first Administrator, who creates herself with a personal 4-digit PIN and then creates the other Users under **Usuarios**. Users and their PIN hashes (PBKDF2-SHA256, salted) are Business Events, so they sync to every Device, and a User unlocks offline against the hashes the Device last synced. Sessions belong to the tab, survive a reload, and lock after 10 idle minutes or with **Cambiar usuario**.
+
+An Administrator's session then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
 
 With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
 
