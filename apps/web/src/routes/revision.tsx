@@ -11,7 +11,12 @@ function ReviewScreen() {
   const navigate = Route.useNavigate();
   return (
     <AdministratorOnly otherwise={<Navigate to="/" />}>
-      <ReviewList onBack={() => void navigate({ to: "/" })} />
+      <ReviewList
+        onBack={() => void navigate({ to: "/" })}
+        onOpenProduct={(productId) =>
+          void navigate({ to: "/productos/$productId", params: { productId } })
+        }
+      />
     </AdministratorOnly>
   );
 }

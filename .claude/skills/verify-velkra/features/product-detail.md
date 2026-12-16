@@ -9,7 +9,10 @@ Tapping a Product on `Productos` opens it: its details and Category attributes, 
 - `product-photo-change` `Agregar foto` or `Cambiar foto` stores a new compressed photo (`Foto cambiada`), and `Quitar foto` removes it (`Foto quitada`).
 - `product-price` the Administrator fills `Precio de referencia de <name>` and clicks `Fijar precio`: the status reads `Precio fijado · $ <amount>`. A Seller sees the price or `Sin precio` with `Un Administrador fija el precio de referencia; ya está en su lista de revisión.`, and no form.
 - `product-serialized` the Administrator's `Serializado` group sets `Sí` or `No`, or back to `Según la categoría`; the status reads `Serializado guardado`. Sellers see no group.
-- `product-uncounted` the Stock reads `Sin contar` with `Stock desconocido, no cero`.
+- `product-uncounted` the Stock reads `Sin contar` with `Stock desconocido, no cero`, and the Administrator sees no `Ajustar Stock`.
+- `product-count` `Contar ahora` opens [Count Stock](./stock-count.md) with this Product listed.
+- `product-adjust` on a counted Product the Administrator's form `Ajustar Stock` takes `Restar` or `Sumar`, `Unidades`, and `Motivo del ajuste`; `Guardar ajuste` reads `Ajuste guardado · Stock <n>`. A blank `Unidades` reads `Faltan las unidades.`, a blank reason `Falta el motivo.` Sellers see no form.
+- `product-negative` negative Stock reads `<n> en Stock` in red here and on `Productos`, with `Stock negativo: salió más de lo registrado.`
 
 ## How to get to it (user POV)
 
@@ -27,7 +30,8 @@ Preconditions:
 - **Photo.** Upload a JPEG on `Agregar foto` (or `Cambiar foto`): the status reads `Foto cambiada` and the image `Foto de Nevera Haceb 260 L` shows. Click `Quitar foto`: `Foto quitada` and `Sin foto.`
 - **Price.** Fill `getByLabel('Precio de referencia de Nevera Haceb 260 L')` with `1450000` and click `Fijar precio`: the status reads `Precio fijado · $ 1.450.000`, the price reads `$ 1.450.000`, and the history lists `Precio fijado por Marta`. With the field empty, `Fijar precio` reads `Falta el precio.`
 - **Serialized.** Click `getByRole('button', { name: 'No' })` in the `Serializado` group: `Serializado guardado`, the details read `Serializado No`, and the history lists `Serializado cambiado`.
-- **Seller.** As a Seller, the Product shows no `Fijar precio` and no `Serializado` group; `Editar datos`, the photo, and `Duplicar` work.
+- **Adjust.** With the Nevera counted at `3` as in [Count Stock](./stock-count.md), fill `Unidades` with `1`, `Motivo del ajuste` with `Llegó rota`, and click `Guardar ajuste` (`Restar` is preselected): `Ajuste guardado · Stock 2` and `2 en Stock`. Restar `3` more: `-1 en Stock` in red and the `Stock negativo` note.
+- **Seller.** As a Seller, the Product shows no `Fijar precio`, no `Serializado` group, and no `Ajustar Stock`; `Editar datos`, the photo, and `Duplicar` work.
 - **Persist.** `reload` (offline when proving offline): the details, photo, price, and history are unchanged.
 - **Proof.** Snapshot and screenshot the Product before and after each change, the Seller's view, and the Product after the reload.
 

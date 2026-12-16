@@ -13,6 +13,9 @@ function ProductScreen() {
     <ProductDetail
       productId={productId}
       onBack={() => void navigate({ to: "/productos" })}
+      onCount={() =>
+        void navigate({ to: "/conteo", search: { producto: productId } })
+      }
       onDuplicate={() =>
         void navigate({
           to: "/productos/$productId/duplicar",
