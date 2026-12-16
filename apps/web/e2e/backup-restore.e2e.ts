@@ -8,7 +8,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 import { apiUrl, appUrl, syncUrl } from "./ports";
 import {
@@ -28,8 +28,13 @@ const run = Math.random().toString(36).slice(2, 7);
 
 const repoRoot = join(import.meta.dirname, "../../..");
 const started: ChildProcess[] = [];
-test.afterAll(() => {
-  for (const child of started) child.kill();
+const phones: BrowserContext[] = [];
+// The replacement phone keeps syncing every 30 seconds through its route to
+// this test's API, so it closes before the servers stop, and before the
+// worker's next test, which shares the browser.
+test.afterEach(async () => {
+  await Promise.all(phones.splice(0).map((phone) => phone.close()));
+  for (const child of started.splice(0)) child.kill();
 });
 
 function row(page: Page, description: string) {
@@ -147,6 +152,7 @@ test("a replacement phone recovers the Store from a backup restored into a separ
     },
   );
   const replacement = await newPhone(browser);
+  phones.push(replacement.context());
   await replacement.context().route(`${apiUrl}/**`, async (route) => {
     const response = await route.fetch({
       url: route.request().url().replace(apiUrl, restoredApiUrl),
