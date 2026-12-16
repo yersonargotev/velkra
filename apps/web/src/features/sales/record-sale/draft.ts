@@ -5,7 +5,7 @@ import {
 } from "@velkra/core/sales";
 import { formatPesos } from "@velkra/ui/lib/format";
 
-import type { Approval } from "../../access/authorize";
+import type { GrantedAuthorization } from "../../access/authorize";
 
 /** A payment method in the draft: cash, or a Transfer Account's id. */
 export const CASH = "cash";
@@ -31,8 +31,8 @@ export type Draft = {
   payments: DraftPayment[];
   /** The cash the Customer hands over, as digits; only to show the change. */
   received: string;
-  /** The Administrator's approval of the lines beyond the Discount Limit, until they change. */
-  authorization: Approval | null;
+  /** An Administrator's Authorization of the lines beyond the Discount Limit, until they change. */
+  authorization: GrantedAuthorization | null;
 };
 
 export const emptyDraft: Draft = {

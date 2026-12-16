@@ -8,7 +8,7 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { PinKeys } from "../unlock-session";
 
 /** An Authorization granted, with the name of the Administrator who granted it. */
-export type Approval = {
+export type GrantedAuthorization = {
   authorization: Authorization;
   administratorName: string;
 };
@@ -37,7 +37,7 @@ export function AuthorizationSheet({
   cancelLabel: string;
   /** What is being authorized. */
   children: ReactNode;
-  onAuthorized: (approval: Approval) => void;
+  onAuthorized: (granted: GrantedAuthorization) => void;
   onCancel: () => void;
 }) {
   const [reason, setReason] = useState("");

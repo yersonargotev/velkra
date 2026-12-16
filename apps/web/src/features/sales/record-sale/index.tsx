@@ -14,7 +14,10 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { discountLimitCollection } from "../../../adapters/discount-limit-collection";
 import { currentActor, useSession } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
-import { type Approval, AuthorizationSheet } from "../../access/authorize";
+import {
+  AuthorizationSheet,
+  type GrantedAuthorization,
+} from "../../access/authorize";
 import {
   balanceProblem,
   CASH,
@@ -151,9 +154,9 @@ export function RecordSale({
     setStep({ name: "payment" });
   }
 
-  function authorized(approval: Approval) {
+  function authorized(authorization: GrantedAuthorization) {
     setAuthorizing(false);
-    toPayment({ ...draft, authorization: approval });
+    toPayment({ ...draft, authorization });
   }
 
   async function confirm() {
@@ -294,7 +297,7 @@ export function RecordSale({
       {step.name === "products" ? (
         <ProductsStep
           lines={draft.lines}
-          limit={limit}
+          beyondLimit={new Set(beyondLimit.map((line) => line.productId))}
           authorized={draft.authorization !== null}
           error={error}
           // Changed lines need a new Authorization.

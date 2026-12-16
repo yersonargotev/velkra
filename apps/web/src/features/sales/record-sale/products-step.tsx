@@ -20,7 +20,6 @@ import {
   draftTotal,
   formatPercent,
   linePrice,
-  linesBeyondLimit,
   unitCount,
   unitsLabel,
 } from "./draft";
@@ -31,8 +30,8 @@ const HITS = 6;
 const badge =
   "inline-flex items-center gap-1 rounded-full px-2 text-[11px] leading-5 font-semibold";
 
-/** Whether a line's Discount needs the Administrator's Authorization, and has it. */
-type LineApproval = "none" | "needed" | "granted";
+/** Whether a line's Discount needs an Administrator's Authorization, and has it. */
+type LineAuthorization = "none" | "needed" | "granted";
 
 /** Brand, reference, and color, as one line. */
 function identityLine(product: Product) {
@@ -50,7 +49,7 @@ function identityLine(product: Product) {
  */
 export function ProductsStep({
   lines,
-  limit,
+  beyondLimit,
   authorized,
   error,
   onLines,
@@ -58,8 +57,9 @@ export function ProductsStep({
 }: {
   lines: DraftLine[];
   /** The Discount Limit, as a percentage. */
-  limit: number;
-  /** Whether the Administrator authorized the lines beyond it. */
+  /** The Products of the lines that need an Authorization. */
+  beyondLimit: ReadonlySet<string>;
+  /** Whether the Administrator authorized them. */
   authorized: boolean;
   error: string | null;
   onLines: (lines: DraftLine[]) => void;
@@ -79,14 +79,12 @@ export function ProductsStep({
   const hits = query.trim() ? search(query).slice(0, HITS) : [];
   const total = draftTotal(lines);
   const discounts = draftDiscounts(lines);
-  // The Administrator's own Discounts need no Authorization.
-  const beyond = new Set(
-    isAdministrator
-      ? []
-      : linesBeyondLimit(lines, limit).map((l) => l.productId),
-  );
-  const approvalOf = (line: DraftLine): LineApproval =>
-    !beyond.has(line.productId) ? "none" : authorized ? "granted" : "needed";
+  const authorizationOf = (line: DraftLine): LineAuthorization =>
+    !beyondLimit.has(line.productId)
+      ? "none"
+      : authorized
+        ? "granted"
+        : "needed";
 
   function add(product: Product, referencePrice: number) {
     const index = lines.findIndex((line) => line.productId === product.id);
@@ -173,7 +171,7 @@ export function ProductsStep({
                 <Line
                   key={line.productId}
                   line={line}
-                  approval={approvalOf(line)}
+                  authorization={authorizationOf(line)}
                   quantity={quantities.get(line.productId)}
                   onChange={(next) => change(index, next)}
                   onRemove={() => onLines(lines.filter((_, i) => i !== index))}
@@ -281,13 +279,13 @@ function Hit({
 /** A Sale Line: quantity, agreed unit price, and its Discount as a percentage. */
 function Line({
   line,
-  approval,
+  authorization,
   quantity,
   onChange,
   onRemove,
 }: {
   line: DraftLine;
-  approval: LineApproval;
+  authorization: LineAuthorization;
   quantity: number | null | undefined;
   onChange: (next: Partial<DraftLine>) => void;
   onRemove: () => void;
@@ -355,12 +353,12 @@ function Line({
           Referencia {formatPesos(line.referencePrice)}
           {line.quantity > 1 ? " c/u" : ""}
         </span>
-        {off > 0 && approval === "needed" ? (
+        {off > 0 && authorization === "needed" ? (
           <span className={`${badge} bg-warn-soft text-warn`}>
             <Icon name="shield" size={14} />
             Descuento {formatPercent(off)} % · pide Autorización
           </span>
-        ) : off > 0 && approval === "granted" ? (
+        ) : off > 0 && authorization === "granted" ? (
           <span className={`${badge} bg-ok-soft text-ok`}>
             <Icon name="shield" size={14} />
             Descuento {formatPercent(off)} % · autorizado

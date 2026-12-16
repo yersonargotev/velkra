@@ -71,7 +71,7 @@ export type Sale = {
   recordedAt: Date;
   recordedBy: string;
   deviceId: string;
-  /** The Administrator's approval of a Discount beyond the Discount Limit, if one was needed. */
+  /** An Administrator's Authorization of a Discount beyond the Discount Limit, if one was needed. */
   authorization: Authorization | null;
 };
 
@@ -172,8 +172,8 @@ export async function recordSale(
       return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
     saleLines.push({ productId, quantity, referencePrice, unitPrice });
   }
-  const approval = await discountApproval(ports, actor, saleLines);
-  if (!approval.ok) return approval;
+  const approved = await discountAuthorization(ports, actor, saleLines);
+  if (!approved.ok) return approved;
 
   if (payments.length === 0)
     return { ok: false, error: { kind: "NoPayments" } };
@@ -221,7 +221,7 @@ export async function recordSale(
     userId: actor.userId,
     deviceId: actor.deviceId,
     deviceTime: ports.clock.now(),
-    authorization: approval.authorization,
+    authorization: approved.authorization,
   });
   return { ok: true, sale: toSale(event, accounts) };
 }
@@ -230,7 +230,7 @@ export async function recordSale(
  * A Seller's lines beyond the Discount Limit need an Administrator's
  * Authorization, which the Sale then records; the Administrator's own never do.
  */
-async function discountApproval(
+async function discountAuthorization(
   ports: Pick<Ports, "events">,
   actor: Actor,
   lines: SaleLinePayload[],
