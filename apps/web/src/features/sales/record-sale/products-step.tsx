@@ -1,0 +1,351 @@
+import { useLiveQuery } from "@tanstack/react-db";
+import { useMemo, useState } from "react";
+
+import { type Product, productSearch } from "@velkra/core/catalog";
+import { discountPercent } from "@velkra/core/sales";
+import { Icon } from "@velkra/ui/components/icon";
+import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
+
+import {
+  productsCollection,
+  stockCollection,
+} from "../../../adapters/products-collection";
+import { useSession } from "../../../adapters/session";
+import { PriceBadge, StockBadge } from "../../catalog/product-list";
+import { ReferencePriceForm } from "../../catalog/set-reference-price";
+import {
+  digits,
+  draftDiscounts,
+  type DraftLine,
+  draftTotal,
+  linePrice,
+  unitCount,
+  unitsLabel,
+} from "./draft";
+
+/** How many search results show at once; typing narrows the rest. */
+const HITS = 6;
+
+const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
+
+const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
+/** Brand, reference, and color, as one line. */
+function identityLine(product: Product) {
+  const { brand, reference, color } = product.details;
+  return [product.category?.name, brand, reference, color]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * Step 1 of a Sale: the User adds Sale Lines by search, sets each quantity
+ * and the unit price agreed with the Customer, and sees each Discount as a
+ * percentage of the Reference Price. Stock is shown, never enforced.
+ */
+export function ProductsStep({
+  lines,
+  error,
+  onLines,
+  onCharge,
+}: {
+  lines: DraftLine[];
+  error: string | null;
+  onLines: (lines: DraftLine[]) => void;
+  onCharge: () => void;
+}) {
+  const { data: products } = useLiveQuery((q) =>
+    q.from({ product: productsCollection }),
+  );
+  const { data: stock } = useLiveQuery((q) =>
+    q.from({ stock: stockCollection }),
+  );
+  const isAdministrator = useSession()?.actor.role === "administrator";
+  const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
+  // Indexed only when the Products change, so typing only scans the index.
+  const search = useMemo(() => productSearch(products), [products]);
+  const [query, setQuery] = useState("");
+  const hits = query.trim() ? search(query).slice(0, HITS) : [];
+  const total = draftTotal(lines);
+  const discounts = draftDiscounts(lines);
+
+  function add(product: Product, referencePrice: number) {
+    const index = lines.findIndex((line) => line.productId === product.id);
+    onLines(
+      index === -1
+        ? [
+            ...lines,
+            {
+              productId: product.id,
+              name: product.details.name,
+              referencePrice,
+              quantity: 1,
+              unitPrice: String(referencePrice),
+            },
+          ]
+        : lines.map((line, i) =>
+            i === index ? { ...line, quantity: line.quantity + 1 } : line,
+          ),
+    );
+    setQuery("");
+  }
+
+  function change(index: number, next: Partial<DraftLine>) {
+    onLines(
+      lines.map((line, i) => (i === index ? { ...line, ...next } : line)),
+    );
+  }
+
+  return (
+    <>
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-5">
+        <label className="flex min-h-12 items-center gap-2 rounded-xl bg-surface pr-1 pl-3 shadow-[0_0_0_1px_var(--color-line)] focus-within:shadow-[0_0_0_2px_var(--color-brand)]">
+          <span className="flex-none text-faint">
+            <Icon name="search" />
+          </span>
+          <input
+            type="search"
+            aria-label="Buscar producto"
+            placeholder="Buscar producto o referencia"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="h-[46px] min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+
+        {query.trim() ? (
+          <section aria-label="Resultados">
+            {hits.length === 0 ? (
+              <p className="px-3 py-3 text-center text-[13px] text-quiet">
+                Nada con «{query.trim()}».
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {hits.map((product) => (
+                  <Hit
+                    key={product.id}
+                    product={product}
+                    quantity={quantities.get(product.id)}
+                    isAdministrator={isAdministrator}
+                    onAdd={add}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
+
+        <section aria-labelledby="sale-lines-title">
+          <h2
+            id="sale-lines-title"
+            className="mb-2 text-[13px] font-semibold text-quiet"
+          >
+            Productos de la venta
+          </h2>
+          {lines.length === 0 ? (
+            <p className="px-3 py-5 text-center text-[13px] leading-[1.45] text-quiet">
+              Busca los productos que se llevan.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {lines.map((line, index) => (
+                <Line
+                  key={line.productId}
+                  line={line}
+                  quantity={quantities.get(line.productId)}
+                  onChange={(next) => change(index, next)}
+                  onRemove={() => onLines(lines.filter((_, i) => i !== index))}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad"
+          >
+            {error}
+          </p>
+        ) : null}
+        <div className="flex items-center gap-3">
+          <p className="flex min-w-0 flex-1 flex-col">
+            <span className="text-xs text-quiet">
+              {unitsLabel(unitCount(lines))}
+              {discounts ? ` · desc. ${formatPesos(discounts)}` : ""}
+            </span>
+            <strong className="text-lg">{formatPesos(total)}</strong>
+          </p>
+          <button
+            type="button"
+            // Stays tappable while empty, so the tap says what is missing.
+            data-ready={lines.length > 0}
+            className="inline-flex min-h-12 flex-none items-center justify-center gap-1 rounded-xl bg-brand px-[18px] text-[15px] font-semibold text-white data-[ready=false]:opacity-45"
+            onClick={onCharge}
+          >
+            Cobrar
+            <Icon name="chev" size={18} />
+          </button>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+/**
+ * A search result. A Product without a Reference Price cannot be added: the
+ * Administrator sets its price right there, a Seller asks her to.
+ */
+function Hit({
+  product,
+  quantity,
+  isAdministrator,
+  onAdd,
+}: {
+  product: Product;
+  quantity: number | null | undefined;
+  isAdministrator: boolean;
+  onAdd: (product: Product, referencePrice: number) => void;
+}) {
+  const { referencePrice } = product;
+  const description = (
+    <span className="min-w-0 flex-1">
+      <strong className="block truncate text-sm">{product.details.name}</strong>
+      <span className="block truncate text-xs text-quiet">
+        {identityLine(product)}
+      </span>
+      <span className="mt-1 flex flex-wrap gap-1">
+        <StockBadge quantity={quantity} />
+        <PriceBadge price={referencePrice} />
+      </span>
+    </span>
+  );
+  if (referencePrice !== null)
+    return (
+      <li>
+        <button
+          type="button"
+          className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left shadow-[0_0_0_1px_var(--color-line)]"
+          onClick={() => onAdd(product, referencePrice)}
+        >
+          {description}
+          <span className="text-[13px] font-semibold text-brand">Agregar</span>
+        </button>
+      </li>
+    );
+  return (
+    <li className="rounded-xl bg-surface px-3 py-2 shadow-[0_0_0_1px_var(--color-line)]">
+      <div className="flex items-center gap-3">{description}</div>
+      {isAdministrator ? (
+        <div className="mt-2">
+          <ReferencePriceForm
+            product={product}
+            onSet={(price) => onAdd(product, price)}
+          />
+        </div>
+      ) : (
+        <p className="mt-1.5 text-xs leading-[1.45] text-bad">
+          Sin precio de referencia: no se puede vender hasta que el
+          Administrador lo fije.
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** A Sale Line: quantity, agreed unit price, and its Discount as a percentage. */
+function Line({
+  line,
+  quantity,
+  onChange,
+  onRemove,
+}: {
+  line: DraftLine;
+  quantity: number | null | undefined;
+  onChange: (next: Partial<DraftLine>) => void;
+  onRemove: () => void;
+}) {
+  const price = linePrice(line);
+  const off = price ? discountPercent(line.referencePrice, price) : 0;
+  const stepper =
+    "inline-flex size-9 items-center justify-center rounded-lg bg-sunk disabled:opacity-45";
+  return (
+    <li className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]">
+      <div className="flex items-start gap-2">
+        <strong className="min-w-0 flex-1 text-sm">{line.name}</strong>
+        <button
+          type="button"
+          aria-label={`Quitar ${line.name}`}
+          className="inline-flex size-9 flex-none items-center justify-center rounded-lg text-quiet"
+          onClick={onRemove}
+        >
+          <Icon name="trash" size={18} />
+        </button>
+      </div>
+      <div className="mt-2 flex items-center gap-3">
+        <span className="flex flex-none items-center gap-2">
+          <button
+            type="button"
+            aria-label={`Menos ${line.name}`}
+            disabled={line.quantity <= 1}
+            className={stepper}
+            onClick={() => onChange({ quantity: line.quantity - 1 })}
+          >
+            <Icon name="minus" size={16} />
+          </button>
+          <output
+            aria-label={`Cantidad de ${line.name}`}
+            className="min-w-6 text-center text-[15px] font-semibold"
+          >
+            {line.quantity}
+          </output>
+          <button
+            type="button"
+            aria-label={`Más ${line.name}`}
+            className={stepper}
+            onClick={() => onChange({ quantity: line.quantity + 1 })}
+          >
+            <Icon name="plus" size={16} />
+          </button>
+        </span>
+        <span className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3">
+          <span className="font-semibold text-faint">$</span>
+          <input
+            aria-label={`Precio acordado de ${line.name}`}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="0"
+            className="h-11 min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-0"
+            value={formatDigits(line.unitPrice)}
+            onChange={(event) =>
+              onChange({ unitPrice: digits(event.target.value) })
+            }
+          />
+        </span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        <span className="text-xs text-quiet">
+          Referencia {formatPesos(line.referencePrice)}
+          {line.quantity > 1 ? " c/u" : ""}
+        </span>
+        {off > 0 ? (
+          <span className={`${badge} bg-warn-soft text-warn`}>
+            Descuento {percent.format(off)} %
+          </span>
+        ) : off < 0 ? (
+          <span className={`${badge} bg-sunk text-quiet`}>
+            {percent.format(-off)} % sobre la referencia
+          </span>
+        ) : null}
+        <span className="ml-auto">
+          <StockBadge quantity={quantity} />
+        </span>
+      </div>
+    </li>
+  );
+}

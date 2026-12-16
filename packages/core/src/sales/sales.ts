@@ -1,0 +1,303 @@
+/**
+ * Sales: a Seller or the Administrator records the Sale Lines agreed with the
+ * Customer, each at its agreed unit price beside the Product's Reference
+ * Price, and the payments that settle it exactly, in cash and any Transfer
+ * Accounts. Stock never blocks a Sale: it only moves Stock (see stock).
+ */
+import {
+  accountsById,
+  isPaymentMethod,
+  isRecord,
+  type Named,
+  namedMethod,
+  type PaymentMethod,
+  sameMethod,
+  storedMethod,
+  usable,
+} from "../cash";
+import { listProducts } from "../catalog";
+import type { Actor, BusinessEvent, Ports } from "../events";
+import { isPesos, type Pesos } from "../money";
+import { isPhoto, storePhoto } from "../photos";
+
+export const SALE_RECORDED = "SaleRecorded";
+
+export type SaleLineInput = {
+  productId: string;
+  /** Whole units, at least one. */
+  quantity: number;
+  /** The unit price agreed with the Customer, in whole pesos. */
+  unitPrice: number;
+};
+
+export type SalePaymentInput = {
+  method: PaymentMethod;
+  /** Whole Colombian pesos. */
+  amount: number;
+  /** A compressed photo of the transfer, as a data URL; transfers only. */
+  evidencePhoto: string | null;
+};
+
+export type SaleInput = {
+  lines: SaleLineInput[];
+  payments: SalePaymentInput[];
+};
+
+/** One Product and quantity within a Sale. */
+export type SaleLine = {
+  productId: string;
+  quantity: number;
+  /** The Product's Reference Price when the Sale was made. */
+  referencePrice: Pesos;
+  /** The unit price agreed with the Customer, above or below the Reference Price. */
+  unitPrice: Pesos;
+};
+
+export type SalePayment = {
+  method: "cash" | Named;
+  amount: Pesos;
+  /** The transfer's evidence, read with `readPhoto` from photos. */
+  evidencePhotoId: string | null;
+};
+
+export type Sale = {
+  id: string;
+  lines: SaleLine[];
+  payments: SalePayment[];
+  /** What the lines add up to, which the payments equal. */
+  total: Pesos;
+  recordedAt: Date;
+  recordedBy: string;
+  deviceId: string;
+};
+
+export type RecordSaleError =
+  | { kind: "NoLines" }
+  | { kind: "QuantityNotWholeNumber" }
+  | { kind: "PriceNotPositivePesos" }
+  | { kind: "ProductNotFound" }
+  /** A Product is sold only once the Administrator sets its Reference Price. */
+  | { kind: "ReferencePriceMissing"; productId: string }
+  | { kind: "NoPayments" }
+  | { kind: "PaymentNotPositivePesos" }
+  /** Each payment method pays once: cash once, each Transfer Account once. */
+  | { kind: "PaymentMethodRepeated" }
+  /** No Device knows the Transfer Account, or it was deactivated. */
+  | { kind: "TransferAccountUnavailable" }
+  /** Evidence goes with transfers only. */
+  | { kind: "EvidenceOnCash" }
+  | { kind: "PhotoInvalid" }
+  /** The payments must exactly equal the total: no Sale is left partly paid. */
+  | { kind: "PaymentsDoNotMatchTotal"; total: Pesos; paid: Pesos };
+
+export type RecordSaleResult =
+  { ok: true; sale: Sale } | { ok: false; error: RecordSaleError };
+
+type SaleLinePayload = {
+  productId: string;
+  quantity: number;
+  referencePrice: Pesos;
+  unitPrice: Pesos;
+};
+type SalePaymentPayload = {
+  method: PaymentMethod;
+  amount: Pesos;
+  evidencePhotoId: string | null;
+};
+type SaleRecorded = {
+  lines: SaleLinePayload[];
+  payments: SalePaymentPayload[];
+};
+
+/** What the lines add up to: each quantity at its agreed unit price. */
+export function saleTotal(
+  lines: readonly { quantity: number; unitPrice: number }[],
+) {
+  return lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+}
+
+/**
+ * A line's Discount as a percentage of its Reference Price: 10 for a unit
+ * agreed at 90 % of it, 0 at the Reference Price, and negative above it.
+ */
+export function discountPercent(referencePrice: number, unitPrice: number) {
+  return ((referencePrice - unitPrice) * 100) / referencePrice;
+}
+
+/** A sum of pesos, which stays whole pesos. */
+function pesos(amount: number): Pesos {
+  if (!isPesos(amount)) throw new Error(`${amount} is not whole pesos.`);
+  return amount;
+}
+
+/**
+ * Records a Sale whose payments exactly equal its total, or rejects it
+ * without recording anything. Stock never refuses a Sale.
+ */
+export async function recordSale(
+  ports: Ports,
+  actor: Actor,
+  input: SaleInput,
+): Promise<RecordSaleResult> {
+  const { lines, payments } = input;
+  if (lines.length === 0) return { ok: false, error: { kind: "NoLines" } };
+  if (
+    lines.some(
+      ({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1,
+    )
+  )
+    return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
+  const [products, accounts] = await Promise.all([
+    listProducts(ports),
+    accountsById(ports),
+  ]);
+  const prices = new Map(products.map((p) => [p.id, p.referencePrice]));
+  const saleLines: SaleLinePayload[] = [];
+  for (const { productId, quantity, unitPrice } of lines) {
+    if (!isPesos(unitPrice) || unitPrice <= 0)
+      return { ok: false, error: { kind: "PriceNotPositivePesos" } };
+    const referencePrice = prices.get(productId);
+    if (referencePrice === undefined)
+      return { ok: false, error: { kind: "ProductNotFound" } };
+    if (referencePrice === null)
+      return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
+    saleLines.push({ productId, quantity, referencePrice, unitPrice });
+  }
+
+  if (payments.length === 0)
+    return { ok: false, error: { kind: "NoPayments" } };
+  const checked: (SalePaymentInput & { amount: Pesos })[] = [];
+  for (const payment of payments) {
+    const { amount, method, evidencePhoto } = payment;
+    if (!isPesos(amount) || amount <= 0)
+      return { ok: false, error: { kind: "PaymentNotPositivePesos" } };
+    if (checked.some((earlier) => sameMethod(earlier.method, method)))
+      return { ok: false, error: { kind: "PaymentMethodRepeated" } };
+    if (!usable(method, accounts))
+      return { ok: false, error: { kind: "TransferAccountUnavailable" } };
+    if (method === "cash" && evidencePhoto !== null)
+      return { ok: false, error: { kind: "EvidenceOnCash" } };
+    if (evidencePhoto !== null && !isPhoto(evidencePhoto))
+      return { ok: false, error: { kind: "PhotoInvalid" } };
+    checked.push({ ...payment, amount });
+  }
+  const total = pesos(saleTotal(saleLines));
+  const paid = pesos(checked.reduce((sum, p) => sum + p.amount, 0));
+  if (paid !== total)
+    return {
+      ok: false,
+      error: { kind: "PaymentsDoNotMatchTotal", total, paid },
+    };
+
+  const salePayments: SalePaymentPayload[] = [];
+  for (const { method, amount, evidencePhoto } of checked)
+    salePayments.push({
+      method: storedMethod(method),
+      amount,
+      evidencePhotoId:
+        evidencePhoto === null
+          ? null
+          : // oxlint-disable-next-line eslint/no-await-in-loop -- photos are stored in order
+            await storePhoto(ports, actor, evidencePhoto),
+    });
+  const payload: SaleRecorded = { lines: saleLines, payments: salePayments };
+  const event = await ports.events.append({
+    id: ports.ids.next(),
+    type: SALE_RECORDED,
+    domain: "sales",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true, sale: toSale(event, accounts) };
+}
+
+/** Every Sale, oldest first, naming its Transfer Accounts as they are named now. */
+export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
+  const [events, accounts] = await Promise.all([
+    ports.events.ofType(SALE_RECORDED),
+    accountsById(ports),
+  ]);
+  return events.map((event) => toSale(event, accounts));
+}
+
+/** The units a Sale's Business Event takes out of each Product's Stock. */
+export function soldUnits(
+  event: BusinessEvent,
+): { productId: string; quantity: number }[] {
+  return saleRecorded(event).lines.map(({ productId, quantity }) => ({
+    productId,
+    quantity,
+  }));
+}
+
+function toSale(
+  event: BusinessEvent,
+  accounts: Awaited<ReturnType<typeof accountsById>>,
+): Sale {
+  const { lines, payments } = saleRecorded(event);
+  return {
+    id: event.id,
+    lines,
+    payments: payments.map((payment) => ({
+      method: namedMethod(payment.method, accounts, event.id),
+      amount: payment.amount,
+      evidencePhotoId: payment.evidencePhotoId,
+    })),
+    total: pesos(saleTotal(lines)),
+    recordedAt: event.deviceTime,
+    recordedBy: event.userId,
+    deviceId: event.deviceId,
+  };
+}
+
+// Payloads arrive through sync from other Devices, so they are checked.
+function isLine(value: unknown): value is SaleLinePayload {
+  return (
+    isRecord(value) &&
+    typeof value.productId === "string" &&
+    Number.isSafeInteger(value.quantity) &&
+    isPesos(value.referencePrice) &&
+    isPesos(value.unitPrice)
+  );
+}
+
+function isPayment(value: unknown): value is SalePaymentPayload {
+  return (
+    isRecord(value) &&
+    isPaymentMethod(value.method) &&
+    isPesos(value.amount) &&
+    (value.evidencePhotoId === null ||
+      typeof value.evidencePhotoId === "string")
+  );
+}
+
+function saleRecorded(event: BusinessEvent): SaleRecorded {
+  const { payload } = event;
+  if (
+    isRecord(payload) &&
+    Array.isArray(payload.lines) &&
+    payload.lines.every(isLine) &&
+    Array.isArray(payload.payments) &&
+    payload.payments.every(isPayment)
+  )
+    return {
+      lines: payload.lines.map(
+        ({ productId, quantity, referencePrice, unitPrice }) => ({
+          productId,
+          quantity,
+          referencePrice,
+          unitPrice,
+        }),
+      ),
+      payments: payload.payments.map(({ method, amount, evidencePhotoId }) => ({
+        method,
+        amount,
+        evidencePhotoId,
+      })),
+    };
+  throw new Error(`Business Event ${event.id} is not a valid Sale.`);
+}

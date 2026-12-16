@@ -32,6 +32,7 @@ const KINDS: Record<string, string> = {
   StockCountConfirmed: "Conteo de Stock confirmado",
   StockCountLineDiscarded: "Ajuste de conteo descartado",
   StockAdjusted: "Stock ajustado",
+  SaleRecorded: "Venta registrada",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */

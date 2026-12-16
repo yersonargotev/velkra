@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 
-import { Button } from "@velkra/ui/components/button";
 import { Icon } from "@velkra/ui/components/icon";
 
 import { lockSession, useSession } from "../adapters/session";
@@ -51,9 +50,13 @@ function HomeComponent() {
           {notice}
         </output>
       ) : null}
-      <Button size="lg" disabled>
+      <Link
+        to="/venta"
+        className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-[18px] text-[16px] font-semibold text-white"
+      >
+        <Icon name="cart" size={20} />
         Nueva venta
-      </Button>
+      </Link>
       <div className="grid grid-cols-3 gap-2.5">
         <Link to="/gasto" className={tile}>
           <Icon name="wallet" size={22} />

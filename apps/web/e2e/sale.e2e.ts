@@ -1,0 +1,150 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import {
+  ADMINISTRATOR,
+  createUser,
+  enroll,
+  installed,
+  unlockAs,
+} from "./support";
+
+/** Names unique to this test run, since every test shares one Store. */
+const run = Math.random().toString(36).slice(2, 7);
+
+async function createProduct(page: Page, name: string, price?: string) {
+  await page.getByRole("link", { name: "Productos" }).click();
+  await page.getByRole("button", { name: "Nuevo producto" }).click();
+  await page.getByLabel("Nombre").fill(name);
+  if (price) await page.getByLabel("Precio de referencia").fill(price);
+  await page.getByRole("button", { name: "Guardar producto" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    `Producto creado · ${name}`,
+  );
+  await page.getByRole("button", { name: "Volver" }).click();
+}
+
+async function addToSale(page: Page, name: string) {
+  await page.getByLabel("Buscar producto").fill(name);
+  await page
+    .getByRole("region", { name: "Resultados" })
+    .getByRole("button", { name: new RegExp(name) })
+    .click();
+}
+
+function product(page: Page, name: string) {
+  return page
+    .getByRole("region", { name: "Catálogo" })
+    .getByRole("button", { name: new RegExp(name) });
+}
+
+test("a Seller records a Sale offline with a discounted line and exact split payment, and Stock goes down", async ({
+  page,
+}) => {
+  await enroll(page);
+  await installed(page);
+  await page.context().setOffline(true);
+  await page.reload();
+  const fridge = `Nevera ${run}`;
+  const blender = `Licuadora ${run}`;
+  const sofa = `Sofá ${run}`;
+  const nequi = `Nequi ${run}`;
+  const seller = {
+    name: `Dana ${run}`,
+    role: "Vendedor",
+    pin: "4682",
+  } as const;
+
+  await createProduct(page, fridge, "1500000");
+  await createProduct(page, blender, "200000");
+  await createProduct(page, sofa);
+  await page.getByRole("link", { name: "Contar", exact: true }).click();
+  await page.getByLabel("Buscar producto").fill(fridge);
+  await page
+    .getByRole("region", { name: "Resultados" })
+    .getByRole("button", { name: new RegExp(fridge) })
+    .click();
+  await page.getByLabel(`Contado de ${fridge}`).fill("1");
+  await page.getByRole("button", { name: "Registrar conteo" }).click();
+  await page.getByRole("link", { name: "Cuentas" }).click();
+  await page
+    .getByRole("region", { name: "Cuentas de transferencia" })
+    .getByLabel("Nueva cuenta")
+    .fill(nequi);
+  await page.getByRole("button", { name: "Agregar cuenta" }).click();
+  await page.getByRole("button", { name: "Volver" }).click();
+  await createUser(page, seller);
+  await page.getByRole("button", { name: "Cambiar usuario" }).click();
+  await unlockAs(page, seller);
+
+  await page.getByRole("link", { name: "Nueva venta" }).click();
+  await expect(page.getByText("Paso 1 de 3 · Productos")).toBeVisible();
+  await page.getByLabel("Buscar producto").fill(sofa);
+  await expect(
+    page.getByText("Sin precio de referencia: no se puede vender"),
+  ).toBeVisible();
+  await addToSale(page, fridge);
+  await addToSale(page, blender);
+  await page.getByRole("button", { name: `Más ${blender}` }).click();
+  await expect(page.getByLabel(`Cantidad de ${blender}`)).toHaveText("2");
+  await page.getByRole("button", { name: `Quitar ${blender}` }).click();
+  await page.getByLabel(`Precio acordado de ${fridge}`).fill("1350000");
+  await expect(page.getByText("Descuento 10 %")).toBeVisible();
+  await page.getByRole("button", { name: "Cobrar" }).click();
+
+  await expect(page.getByText("Total a cobrar")).toBeVisible();
+  await page.getByRole("button", { name: "Dividir el pago" }).click();
+  await page.getByLabel(`Monto en ${nequi}`).fill("1000000");
+  await expect(page.getByLabel("Monto en Efectivo")).toHaveValue("350.000");
+  await expect(page.getByText("Completo")).toBeVisible();
+  await page.getByRole("button", { name: "$ 400.000" }).click();
+  await expect(page.getByText("Vuelto", { exact: true })).toBeVisible();
+  await expect(page.getByText("$ 50.000", { exact: true })).toBeVisible();
+  await page.getByLabel(`Monto en ${nequi}`).fill("1400000");
+  await expect(page.getByLabel("Monto en Efectivo")).toHaveValue("");
+  await expect(page.getByText("Sobran $ 50.000")).toBeVisible();
+  await page.getByRole("button", { name: /Confirmar venta/ }).click();
+  await expect(page.getByRole("alert")).toHaveText("Sobran $ 50.000.");
+  await page.getByLabel(`Monto en ${nequi}`).fill("1000000");
+  await page.getByRole("button", { name: /Confirmar venta/ }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    "Venta registrada · $ 1.350.000",
+  );
+  await expect(page.getByText(`Efectivo + ${nequi}`)).toBeVisible();
+  await expect(page.getByText("Entregar vuelto")).toBeVisible();
+  await page.getByRole("button", { name: "Nueva venta" }).click();
+  await expect(
+    page.getByText("Busca los productos que se llevan."),
+  ).toBeVisible();
+  await addToSale(page, blender);
+  await page.getByRole("button", { name: "Descartar venta" }).click();
+  await page.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Venta descartada. No se registró nada.",
+  );
+
+  await page.reload();
+  await page.getByRole("link", { name: "Productos" }).click();
+  await expect(product(page, fridge)).toContainText("0 en Stock");
+  await expect(product(page, blender)).toContainText("Sin contar");
+  await page.getByRole("button", { name: "Volver" }).click();
+
+  await page.getByRole("link", { name: "Nueva venta" }).click();
+  await addToSale(page, fridge);
+  await page.getByRole("button", { name: "Cobrar" }).click();
+  await page.getByRole("button", { name: /Confirmar venta/ }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Venta registrada · $ 1.500.000",
+  );
+  await page.getByRole("button", { name: "Ir al inicio" }).click();
+  await page.getByRole("button", { name: "Cambiar usuario" }).click();
+  await unlockAs(page, ADMINISTRATOR);
+  await page.getByRole("link", { name: /Revisión/ }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Por revisar" })
+      .getByRole("listitem")
+      .filter({ hasText: "Stock negativo" })
+      .filter({ hasText: fridge }),
+  ).toContainText("Stock -1");
+});

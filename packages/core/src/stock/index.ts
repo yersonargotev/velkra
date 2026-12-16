@@ -2,7 +2,8 @@
  * Stock: the quantity of each Product the Store has available to sell, known
  * or unknown. A Product is an Uncounted Product, its Stock unknown rather
  * than zero and still sellable, until its first confirmed Stock Count. Stock
- * changes only through confirmed counts and reasoned Stock Adjustments.
+ * changes through confirmed counts, reasoned Stock Adjustments, and Sales,
+ * which take known Stock down, below zero too, and never refuse a Sale.
  */
 import type { Ports } from "../events";
 import { fold, readLedgerSource, type StockCount } from "./ledger";

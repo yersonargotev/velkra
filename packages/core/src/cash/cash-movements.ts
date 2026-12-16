@@ -15,6 +15,7 @@ import {
   type Named,
   namedMethod,
   type PaymentMethod,
+  sameMethod,
   storedMethod,
   usable,
 } from "./payment-methods";
@@ -106,12 +107,6 @@ function route(input: CashMovementInput) {
   if (input.kind === "ownerContribution" || input.kind === "otherIncome")
     return { from: null, to: input.receivedIn };
   return { from: input.paidWith, to: null };
-}
-
-function sameMethod(a: PaymentMethod, b: PaymentMethod) {
-  return a === "cash" || b === "cash"
-    ? a === b
-    : a.transferAccountId === b.transferAccountId;
 }
 
 /** Records an Administrator's Cash Movement, or rejects it without recording anything. */

@@ -360,13 +360,18 @@ export function RecordCashMovement({
 const photoButton =
   "mt-4 flex w-full items-center gap-2.5 rounded-xl p-3 text-left text-sm";
 
-/** Takes or picks the photo of the receipt or transfer, compressed; tapping again removes it. */
-function EvidencePhoto({
+/**
+ * Takes or picks the photo of the receipt or transfer, compressed; tapping
+ * again removes it. `subject` names what the photo shows, as "del soporte".
+ */
+export function EvidencePhoto({
   photo,
+  subject = "del soporte",
   onChange,
   onError,
 }: {
   photo: string | null;
+  subject?: string;
   onChange: (photo: string | null) => void;
   onError: (message: string) => void;
 }) {
@@ -379,7 +384,7 @@ function EvidencePhoto({
       >
         <Icon name="check" />
         <span className="flex-1">
-          Foto del soporte adjunta · tocar para quitar
+          Foto {subject} adjunta · tocar para quitar
         </span>
         <img src={photo} alt="" className="size-10 rounded-md object-cover" />
       </button>
@@ -392,7 +397,7 @@ function EvidencePhoto({
       )}
     >
       <Icon name="camera" />
-      <span>Adjuntar foto del soporte (opcional)</span>
+      <span>Adjuntar foto {subject} (opcional)</span>
       <input
         type="file"
         accept="image/*"

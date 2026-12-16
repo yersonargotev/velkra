@@ -33,7 +33,17 @@ export {
   type VoidExpenseError,
   type VoidExpenseResult,
 } from "./expenses";
-export type { PaymentMethod } from "./payment-methods";
+export {
+  accountsById,
+  isPaymentMethod,
+  isRecord,
+  type Named,
+  namedMethod,
+  type PaymentMethod,
+  sameMethod,
+  storedMethod,
+  usable,
+} from "./payment-methods";
 export type {
   CreateNamedError,
   DeactivateNamedError,

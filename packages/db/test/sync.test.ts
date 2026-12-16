@@ -14,7 +14,11 @@ import {
   recordExpense,
   renameTransferAccount,
 } from "@velkra/core/cash";
+import { createProduct } from "@velkra/core/catalog";
 import type { Actor } from "@velkra/core/events";
+import { reviewList } from "@velkra/core/oversight";
+import { recordSale, type SaleInput } from "@velkra/core/sales";
+import { listStock, recordStockCount } from "@velkra/core/stock";
 
 import { businessEvents } from "../src/schema";
 import { fixedClock, inMemoryCore, sequentialIds } from "./support";
@@ -315,6 +319,67 @@ describe("a removed User loses access on each Device at its next sync", () => {
         ok: false,
         error: { kind: "UserNotFound" },
       });
+    }
+  });
+});
+
+describe("concurrent Sales on two Devices", () => {
+  test("drive Stock negative into the Review List once they sync", async () => {
+    const { clock, a, b } = await twoDevices();
+    const created = await createProduct(b.ports, atDeviceB, {
+      name: "Nevera Haceb 260 L",
+      brand: "",
+      reference: "",
+      color: "",
+      categoryId: null,
+      attributes: [],
+      photo: null,
+      serialized: null,
+      referencePrice: 1_500_000,
+    });
+    if (!created.ok) throw new Error("No Product.");
+    const fridge = created.product.id;
+    await recordStockCount(b.ports, atDeviceB, {
+      lines: [{ productId: fridge, counted: 1, notedAt: clock.now() }],
+    });
+    await sync(a, b);
+
+    // Offline, each Device sells the last fridge it believes it has.
+    const sale: SaleInput = {
+      lines: [{ productId: fridge, quantity: 1, unitPrice: 1_500_000 }],
+      payments: [{ method: "cash", amount: 1_500_000, evidencePhoto: null }],
+    };
+    clock.set("2026-12-15T15:00:00Z");
+    const first = await recordSale(a.ports, atDeviceA, sale);
+    clock.set("2026-12-15T15:05:00Z");
+    const second = await recordSale(b.ports, atDeviceB, sale);
+    expect(first.ok && second.ok).toBe(true);
+    for (const device of [a, b])
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
+      expect(await listStock(device.ports)).toEqual([
+        { productId: fridge, quantity: 0, negativeSince: null },
+      ]);
+
+    await sync(a, b);
+
+    for (const device of [a, b]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
+      const [stock, items] = await Promise.all([
+        listStock(device.ports),
+        reviewList(device.ports),
+      ]);
+      expect(stock).toEqual([
+        {
+          productId: fridge,
+          quantity: -1,
+          negativeSince: second.ok ? second.sale.id : "",
+        },
+      ]);
+      expect(
+        items.map((item) => [item.flag, item.record.type, item.product?.id]),
+      ).toEqual([
+        [{ reason: "NegativeStock", quantity: -1 }, "SaleRecorded", fridge],
+      ]);
     }
   });
 });
