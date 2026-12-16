@@ -1,0 +1,61 @@
+name: Backup
+
+# Backs up the Store's Turso database every day, encrypted for the
+# developer's age key. Setup and restore: README.md#backup-and-restore.
+# The repository is public, and so are these logs: print nothing about the Store.
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # 03:00 in Bogota
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+
+jobs:
+  backup:
+    # Skips until the Store's database is configured.
+    if: vars.SYNC_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash # with pipefail
+    env:
+      SYNC_URL: ${{ vars.SYNC_URL }}
+      TURSO_ORGANIZATION: ${{ vars.TURSO_ORGANIZATION }}
+      TURSO_DATABASE: ${{ vars.TURSO_DATABASE }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - name: Mint a read-only database token for one hour
+        env:
+          TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+        run: |
+          jwt=$(curl -fsS -X POST -H "Authorization: Bearer $TURSO_API_TOKEN" \
+            "https://api.turso.tech/v1/organizations/$TURSO_ORGANIZATION/databases/$TURSO_DATABASE/auth/tokens?expiration=1h&authorization=read-only" | jq -er .jwt)
+          echo "::add-mask::$jwt"
+          echo "SYNC_AUTH_TOKEN=$jwt" >> "$GITHUB_ENV"
+      - name: Back up and check the database
+        run: bun run db:backup pull "$SYNC_URL" "$RUNNER_TEMP/store.db" > /dev/null
+      - name: Encrypt for the developer's key
+        id: encrypt
+        run: |
+          mkdir backup
+          age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output backup/store.db.age "$RUNNER_TEMP/store.db"
+          rm "$RUNNER_TEMP/store.db"
+          echo "name=store-backup-$(date -u +%Y-%m-%dT%H%MZ)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.encrypt.outputs.name }}
+          path: backup/store.db.age
+          retention-days: 90
+          if-no-files-found: error

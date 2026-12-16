@@ -62,6 +62,47 @@ SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sy
 
 The local sync server checks no tokens and allows any origin. The Device database opens in one tab at a time (a Web Lock); a second tab waits and says so. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
+## Backup and restore
+
+The Store's database is the backup of every Device, so the [Backup workflow](./.github/workflows/backup.yml) copies it off Turso every day at 03:00 Bogota time. It downloads the database through Turso Sync with a read-only token, as a Device would, checks it, encrypts it with [age](https://age-encryption.org) for the developer's key, and keeps it as a workflow artifact for 90 days. The repository is public, so the workflow prints nothing about the Store and only the developer's private key opens a backup. `bun run db:backup` ([packages/db/scripts/backup.ts](./packages/db/scripts/backup.ts)) backs up, checks, restores, and compares; `bun run test:e2e` runs the drill's backup, restore, comparison, and replacement enrollment against local sync servers on every CI build ([backup-restore.e2e.ts](./apps/web/e2e/backup-restore.e2e.ts)).
+
+To turn it on, once the Store's Turso database exists:
+
+1. `age-keygen -o velkra-backup.key`, and keep the key file in a password manager, never in the repository. It prints the public key.
+2. In the repository's Actions settings, set the variables `SYNC_URL`, `TURSO_ORGANIZATION`, and `TURSO_DATABASE` to the API's values and `BACKUP_AGE_RECIPIENT` to the public key, and the secret `TURSO_API_TOKEN` to a Platform API token (`turso auth api-tokens mint velkra-backup`). Until `SYNC_URL` is set, the workflow skips.
+3. Run it once with `gh workflow run backup.yml`, then restore that backup as below.
+
+GitHub emails the developer when a scheduled run fails, and pauses schedules in a public repository after 60 days without commits: re-enable it under Actions if that happens.
+
+To restore, into a separate database, never over the Store's:
+
+1. Create a new, empty database and note its URL:
+   ```sh
+   turso db create velkra-restored-<date> --wait
+   turso db show velkra-restored-<date> --url
+   ```
+2. Point the API at it (`SYNC_URL` and `TURSO_DATABASE`, also in the Backup workflow's variables) and restart it. A Device asks the API for a token on every sync, and the API now mints them only for the new database, so every Device enrolled before stops syncing at its next sync: its Home shows `La última sincronización falló` and its count of records not yet sent. Nothing more reaches the old database. Enroll no Device until step 5 passes, or it would create an Administrator in the empty Store.
+3. Pick the backup. If the old database still answers, back it up now, since the daily backup lacks everything synced after it:
+   ```sh
+   SYNC_AUTH_TOKEN=$(turso db tokens create <old-db> -r -e 1d) bun run db:backup pull <old-url> store.db
+   ```
+   Otherwise download the latest daily backup and decrypt it:
+   ```sh
+   gh run download $(gh run list -w backup.yml -s success -L 1 --json databaseId -q '.[0].databaseId') -D backup
+   age -d -i velkra-backup.key -o store.db "$(find backup -name store.db.age)"
+   ```
+4. `bun run db:backup check store.db` must print `integrity: ok`, its tables, and the Business Events it holds, by type, with the first and last Device times.
+5. Write the backup into the new database and compare them:
+   ```sh
+   export SYNC_AUTH_TOKEN=$(turso db tokens create velkra-restored-<date> -e 1d)
+   bun run db:backup restore <new-url> store.db
+   bun run db:backup compare <new-url> store.db   # must print "holds exactly the backup's tables and Business Events"
+   ```
+   `restore` refuses a database that already holds tables.
+6. Recover each phone as a replacement Device: note what its Home shows as not yet sent, which the restore does not hold, clear Velkra's site data in the browser, and enroll it with a bootstrap code (`bun run --cwd apps/server bootstrap-code <prefix>`, a prefix no Device has used), then the others with codes from an Administrator. Its first start downloads the restored Store, and Users unlock with their own PINs. Re-enter the records it had not sent, and revoke the replaced Devices under **Teléfonos**.
+
+The access database (Devices and code hashes) is not backed up: it holds no Business Event, and losing it only means enrolling every phone again.
+
 ## Formatting and linting
 
 Bun covers the toolchain: `bun fmt` formats (Prettier style, configured in [bunfig.toml](./bunfig.toml), with sorted imports and Tailwind classes), `bun check` type checks each workspace, and `bun test` runs the tests. Bun 1.4 has no linter yet, so `bun run lint` runs [Oxlint](https://oxc.rs) with the rules in [.oxlintrc.json](./.oxlintrc.json): React, React Compiler, jsx-a11y, TanStack Router and Query, and type-aware TypeScript rules. `bun lint` reads the same file once it ships in a stable Bun.

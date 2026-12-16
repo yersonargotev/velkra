@@ -38,7 +38,8 @@
     "test": "bun test",
     "test:e2e": "bun run --filter web test:e2e",
     "check": "bun fmt --check && bun run lint && bun run check-types && bun run lint:boundaries && bun test",
-    "db:sync": "turbo run db:sync -F @velkra/db --"
+    "db:sync": "turbo run db:sync -F @velkra/db --",
+    "db:backup": "bun packages/db/scripts/backup.ts"
   },
   "devDependencies": {
     "@tanstack/eslint-plugin-query": "^5.108.7",
