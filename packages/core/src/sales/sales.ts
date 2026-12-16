@@ -27,6 +27,10 @@ import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
 
 export const SALE_RECORDED = "SaleRecorded";
+export const FISCAL_DOCUMENT_REFERENCE_ADDED = "FiscalDocumentReferenceAdded";
+
+/** The longest Fiscal Document Reference, in characters. */
+export const FISCAL_DOCUMENT_REFERENCE_MAX = 60;
 
 export type SaleLineInput = {
   productId: string;
@@ -76,6 +80,13 @@ export type Sale = {
   payments: SalePayment[];
   /** What the lines add up to, which the payments equal. */
   total: Pesos;
+  /**
+   * Its Sales Receipt's place in its Device's own sequence: 1, 2, 3… with no
+   * gaps. Read it with `receiptNumber` and the Device's Receipt Prefix.
+   */
+  receiptSeq: number;
+  /** The fiscal document another system issued for it, as last added. */
+  fiscalDocumentReference: string | null;
   recordedAt: Date;
   recordedBy: string;
   deviceId: string;
@@ -124,7 +135,32 @@ type SalePaymentPayload = {
 type SaleRecorded = {
   lines: SaleLinePayload[];
   payments: SalePaymentPayload[];
+  receiptSeq: number;
 };
+type FiscalDocumentReferenceAdded = { saleId: string; reference: string };
+
+export type FiscalDocumentReferenceInput = {
+  saleId: string;
+  /** As typed: an electronic invoice number, for example. */
+  reference: string;
+};
+
+export type AddFiscalDocumentReferenceError =
+  | { kind: "SaleNotFound" }
+  | { kind: "ReferenceEmpty" }
+  | { kind: "ReferenceTooLong" };
+
+export type AddFiscalDocumentReferenceResult =
+  | { ok: true; sale: Sale }
+  | { ok: false; error: AddFiscalDocumentReferenceError };
+
+/**
+ * A Sales Receipt's number: its Device's Receipt Prefix and its place in that
+ * Device's sequence, in at least six digits, as in "A-000123".
+ */
+export function receiptNumber(receiptPrefix: string, receiptSeq: number) {
+  return `${receiptPrefix}-${String(receiptSeq).padStart(6, "0")}`;
+}
 
 /** What the lines add up to: each quantity at its agreed unit price. */
 export function saleTotal(
@@ -242,7 +278,11 @@ export async function recordSale(
           : // oxlint-disable-next-line eslint/no-await-in-loop -- photos are stored in order
             await storePhoto(ports, actor, evidencePhoto),
     });
-  const payload: SaleRecorded = { lines: saleLines, payments: salePayments };
+  const payload: SaleRecorded = {
+    lines: saleLines,
+    payments: salePayments,
+    receiptSeq: await nextReceiptSeq(ports, actor.deviceId),
+  };
   const event = await ports.events.append({
     id: ports.ids.next(),
     type: SALE_RECORDED,
@@ -254,16 +294,88 @@ export async function recordSale(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  return { ok: true, sale: toSale(event, accounts) };
+  return { ok: true, sale: toSale(event, accounts, null) };
+}
+
+/**
+ * The next number in this Device's own receipt sequence. Only this Device
+ * records with its id, and it holds every event it recorded, so the sequence
+ * has no gaps and no other Device's numbers can collide with it. One tab at a
+ * time holds the Device's database, so no other writer takes the same number.
+ */
+async function nextReceiptSeq(ports: Pick<Ports, "events">, deviceId: string) {
+  const sales = await ports.events.ofType(SALE_RECORDED);
+  return sales.filter((sale) => sale.deviceId === deviceId).length + 1;
+}
+
+/**
+ * Notes on a Sale the fiscal document, such as an electronic invoice, that
+ * another system issued for it. Any User may add one; adding another replaces
+ * it, and both stay in the Sale's history. Velkra never issues one itself.
+ */
+export async function addFiscalDocumentReference(
+  ports: Ports,
+  actor: Actor,
+  input: FiscalDocumentReferenceInput,
+): Promise<AddFiscalDocumentReferenceResult> {
+  const reference = input.reference.trim();
+  if (reference === "") return { ok: false, error: { kind: "ReferenceEmpty" } };
+  if (reference.length > FISCAL_DOCUMENT_REFERENCE_MAX)
+    return { ok: false, error: { kind: "ReferenceTooLong" } };
+  const sale = await ports.events.byId(input.saleId);
+  if (sale?.type !== SALE_RECORDED)
+    return { ok: false, error: { kind: "SaleNotFound" } };
+  const payload: FiscalDocumentReferenceAdded = {
+    saleId: sale.id,
+    reference,
+  };
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: FISCAL_DOCUMENT_REFERENCE_ADDED,
+    domain: "sales",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return {
+    ok: true,
+    sale: toSale(sale, await accountsById(ports), reference),
+  };
 }
 
 /** Every Sale, oldest first, naming its Transfer Accounts as they are named now. */
 export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
-  const [events, accounts] = await Promise.all([
+  const [events, accounts, references] = await Promise.all([
     ports.events.ofType(SALE_RECORDED),
     accountsById(ports),
+    fiscalDocumentReferences(ports),
   ]);
-  return events.map((event) => toSale(event, accounts));
+  return events.map((event) =>
+    toSale(event, accounts, references.get(event.id) ?? null),
+  );
+}
+
+/** Each Sale's Fiscal Document Reference as last added, by Sale id. */
+async function fiscalDocumentReferences(ports: Pick<Ports, "events">) {
+  const references = new Map<string, string>();
+  for (const event of await ports.events.ofType(
+    FISCAL_DOCUMENT_REFERENCE_ADDED,
+  )) {
+    const { payload } = event;
+    if (
+      !isRecord(payload) ||
+      typeof payload.saleId !== "string" ||
+      typeof payload.reference !== "string"
+    )
+      throw new Error(
+        `Business Event ${event.id} is not a valid Fiscal Document Reference.`,
+      );
+    references.set(payload.saleId, payload.reference);
+  }
+  return references;
 }
 
 /**
@@ -348,8 +460,9 @@ function unitKey(productId: string, serial: string) {
 function toSale(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
+  fiscalDocumentReference: string | null,
 ): Sale {
-  const { lines, payments } = saleRecorded(event);
+  const { lines, payments, receiptSeq } = saleRecorded(event);
   return {
     id: event.id,
     lines,
@@ -359,6 +472,8 @@ function toSale(
       evidencePhotoId: payment.evidencePhotoId,
     })),
     total: pesos(saleTotal(lines)),
+    receiptSeq,
+    fiscalDocumentReference,
     recordedAt: event.deviceTime,
     recordedBy: event.userId,
     deviceId: event.deviceId,
@@ -397,7 +512,8 @@ function saleRecorded(event: BusinessEvent): SaleRecorded {
     Array.isArray(payload.lines) &&
     payload.lines.every(isLine) &&
     Array.isArray(payload.payments) &&
-    payload.payments.every(isPayment)
+    payload.payments.every(isPayment) &&
+    Number.isSafeInteger(payload.receiptSeq)
   )
     return {
       lines: payload.lines.map(
@@ -414,6 +530,7 @@ function saleRecorded(event: BusinessEvent): SaleRecorded {
         amount,
         evidencePhotoId,
       })),
+      receiptSeq: Number(payload.receiptSeq),
     };
   throw new Error(`Business Event ${event.id} is not a valid Sale.`);
 }

@@ -7,6 +7,8 @@ import { formatBogotaDateTime, formatPesos } from "@velkra/ui/lib/format";
 import { productsCollection } from "../../../adapters/products-collection";
 import { salesCollection } from "../../../adapters/sales-collection";
 import { useUserName } from "../../../adapters/users-collection";
+import { SalesReceipt } from "../sales-receipt";
+import { salesReceiptNumber } from "../sales-receipt/receipt";
 
 const card =
   "rounded-xl bg-surface px-3.5 py-3 shadow-[0_0_0_1px_var(--color-line)]";
@@ -14,7 +16,8 @@ const sectionTitle = "mb-2 text-[13px] font-semibold text-quiet";
 
 /**
  * One recorded Sale, as a warranty claim needs it: who sold what, when, each
- * unit's serial, the agreed prices, and how it was paid.
+ * unit's serial, the agreed prices, how it was paid, and its Sales Receipt
+ * to print or share again.
  */
 export function SaleDetail({
   saleId,
@@ -44,7 +47,9 @@ export function SaleDetail({
         <div className="text-center">
           <h1 className="text-base font-bold">Venta</h1>
           <p className="text-xs text-quiet">
-            {sale ? formatBogotaDateTime(sale.recordedAt) : ""}
+            {sale
+              ? `Recibo ${salesReceiptNumber(sale)} · ${formatBogotaDateTime(sale.recordedAt)}`
+              : ""}
           </p>
         </div>
       </header>
@@ -152,6 +157,13 @@ function SaleBody({
         Vendida por {userName(sale.recordedBy)} ·{" "}
         {formatBogotaDateTime(sale.recordedAt)}
       </p>
+
+      <section aria-labelledby="sale-receipt-title">
+        <h2 id="sale-receipt-title" className={sectionTitle}>
+          Recibo de venta
+        </h2>
+        <SalesReceipt sale={sale} />
+      </section>
     </div>
   );
 }

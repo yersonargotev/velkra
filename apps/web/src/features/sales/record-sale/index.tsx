@@ -12,6 +12,9 @@ import { formatPesos } from "@velkra/ui/lib/format";
 import { devicePorts } from "../../../adapters/device-ports";
 import { currentActor } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
+import { FiscalDocumentReference } from "../fiscal-document-reference";
+import { SalesReceipt } from "../sales-receipt";
+import { methodName, salesReceiptNumber } from "../sales-receipt/receipt";
 import {
   balanceProblem,
   CASH,
@@ -73,7 +76,7 @@ type Step =
 const STEPS = {
   products: "Paso 1 de 3 · Productos",
   payment: "Paso 2 de 3 · Forma de pago",
-  confirmed: "Paso 3 de 3 · Confirmada",
+  confirmed: "Paso 3 de 3 · Recibo",
 };
 
 const headerButton =
@@ -268,6 +271,7 @@ export function RecordSale({
         <Confirmed
           sale={step.sale}
           change={step.change}
+          onSale={(sale) => setStep({ ...step, sale })}
           onNewSale={startOver}
           onHome={() => onHome()}
         />
@@ -276,20 +280,26 @@ export function RecordSale({
   );
 }
 
-/** Step 3: the Sale is recorded; the next Customer is one tap away. */
+/**
+ * Step 3: the Sale is recorded with its Sales Receipt to print or share, and
+ * its optional Fiscal Document Reference; the next Customer is one tap away.
+ */
 function Confirmed({
   sale,
   change,
+  onSale,
   onNewSale,
   onHome,
 }: {
   sale: Sale;
   change: number;
+  /** The Sale changed, as when its Fiscal Document Reference is added. */
+  onSale: (sale: Sale) => void;
   onNewSale: () => void;
   onHome: () => void;
 }) {
   const paidWith = sale.payments
-    .map(({ method }) => (method === "cash" ? "Efectivo" : method.name))
+    .map(({ method }) => methodName(method))
     .join(" + ");
   return (
     <>
@@ -301,7 +311,9 @@ function Confirmed({
           <strong className="text-[22px]">
             Venta registrada · {formatPesos(sale.total)}
           </strong>
-          <span className="text-[13px] text-quiet">{paidWith}</span>
+          <span className="text-[13px] text-quiet">
+            Recibo {salesReceiptNumber(sale)} · {paidWith}
+          </span>
         </output>
         {change > 0 ? (
           <p className="flex items-center justify-between rounded-xl bg-ok-soft px-3.5 py-2.5 text-ok">
@@ -309,6 +321,8 @@ function Confirmed({
             <strong className="text-lg">{formatPesos(change)}</strong>
           </p>
         ) : null}
+        <SalesReceipt sale={sale} />
+        <FiscalDocumentReference sale={sale} onAdded={onSale} />
       </div>
       <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
         <button

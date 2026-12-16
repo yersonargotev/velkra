@@ -33,6 +33,7 @@ const KINDS: Record<string, string> = {
   StockCountLineDiscarded: "Ajuste de conteo descartado",
   StockAdjusted: "Stock ajustado",
   SaleRecorded: "Venta registrada",
+  FiscalDocumentReferenceAdded: "Documento fiscal anotado",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */

@@ -3,13 +3,17 @@ import { describe, expect, test } from "bun:test";
 import {
   createTransferAccount,
   deactivateTransferAccount,
+  recordExpense,
 } from "@velkra/core/cash";
 import { createProduct, type NewProductInput } from "@velkra/core/catalog";
 import type { Ports } from "@velkra/core/events";
 import { readPhoto } from "@velkra/core/photos";
 import {
+  addFiscalDocumentReference,
+  type AddFiscalDocumentReferenceError,
   discountPercent,
   listSales,
+  receiptNumber,
   recordSale,
   type RecordSaleError,
   type SaleInput,
@@ -22,7 +26,13 @@ import {
   recordStockCount,
 } from "@velkra/core/stock";
 
-import { administrator, fixedClock, inMemoryCore, seller } from "./support";
+import {
+  administrator,
+  expenseCategoryId,
+  fixedClock,
+  inMemoryCore,
+  seller,
+} from "./support";
 
 const blank: NewProductInput = {
   name: "",
@@ -386,5 +396,128 @@ describe("selling", () => {
       state: "applied",
       stock: 3,
     });
+  });
+});
+
+describe("a Sales Receipt", () => {
+  test("is numbered with its Device's own sequence, with no gap for other records", async () => {
+    const { ports, blender } = await store();
+    const sell = () =>
+      recordSale(ports, seller, {
+        lines: [{ productId: blender, quantity: 1, unitPrice: 200_000 }],
+        payments: [cash(200_000)],
+      });
+
+    await sell();
+    await recordExpense(ports, seller, {
+      expenseCategoryId: await expenseCategoryId(ports, "Transporte"),
+      amount: 12_000,
+      description: "Domicilio",
+      paidWith: "cash",
+    });
+    await recordSale(ports, seller, { lines: [], payments: [] });
+    const third = await sell();
+    await sell();
+
+    expect((await listSales(ports)).map((sale) => sale.receiptSeq)).toEqual([
+      1, 2, 3,
+    ]);
+    expect(third.ok && third.sale.receiptSeq).toBe(2);
+  });
+
+  test("numbers each Device on its own, so two Devices never collide", async () => {
+    const { ports, blender } = await store();
+    const atDeviceB = { ...seller, deviceId: "device-b" };
+    const sell = (actor: typeof seller) =>
+      recordSale(ports, actor, {
+        lines: [{ productId: blender, quantity: 1, unitPrice: 200_000 }],
+        payments: [cash(200_000)],
+      });
+
+    await sell(seller);
+    await sell(atDeviceB);
+    await sell(seller);
+
+    expect(
+      (await listSales(ports)).map((sale) => [sale.deviceId, sale.receiptSeq]),
+    ).toEqual([
+      ["device-a", 1],
+      ["device-b", 1],
+      ["device-a", 2],
+    ]);
+  });
+
+  test("reads as the Device's Receipt Prefix and its sequence in six digits", () => {
+    expect(receiptNumber("A", 123)).toBe("A-000123");
+    expect(receiptNumber("BCD", 1)).toBe("BCD-000001");
+    expect(receiptNumber("A", 1_234_567)).toBe("A-1234567");
+  });
+});
+
+/** The store, with a blender sold. */
+async function soldBlender() {
+  const s = await store();
+  const sold = await recordSale(s.ports, seller, {
+    lines: [{ productId: s.blender, quantity: 1, unitPrice: 200_000 }],
+    payments: [cash(200_000)],
+  });
+  if (!sold.ok) throw new Error("The Sale was refused.");
+  return { ...s, saleId: sold.sale.id };
+}
+
+describe("a Fiscal Document Reference", () => {
+  test("is absent until a User adds one, as typed", async () => {
+    const { ports, saleId } = await soldBlender();
+    expect((await listSales(ports))[0]?.fiscalDocumentReference).toBeNull();
+
+    const added = await addFiscalDocumentReference(ports, seller, {
+      saleId,
+      reference: "  FE-1043 ",
+    });
+
+    expect(added.ok && added.sale.fiscalDocumentReference).toBe("FE-1043");
+    expect((await listSales(ports))[0]?.fiscalDocumentReference).toBe(
+      "FE-1043",
+    );
+  });
+
+  test("added again replaces the one before", async () => {
+    const { ports, saleId } = await soldBlender();
+    await addFiscalDocumentReference(ports, seller, {
+      saleId,
+      reference: "FE-1034",
+    });
+
+    await addFiscalDocumentReference(ports, administrator, {
+      saleId,
+      reference: "FE-1043",
+    });
+
+    expect((await listSales(ports))[0]?.fiscalDocumentReference).toBe(
+      "FE-1043",
+    );
+  });
+
+  test.each<[string, string, AddFiscalDocumentReferenceError["kind"]]>([
+    ["empty", "   ", "ReferenceEmpty"],
+    ["longer than 60 characters", "F".repeat(61), "ReferenceTooLong"],
+  ])("is refused %s", async (_, reference, kind) => {
+    const { ports, saleId } = await soldBlender();
+
+    expect(
+      await addFiscalDocumentReference(ports, seller, { saleId, reference }),
+    ).toEqual({ ok: false, error: { kind } });
+    expect((await listSales(ports))[0]?.fiscalDocumentReference).toBeNull();
+  });
+
+  test("is refused for a Sale this Device does not have", async () => {
+    const { ports } = await soldBlender();
+
+    expect(
+      await addFiscalDocumentReference(ports, seller, {
+        saleId: "nowhere",
+        reference: "FE-1043",
+      }),
+    ).toEqual({ ok: false, error: { kind: "SaleNotFound" } });
   });
 });

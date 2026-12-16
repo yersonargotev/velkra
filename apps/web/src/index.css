@@ -1,1 +1,16 @@
 @import "@velkra/ui/globals.css";
+
+/* A Printable's copy prints alone, and only on paper. */
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  body > :not(.print-sheet) {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block;
+  }
+}

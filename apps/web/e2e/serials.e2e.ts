@@ -80,5 +80,9 @@ test("serialized units carry their serial from the count to the Sale, and a sold
   await expect(
     page.getByRole("list", { name: `Seriales de ${tv}` }),
   ).toContainText(`Serial ${typed}`);
-  await expect(page.getByText("$ 4.000.000").last()).toBeVisible();
+  const receipt = page.getByRole("region", {
+    name: /Recibo de venta [A-Z]+-\d{6}/,
+  });
+  await expect(receipt).toContainText(`Serial ${typed}`);
+  await expect(receipt.getByRole("button", { name: "Imprimir" })).toBeVisible();
 });
