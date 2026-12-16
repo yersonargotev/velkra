@@ -15,6 +15,7 @@ const PATHS = {
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2",
   camera: "M4 7h4l2-3h4l2 3h4v13H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  chart: "M4 20V11M10 20V5M16 20v-6M2 20h20",
   check: "M5 13l4 4L19 7",
   inflow: "M12 3v12M7 10l5 5 5-5M4 21h16",
   transfer: "M4 8h15l-4-4M20 16H5l4 4",
