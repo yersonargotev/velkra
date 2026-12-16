@@ -22,9 +22,9 @@ import { useUserName } from "../../../adapters/users-collection";
 import { InstallmentReceipt } from "../installment-receipt";
 import { LayawaySummary } from "../layaway-summary";
 import {
-  installmentReceiptNumber,
   methodName,
   productsLine,
+  receiptNumberOf,
 } from "../layaway-summary/labels";
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
@@ -195,8 +195,7 @@ export function LayawayDetail({
                 <Icon name="receipt" size={18} />
                 <span className="min-w-0 flex-1">
                   <strong className="block text-sm">
-                    Convertido en venta · Recibo{" "}
-                    {installmentReceiptNumber(sale)}
+                    Convertido en venta · Recibo {receiptNumberOf(sale)}
                   </strong>
                   <span className="block text-xs text-quiet">
                     {formatBogotaDateTime(sale.recordedAt)} ·{" "}
@@ -259,7 +258,7 @@ export function LayawayDetail({
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {layaway.installments.toReversed().map((installment) => {
-                    const number = installmentReceiptNumber(installment);
+                    const number = receiptNumberOf(installment);
                     const open = shown === installment.id;
                     return (
                       <li

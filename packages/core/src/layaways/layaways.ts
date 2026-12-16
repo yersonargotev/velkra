@@ -124,7 +124,7 @@ export type Layaway = {
   holdUntil: string;
   /** Oldest first, in Device time. */
   installments: Installment[];
-  /** Renewals, oldest first, in Device time. */
+  /** Renewals and Product Changes, oldest first, in Device time. */
   changes: LayawayChange[];
   paid: Pesos;
   /** What remains to pay: zero once paid in full. */
@@ -417,9 +417,7 @@ export async function renewLayaway(
 ): Promise<
   { ok: true; layaway: Layaway } | { ok: false; error: RenewLayawayError }
 > {
-  const layaway = (await listLayaways(ports)).find(
-    ({ id }) => id === input.layawayId,
-  );
+  const layaway = await findLayaway(ports, input.layawayId);
   if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
   const deviceTime = ports.clock.now();
   if (layawayState(layaway, deviceTime) !== "expired")
@@ -483,9 +481,7 @@ export async function changeLayawayProduct(
   | { ok: true; layaway: Layaway }
   | { ok: false; error: ChangeLayawayProductError }
 > {
-  const layaway = (await listLayaways(ports)).find(
-    ({ id }) => id === input.layawayId,
-  );
+  const layaway = await findLayaway(ports, input.layawayId);
   if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
   if (layaway.saleId !== null)
     return { ok: false, error: { kind: "LayawayCompleted" } };
@@ -537,9 +533,7 @@ export async function convertLayaway(
   | { ok: true; layaway: Layaway; sale: Sale }
   | { ok: false; error: ConvertLayawayError }
 > {
-  const layaway = (await listLayaways(ports)).find(
-    ({ id }) => id === input.layawayId,
-  );
+  const layaway = await findLayaway(ports, input.layawayId);
   if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
   if (layaway.saleId !== null)
     return { ok: false, error: { kind: "LayawayCompleted" } };
@@ -576,19 +570,22 @@ function unitPrices(lines: readonly LayawayLine[]) {
   }));
 }
 
+/** One Layaway by its id, if this Device knows it. */
+async function findLayaway(ports: Pick<Ports, "events">, layawayId: string) {
+  return (await listLayaways(ports)).find(({ id }) => id === layawayId);
+}
+
 /** A Layaway as just recorded. */
 async function stored(ports: Pick<Ports, "events">, layawayId: string) {
-  const layaway = (await listLayaways(ports)).find(
-    ({ id }) => id === layawayId,
-  );
+  const layaway = await findLayaway(ports, layawayId);
   if (!layaway) throw new Error("The Layaway was not stored.");
   return layaway;
 }
 
 /**
- * Every Layaway, oldest first, with its Installments and Renewals in Device
- * time, what is paid, and what remains, naming Transfer Accounts as they are
- * named now.
+ * Every Layaway, oldest first, with its Installments, Renewals, and Product
+ * Changes in Device time, what is paid, what remains, any pending Refund, and
+ * the Sale that completed it, naming Transfer Accounts as they are named now.
  */
 export async function listLayaways(
   ports: Pick<Ports, "events">,
@@ -614,9 +611,20 @@ export async function listLayaways(
   );
   for (const event of inDeviceTime) {
     if (event.type === LAYAWAY_RENEWED) {
-      const { layawayId, lines, holdUntil } = layawayRenewed(event);
-      const layaway = layaways.get(layawayId);
+      const renewal = layawayRenewed(event);
+      const layaway = layaways.get(renewal.layawayId);
       if (!layaway) continue;
+      // A Product Change another Device made before this Renewal, synced
+      // since, keeps its line: the Renewal priced the line it knew.
+      const lines = layaway.lines.map((current, i) => {
+        const priced = renewal.lines[i];
+        return priced &&
+          priced.productId === current.productId &&
+          priced.quantity === current.quantity
+          ? priced
+          : current;
+      });
+      const { holdUntil } = renewal;
       layaway.changes.push({
         kind: "renewal",
         id: event.id,

@@ -614,6 +614,30 @@ describe("a Layaway Renewal", () => {
     expect(await listLayaways(s.ports)).toEqual([renewed.layaway]);
   });
 
+  test("keeps a Product Change another Device made before it, synced later", async () => {
+    const s = await store();
+    const layaway = await expired(s);
+    s.clock.set("2027-06-02T14:00:00Z");
+    await renewLayaway(s.ports, s.marta, {
+      layawayId: layaway.id,
+      lines: [{ heldPrice: 1_500_000 }, { heldPrice: 180_000 }],
+    });
+    // Made offline on 1 June, before the Renewal, and synced after it.
+    s.clock.set("2027-06-01T15:00:00Z");
+    await changeLayawayProduct(
+      s.ports,
+      { ...s.beto, deviceId: "device-b" },
+      { layawayId: layaway.id, lineIndex: 0, productId: s.stove, quantity: 1 },
+    );
+
+    const [listed] = await listLayaways(s.ports);
+    expect(listed?.lines).toMatchObject([
+      { productId: s.stove, quantity: 1, heldPrice: 700_000 },
+      { productId: s.blender, quantity: 2, heldPrice: 180_000 },
+    ]);
+    expect(listed).toMatchObject({ total: 1_060_000, holdUntil: "2027-11-02" });
+  });
+
   test("applies the Discount Limit to a Seller's new prices", async () => {
     const s = await store();
     const layaway = await expired(s);

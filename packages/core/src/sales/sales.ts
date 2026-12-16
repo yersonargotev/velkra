@@ -140,11 +140,14 @@ export type LayawaySaleInput = {
   }[];
 };
 
-export type RecordLayawaySaleError =
-  | { kind: "ProductNotFound" }
+/** Why the serials typed for a Sale's units are refused. */
+type SaleSerialError =
   | { kind: "SerialRequired"; productId: string }
   | UnitSerialsError
   | { kind: "SerialAlreadySold"; serial: string };
+
+export type RecordLayawaySaleError =
+  { kind: "ProductNotFound" } | SaleSerialError;
 
 export type RecordSaleResult =
   { ok: true; sale: Sale } | { ok: false; error: RecordSaleError };
@@ -372,8 +375,7 @@ async function serialChecker(ports: Pick<Ports, "events">) {
     quantity: number,
     typed: readonly string[] | undefined,
   ):
-    | { ok: true; serials: string[] }
-    | { ok: false; error: RecordLayawaySaleError } => {
+    { ok: true; serials: string[] } | { ok: false; error: SaleSerialError } => {
     const checked = unitSerials(product, quantity, typed);
     if (!checked.ok) return checked;
     const { serials } = checked;

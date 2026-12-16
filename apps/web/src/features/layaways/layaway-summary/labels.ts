@@ -17,7 +17,7 @@ export const STATE_LABELS: Record<LayawayState, string> = {
  * Device's Receipt Prefix, "?" while this Device has not learned it, and its
  * place in the sequence both share.
  */
-export function installmentReceiptNumber(
+export function receiptNumberOf(
   receipt: Pick<Installment, "deviceId" | "receiptSeq">,
 ) {
   return receiptNumber(

@@ -21,9 +21,9 @@ import { EvidencePhoto } from "../../cash/record-cash-movement";
 import { InstallmentReceipt } from "../installment-receipt";
 import { LayawaySummary } from "../layaway-summary";
 import {
-  installmentReceiptNumber,
   methodName,
   productsLine,
+  receiptNumberOf,
 } from "../layaway-summary/labels";
 
 const MESSAGES: Record<
@@ -190,7 +190,7 @@ export function RecordInstallment({
               Abono registrado · {formatPesos(recorded.installment.amount)}
             </strong>
             <span className="text-[13px] text-quiet">
-              Recibo {installmentReceiptNumber(recorded.installment)} ·{" "}
+              Recibo {receiptNumberOf(recorded.installment)} ·{" "}
               {recorded.installment.payments
                 .map(({ method }) => methodName(method))
                 .join(" + ")}
