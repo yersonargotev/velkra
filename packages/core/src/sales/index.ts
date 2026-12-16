@@ -9,7 +9,6 @@ export {
   type AddFiscalDocumentReferenceError,
   type AddFiscalDocumentReferenceResult,
   discountPercent,
-  FISCAL_DOCUMENT_REFERENCE_ADDED,
   FISCAL_DOCUMENT_REFERENCE_MAX,
   type FiscalDocumentReferenceInput,
   listSales,

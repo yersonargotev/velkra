@@ -19,6 +19,11 @@ export function salesReceiptNumber(sale: Sale) {
   );
 }
 
+/** A payment method's name: "Efectivo", or its Transfer Account's current name. */
+export function methodName(method: Sale["payments"][number]["method"]) {
+  return method === "cash" ? "Efectivo" : method.name;
+}
+
 /** What the lines were discounted from their Reference Prices, in total. */
 function discounts(sale: Sale) {
   return sale.lines.reduce(
@@ -63,7 +68,7 @@ export function receiptRows(
     { kind: "pair", left: "TOTAL", right: formatPesos(sale.total), bold: true },
     ...sale.payments.map(({ method, amount }): ReceiptRow => ({
       kind: "pair",
-      left: method === "cash" ? "Efectivo" : method.name,
+      left: methodName(method),
       right: formatPesos(amount),
     })),
     ...(discounted > 0

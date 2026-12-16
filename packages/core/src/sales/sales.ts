@@ -258,7 +258,8 @@ export async function recordSale(
 /**
  * The next number in this Device's own receipt sequence. Only this Device
  * records with its id, and it holds every event it recorded, so the sequence
- * has no gaps and no other Device's numbers can collide with it.
+ * has no gaps and no other Device's numbers can collide with it. One tab at a
+ * time holds the Device's database, so no other writer takes the same number.
  */
 async function nextReceiptSeq(ports: Pick<Ports, "events">, deviceId: string) {
   const sales = await ports.events.ofType(SALE_RECORDED);

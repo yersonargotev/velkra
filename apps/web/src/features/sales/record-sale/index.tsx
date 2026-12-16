@@ -14,7 +14,7 @@ import { currentActor } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
 import { FiscalDocumentReference } from "../fiscal-document-reference";
 import { SalesReceipt } from "../sales-receipt";
-import { salesReceiptNumber } from "../sales-receipt/receipt";
+import { methodName, salesReceiptNumber } from "../sales-receipt/receipt";
 import {
   balanceProblem,
   CASH,
@@ -283,7 +283,7 @@ function Confirmed({
   onHome: () => void;
 }) {
   const paidWith = sale.payments
-    .map(({ method }) => (method === "cash" ? "Efectivo" : method.name))
+    .map(({ method }) => methodName(method))
     .join(" + ");
   return (
     <>
