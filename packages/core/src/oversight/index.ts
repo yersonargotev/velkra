@@ -1,251 +1,135 @@
 /**
- * Oversight: the Review List, the Administrator's single list of records
- * flagged for her attention, each of which she marks as reviewed without
- * changing the record.
+ * Oversight: what the Administrator watches over. So far, the Activity
+ * History: who recorded, corrected, or authorized each record, on which
+ * Device, and when; and the Review List of records flagged for her attention.
  */
-import { listAllUsers, listRevokedDevices } from "../access";
-import { type Expense, listExpenses } from "../cash";
-import type { Actor, BusinessEvent, Ports } from "../events";
-import { isPesos, type Pesos } from "../money";
+import { listAllUsers } from "../access";
+import type { Actor, ArrivedEvent, Ports } from "../events";
 
-const EXPENSE_THRESHOLD_SET = "ExpenseThresholdSet";
-const REVIEW_ITEM_REVIEWED = "ReviewItemReviewed";
+export {
+  expenseThreshold,
+  type FlaggedRecord,
+  markReviewed,
+  type MarkReviewedError,
+  type ReviewFlag,
+  type ReviewItem,
+  reviewList,
+  setExpenseThreshold,
+  type SetExpenseThresholdError,
+} from "./review-list";
 
-/** Why a record is on the Review List. */
-export type ReviewFlag =
-  | { reason: "ExpenseAboveThreshold"; threshold: Pesos }
-  | { reason: "ExpenseVoidedBySeller"; voidReason: string }
-  | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
-  | {
-      reason: "RecordedAfterDeviceRevoked";
-      receiptPrefix: string;
-      revokedAt: Date;
-    };
+/** A User as the Activity History names them; null for one this Device does not know. */
+export type ActivityPerson = { id: string; name: string | null };
 
-/** The flagged record: one Business Event, with who recorded it, where, and when. */
-export type FlaggedRecord = {
-  eventId: string;
-  type: string;
-  recordedAt: Date;
-  recordedBy: string;
-  /** The User's name, removed Users included; null for a User this Device never received. */
-  recordedByName: string | null;
-  deviceId: string;
-};
-
-export type ReviewItem = {
-  /** One per flag and record, so each flag is reviewed on its own. */
+export type ActivityEntry = {
+  /** The Business Event. */
   id: string;
-  flag: ReviewFlag;
-  record: FlaggedRecord;
-  /** The Expense the record is or voids; null for any other record. */
-  expense: Expense | null;
-  /** Who marked the item reviewed, and when; null while it awaits her. */
-  reviewed: { by: string; at: Date } | null;
+  /** Its type, such as `ExpenseRecorded`. */
+  type: string;
+  /** Who recorded it. */
+  by: ActivityPerson;
+  deviceId: string;
+  /** When the Device recorded it. */
+  deviceTime: Date;
+  /** The Device time's date in America/Bogota, as `2026-12-15`. */
+  date: string;
+  /** When it reached the Store's database, once this Device has that stamp. */
+  arrivedAt: Date | null;
+  /** The event it corrects, and why. */
+  correction: { corrects: string; reason: string | null } | null;
+  /** The Administrator who approved it in person, and why. */
+  authorization: { by: ActivityPerson; reason: string } | null;
 };
 
-/** Only an Administrator may run the command. */
-type AdministratorOnly = { kind: "AdministratorOnly" };
+export type ActivityFilter = {
+  /** Who recorded, corrected, or authorized it. */
+  userId?: string;
+  type?: string;
+  /** A date in America/Bogota, as `2026-12-15`. */
+  date?: string;
+};
 
-export type SetExpenseThresholdError =
-  AdministratorOnly | { kind: "AmountNotPositivePesos" };
+export type ActivityHistoryError = { kind: "AdministratorOnly" };
 
-export type MarkReviewedError =
-  | AdministratorOnly
-  | { kind: "ReviewItemNotFound" }
-  | { kind: "AlreadyReviewed" };
+const bogotaDate = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "America/Bogota",
+});
 
-type ExpenseThresholdSet = { amount: Pesos };
-type ReviewItemReviewed = { itemId: string };
-
-/**
- * The Administrator sets the Expense threshold: Expenses recorded from then on
- * above it are flagged for her review, never refused.
- */
-export async function setExpenseThreshold(
-  { events, clock, ids }: Ports,
+/** Every Business Event this Device holds, newest first. Administrators only. */
+export async function activityHistory(
+  { events }: Pick<Ports, "events">,
   actor: Actor,
-  input: { amount: number },
-): Promise<{ ok: true } | { ok: false; error: SetExpenseThresholdError }> {
+): Promise<
+  | { ok: true; entries: ActivityEntry[] }
+  | { ok: false; error: ActivityHistoryError }
+> {
   if (actor.role !== "administrator")
     return { ok: false, error: { kind: "AdministratorOnly" } };
-  const { amount } = input;
-  if (!isPesos(amount) || amount <= 0)
-    return { ok: false, error: { kind: "AmountNotPositivePesos" } };
-
-  const payload: ExpenseThresholdSet = { amount };
-  await events.append({
-    id: ids.next(),
-    type: EXPENSE_THRESHOLD_SET,
-    domain: "oversight",
-    payload,
-    corrects: null,
-    userId: actor.userId,
-    deviceId: actor.deviceId,
-    deviceTime: clock.now(),
-    authorization: null,
+  const [all, users] = await Promise.all([
+    events.all(),
+    listAllUsers({ events }),
+  ]);
+  const names = new Map(users.map((user) => [user.id, user.name]));
+  const person = (id: string): ActivityPerson => ({
+    id,
+    name: names.get(id) ?? null,
   });
-  return { ok: true };
-}
-
-/** The Expense threshold in effect now, or null until the Administrator sets one. */
-export async function expenseThreshold({
-  events,
-}: Pick<Ports, "events">): Promise<Pesos | null> {
-  return (await thresholds(events)).at(-1)?.amount ?? null;
-}
-
-/**
- * Every flagged record, oldest first, reviewed or not:
- * - an Expense above the threshold in effect when it was recorded;
- * - a Seller's void of an Expense;
- * - anything a removed User recorded from their removal on, or a revoked
- *   Device from its revocation on, before learning of it at its next sync.
- */
-export async function reviewList({
-  events,
-}: Pick<Ports, "events">): Promise<ReviewItem[]> {
-  const [all, users, revokedDevices, expenses, limits, reviews] =
-    await Promise.all([
-      events.all(),
-      listAllUsers({ events }),
-      listRevokedDevices({ events }),
-      listExpenses({ events }),
-      thresholds(events),
-      events.ofType(REVIEW_ITEM_REVIEWED),
-    ]);
-  const usersById = new Map(users.map((user) => [user.id, user]));
-  const revoked = new Map(revokedDevices.map((d) => [d.deviceId, d]));
-  const eventsById = new Map(all.map((event) => [event.id, event]));
-  // The Expense each record is or voids.
-  const expenseOf = new Map<string, Expense>();
-  for (const expense of expenses) {
-    expenseOf.set(expense.id, expense);
-    if (expense.voided) expenseOf.set(expense.voided.id, expense);
-  }
-  const reviewed = new Map<string, { by: string; at: Date }>();
-  for (const event of reviews) {
-    const { itemId } = reviewItemReviewed(event);
-    if (!reviewed.has(itemId))
-      reviewed.set(itemId, { by: event.userId, at: event.deviceTime });
-  }
-
-  const items: ReviewItem[] = [];
-  const flag = (eventId: string, reviewFlag: ReviewFlag) => {
-    const event = eventsById.get(eventId);
-    if (!event) return;
-    const id = `${reviewFlag.reason}:${eventId}`;
-    items.push({
-      id,
-      flag: reviewFlag,
-      record: {
-        eventId,
-        type: event.type,
-        recordedAt: event.deviceTime,
-        recordedBy: event.userId,
-        recordedByName: usersById.get(event.userId)?.name ?? null,
-        deviceId: event.deviceId,
-      },
-      expense: expenseOf.get(eventId) ?? null,
-      reviewed: reviewed.get(id) ?? null,
-    });
+  return {
+    ok: true,
+    entries: all.map((event) => toEntry(event, person)).toReversed(),
   };
+}
 
-  for (const expense of expenses) {
-    const threshold = thresholdAt(limits, expense.recordedAt);
-    if (threshold !== null && expense.amount > threshold)
-      flag(expense.id, { reason: "ExpenseAboveThreshold", threshold });
-    const { voided } = expense;
-    if (voided && usersById.get(voided.voidedBy)?.role === "seller")
-      flag(voided.id, {
-        reason: "ExpenseVoidedBySeller",
-        voidReason: voided.reason,
-      });
-  }
-  for (const event of all) {
-    const removedAt = usersById.get(event.userId)?.removedAt;
-    if (removedAt && event.deviceTime >= removedAt)
-      flag(event.id, { reason: "RecordedAfterUserRemoved", removedAt });
-    const device = revoked.get(event.deviceId);
-    if (device && event.deviceTime >= device.revokedAt)
-      flag(event.id, {
-        reason: "RecordedAfterDeviceRevoked",
-        receiptPrefix: device.receiptPrefix,
-        revokedAt: device.revokedAt,
-      });
-  }
-  return items.toSorted(
-    (a, b) =>
-      a.record.recordedAt.getTime() - b.record.recordedAt.getTime() ||
-      a.id.localeCompare(b.id),
+/** The entries that match every filter given. */
+export function filterActivity(
+  entries: ActivityEntry[],
+  { userId, type, date }: ActivityFilter,
+) {
+  return entries.filter(
+    (entry) =>
+      (!userId ||
+        entry.by.id === userId ||
+        entry.authorization?.by.id === userId) &&
+      (!type || entry.type === type) &&
+      (!date || entry.date === date),
   );
 }
 
-/** The Administrator marks an item reviewed. The flagged record never changes. */
-export async function markReviewed(
-  ports: Ports,
-  actor: Actor,
-  input: { itemId: string },
-): Promise<{ ok: true } | { ok: false; error: MarkReviewedError }> {
-  if (actor.role !== "administrator")
-    return { ok: false, error: { kind: "AdministratorOnly" } };
-  const item = (await reviewList(ports)).find(
-    (listed) => listed.id === input.itemId,
-  );
-  if (!item) return { ok: false, error: { kind: "ReviewItemNotFound" } };
-  if (item.reviewed) return { ok: false, error: { kind: "AlreadyReviewed" } };
-
-  const payload: ReviewItemReviewed = { itemId: item.id };
-  await ports.events.append({
-    id: ports.ids.next(),
-    type: REVIEW_ITEM_REVIEWED,
-    domain: "oversight",
-    payload,
-    corrects: null,
-    userId: actor.userId,
-    deviceId: actor.deviceId,
-    deviceTime: ports.clock.now(),
-    authorization: null,
-  });
-  return { ok: true };
+function toEntry(
+  event: ArrivedEvent,
+  person: (id: string) => ActivityPerson,
+): ActivityEntry {
+  return {
+    id: event.id,
+    type: event.type,
+    by: person(event.userId),
+    deviceId: event.deviceId,
+    deviceTime: event.deviceTime,
+    date: bogotaDate.format(event.deviceTime),
+    arrivedAt: event.arrivedAt,
+    correction:
+      event.corrects === null
+        ? null
+        : { corrects: event.corrects, reason: reasonOf(event.payload) },
+    authorization:
+      event.authorization === null
+        ? null
+        : {
+            by: person(event.authorization.authorizedBy),
+            reason: event.authorization.reason,
+          },
+  };
 }
 
-/** Every threshold the Administrator set, oldest first. */
-async function thresholds(events: Ports["events"]) {
-  return (await events.ofType(EXPENSE_THRESHOLD_SET)).map((event) => ({
-    amount: expenseThresholdSet(event).amount,
-    setAt: event.deviceTime,
-  }));
-}
-
-/** The threshold in effect at `time`: the last one set by then. */
-function thresholdAt(limits: { amount: Pesos; setAt: Date }[], time: Date) {
-  return limits.findLast((limit) => limit.setAt <= time)?.amount ?? null;
-}
-
-function expenseThresholdSet(event: BusinessEvent): ExpenseThresholdSet {
-  const { payload } = event;
-  // Payloads arrive through sync from other Devices, so they are checked.
-  if (
-    typeof payload === "object" &&
+/** A correction's reason, which its payload carries as `reason`. */
+function reasonOf(payload: unknown) {
+  return typeof payload === "object" &&
     payload !== null &&
-    "amount" in payload &&
-    isPesos(payload.amount)
-  )
-    return { amount: payload.amount };
-  throw new Error(
-    `Business Event ${event.id} is not a valid Expense threshold.`,
-  );
-}
-
-function reviewItemReviewed(event: BusinessEvent): ReviewItemReviewed {
-  const { payload } = event;
-  if (
-    typeof payload === "object" &&
-    payload !== null &&
-    "itemId" in payload &&
-    typeof payload.itemId === "string"
-  )
-    return { itemId: payload.itemId };
-  throw new Error(`Business Event ${event.id} is not a valid review mark.`);
+    "reason" in payload &&
+    typeof payload.reason === "string"
+    ? payload.reason
+    : null;
 }

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 
 import { recordExpense } from "@velkra/core/cash";
 
+import { stampArrivals } from "../src/arrivals";
 import { scratchSpace, seller } from "./support";
 
 const scratch = scratchSpace();
@@ -12,38 +13,18 @@ afterAll(scratch.cleanUp);
  * server hook, but its server applies each push as SQL statements, so a
  * trigger on the Store's database fires there, at the server's clock. The
  * trigger reaches every Device with the schema, so it must do nothing on a
- * Device, whose database alone holds Turso Sync's change log, `turso_cdc`.
+ * Device, whose database alone holds Turso Sync's change log, `turso_cdc`
+ * (src/arrivals.ts).
  */
-const ARRIVALS_TABLE =
-  "CREATE TABLE event_arrivals (event_id TEXT PRIMARY KEY, arrived_at INTEGER NOT NULL)";
-const STAMP_ARRIVAL = `CREATE TRIGGER stamp_arrival AFTER INSERT ON business_events
-  WHEN NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'turso_cdc')
-  BEGIN
-    INSERT OR IGNORE INTO event_arrivals
-    VALUES (NEW.id, CAST(unixepoch('subsec') * 1000 AS INTEGER));
-  END`;
-
-/** Runs a statement on the Store's database itself, as `turso db shell` does. */
-async function onStore(url: string, sql: string) {
-  const response = await fetch(`${url}/v2/pipeline`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ requests: [{ type: "execute", stmt: { sql } }] }),
-  });
-  const body = (await response.json()) as { results: { type: string }[] };
-  if (body.results[0]?.type !== "ok")
-    throw new Error(`The Store refused ${sql}: ${JSON.stringify(body)}`);
-}
-
 type Device = Awaited<ReturnType<typeof scratch.device>>;
 
-/** When each Business Event reached the Store, as a Device sees it. */
+/** When each Business Event reached the Store, as a Device sees it after a pull. */
 async function arrivals(device: Device) {
   await device.client.pull();
-  const statement = await device.client.prepare(
-    "SELECT e.type, a.arrived_at AS arrivedAt FROM business_events e JOIN event_arrivals a ON a.event_id = e.id",
-  );
-  return (await statement.all()) as { type: string; arrivedAt: number }[];
+  return (await device.ports.events.all()).map(({ type, arrivedAt }) => ({
+    type,
+    arrivedAt: arrivedAt?.getTime() ?? null,
+  }));
 }
 
 describe("the Store's database stamps when each Business Event reached it", () => {
@@ -51,8 +32,9 @@ describe("the Store's database stamps when each Business Event reached it", () =
     const url = await scratch.syncServer(scratch.file("store.db"));
     const phone = await scratch.device(url, 1);
     await phone.client.push();
-    await onStore(url, ARRIVALS_TABLE);
-    await onStore(url, STAMP_ARRIVAL);
+    await stampArrivals(url);
+    // Stamping again changes nothing.
+    await stampArrivals(url);
     // The trigger now reaches the phone too.
     await phone.client.pull();
 
@@ -62,7 +44,9 @@ describe("the Store's database stamps when each Business Event reached it", () =
       description: "Taxi al banco",
       paidWith: "cash",
     });
-    expect(await arrivals(phone)).toEqual([]);
+    expect(await arrivals(phone)).toEqual([
+      { type: "ExpenseRecorded", arrivedAt: null },
+    ]);
     // A stamp taken when the phone recorded, as an unguarded trigger takes
     // it, would fall before the push.
     await Bun.sleep(1_000);

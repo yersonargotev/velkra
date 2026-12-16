@@ -194,7 +194,10 @@ async function knownUsers({ events }: Pick<Ports, "events">) {
 /** A User the Store ever had, with when an Administrator removed them, if she did. */
 export type StoreUser = User & { removedAt: Date | null };
 
-/** Every User the Store ever had, removed ones included, by name. */
+/**
+ * Every User the Store ever had, removed ones included, by name, so what a
+ * removed User recorded stays attributed to them.
+ */
 export async function listAllUsers({
   events,
 }: Pick<Ports, "events">): Promise<StoreUser[]> {

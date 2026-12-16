@@ -14,25 +14,13 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { reviewListCollection } from "../../../adapters/review-list-collection";
 import { currentActor } from "../../../adapters/session";
 import { usersCollection } from "../../../adapters/users-collection";
+import { kindLabel } from "../activity-history/kinds";
 import { ExpenseThreshold } from "../expense-threshold";
 
 const MESSAGES: Record<MarkReviewedError["kind"], string> = {
   AdministratorOnly: "Solo un Administrador puede hacerlo.",
   ReviewItemNotFound: "Eso ya no está en la lista.",
   AlreadyReviewed: "Ya estaba revisado.",
-};
-
-/** What each kind of record is, for records that are not Expenses. */
-const RECORD_TYPES: Record<string, string> = {
-  UserCreated: "Usuario creado",
-  UserPinChanged: "PIN cambiado",
-  UserRemoved: "Usuario quitado",
-  CustomerRecorded: "Cliente registrado",
-  CustomerEdited: "Cliente editado",
-  CustomerAnonymized: "Cliente anonimizado",
-  DeviceRevoked: "Teléfono desvinculado",
-  ExpenseThresholdSet: "Tope de gastos",
-  ReviewItemReviewed: "Revisión",
 };
 
 const alertClass =
@@ -74,7 +62,7 @@ function summary(item: ReviewItem) {
   const { expense, record } = item;
   if (expense)
     return `Gasto · ${expense.category.name} · ${formatPesos(expense.amount)} · ${expense.description}`;
-  return RECORD_TYPES[record.type] ?? record.type;
+  return kindLabel(record.type);
 }
 
 /** The count of items awaiting review, for the Home tile; nothing when none. */

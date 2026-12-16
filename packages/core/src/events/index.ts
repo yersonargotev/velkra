@@ -25,7 +25,10 @@ export type NewBusinessEvent = {
   type: string;
   domain: string;
   payload: unknown;
-  /** The event this one corrects, for reversals and voids. */
+  /**
+   * The event this one corrects, for reversals and voids. A correction's
+   * payload carries its reason as `reason`.
+   */
   corrects: string | null;
   userId: string;
   deviceId: string;
@@ -40,13 +43,20 @@ export type BusinessEvent = NewBusinessEvent & {
   deviceSeq: number;
 };
 
+/**
+ * A Business Event with when it reached the Store's database, as this Device
+ * last synced that stamp; null until then, or where the Store stamps no
+ * arrivals.
+ */
+export type ArrivedEvent = BusinessEvent & { arrivedAt: Date | null };
+
 export interface EventStore {
   /** Inserts the event and numbers it with the next sequence of its Device. */
   append(event: NewBusinessEvent): Promise<BusinessEvent>;
   /** Every event of one type, oldest first. */
   ofType(type: string): Promise<BusinessEvent[]>;
-  /** Every event, oldest first. */
-  all(): Promise<BusinessEvent[]>;
+  /** Every event, oldest first, with when it reached the Store. */
+  all(): Promise<ArrivedEvent[]>;
   /**
    * Replaces an event's payload with a copy stripped of personal data. The
    * only change a stored event ever takes (ADR 0004).

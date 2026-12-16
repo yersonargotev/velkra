@@ -39,5 +39,6 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.
 - [Record a Customer](./record-customer.md): any User records a Customer with name, phone, and Data Consent after the privacy text, with optional address and identity document, offline too.
 - [Customer profile](./customer-profile.md): a Customer's details, Data Consent, and change history; any User edits, and only the Administrator anonymizes, erasing personal data while the Customer stays.
+- [Activity History](./activity-history.md): the Administrator's list of every record with who made it, on which Device, its Device time, and when the Store acknowledged it, filtered by person, kind, and date, offline too; Sellers never see it.
 - [Void an Expense](./void-expense.md): a Seller voids her own Expense, an Administrator any, with a reason; it stays listed as voided, offline included.
 - [Review List](./review-list.md): the Administrator's `Revisión` lists Expenses above her threshold, Sellers' voids, and records from removed Users or revoked Devices; she marks each reviewed without changing it.

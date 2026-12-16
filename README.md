@@ -62,6 +62,19 @@ SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sy
 
 The local sync server checks no tokens and allows any origin. The Device database opens in one tab at a time (a Web Lock); a second tab waits and says so. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
+## Activity History
+
+An Administrator's **Actividad** screen lists every Business Event the Device holds, newest first: its kind, the User who recorded it, the Device, the Device time, and when the Store's database acknowledged it; a correction shows its reason (its payload's `reason`) and an Authorization its authorizer and reason. It filters by person, kind, and Bogota date, offline too, and Sellers never see it. Devices are named by receipt prefix from the Store's list as last fetched online.
+
+The acknowledgement is the Store's own clock: a trigger on the Store's database stamps each Business Event as a push delivers it, and every Device receives the stamps on its next pull ([research](./docs/research/server-arrival-time.md), [arrivals.ts](./packages/db/src/arrivals.ts)). It is not a Device migration. Create it once on the Store's database, after the first Device has synced (the trigger needs its table); a restore copies it with the schema:
+
+```sh
+bun run db:stamp-arrivals http://127.0.0.1:8081                                   # the local sync server
+SYNC_AUTH_TOKEN=$(turso db tokens create <db> -e 1d) bun run db:stamp-arrivals <url>  # Turso Cloud
+```
+
+Events that reached the Store before then read **Sincronización sin confirmar**.
+
 ## Customers
 
 Any User records a Customer under **Clientes** with a name, a phone number, and Data Consent, which the Customer gives after reading the privacy text the screen shows ([privacy-notice.ts](./apps/web/src/features/customers/record-customer/privacy-notice.ts), to be replaced with the Store adviser's wording). Address and identity document are optional. Edits are change events, so each Customer shows its change history. On a Customer's request, an Administrator anonymizes them: their personal data is erased from every event on each Device as it syncs, while the Customer and their Sales remain ([ADR 0004](./docs/adr/0004-anonymization-redacts-personal-data-in-place.md)).
