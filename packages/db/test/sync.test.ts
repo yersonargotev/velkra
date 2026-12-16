@@ -17,7 +17,7 @@ import {
 import { createProduct } from "@velkra/core/catalog";
 import type { Actor } from "@velkra/core/events";
 import { reviewList } from "@velkra/core/oversight";
-import { recordSale, type SaleInput } from "@velkra/core/sales";
+import { listSales, recordSale, type SaleInput } from "@velkra/core/sales";
 import { listStock, recordStockCount } from "@velkra/core/stock";
 
 import { businessEvents } from "../src/schema";
@@ -381,5 +381,49 @@ describe("concurrent Sales on two Devices", () => {
         [{ reason: "NegativeStock", quantity: -1 }, "SaleRecorded", fridge],
       ]);
     }
+  });
+});
+
+describe("Sales Receipts on two Devices", () => {
+  test("keep each Device's own numbers, without collisions, once they sync", async () => {
+    const { a, b } = await twoDevices();
+    const created = await createProduct(b.ports, atDeviceB, {
+      name: "Licuadora Oster",
+      brand: "",
+      reference: "",
+      color: "",
+      categoryId: null,
+      attributes: [],
+      photo: null,
+      serialized: null,
+      referencePrice: 200_000,
+    });
+    if (!created.ok) throw new Error("No Product.");
+    await sync(a, b);
+    const sale: SaleInput = {
+      lines: [
+        { productId: created.product.id, quantity: 1, unitPrice: 200_000 },
+      ],
+      payments: [{ method: "cash", amount: 200_000, evidencePhoto: null }],
+    };
+
+    // Offline, each Device issues its first two receipts.
+    for (const [device, actor] of [
+      [a, atDeviceA],
+      [b, atDeviceB],
+      [a, atDeviceA],
+      [b, atDeviceB],
+    ] as const)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- in recording order
+      await recordSale(device.ports, actor, sale);
+    await sync(a, b);
+
+    for (const device of [a, b])
+      expect(
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
+        (await listSales(device.ports))
+          .map((s) => `${s.deviceId} ${s.receiptSeq}`)
+          .toSorted(),
+      ).toEqual(["device-a 1", "device-a 2", "device-b 1", "device-b 2"]);
   });
 });
