@@ -49,19 +49,6 @@ function ageLabel(days: number) {
   return `Hace ${days} días`;
 }
 
-/** Home's count of Pending Deliveries still waiting at the Store; nothing when none. */
-export function PendingDeliveryCount() {
-  const { data } = useLiveQuery((q) =>
-    q.from({ delivery: pendingDeliveriesCollection }),
-  );
-  const count = data.filter((delivery) => delivery.delivered === null).length;
-  return count > 0 ? (
-    <span className="rounded-full bg-warn-soft px-1.5 text-[11px] leading-5 font-semibold text-warn">
-      {count}
-    </span>
-  ) : null;
-}
-
 /**
  * The Pending Deliveries screen: what waits at the Store, the oldest first so
  * it is followed up, and what was handed over, with who delivered it and
