@@ -20,6 +20,8 @@
     "apps/server": {
       "name": "server",
       "dependencies": {
+        "@libsql/client": "0.18.0",
+        "@velkra/core": "workspace:*",
         "hono": "^5.0.0",
         "varlock": "catalog:",
         "zod": "catalog:",
@@ -91,7 +93,7 @@
       "name": "@velkra/db",
       "dependencies": {
         "@libsql/client": "0.18.0",
-        "@tursodatabase/database-wasm": "0.8.4",
+        "@tursodatabase/sync-wasm": "0.8.4",
         "@velkra/core": "workspace:*",
         "drizzle-orm": "1.0.0-rc.6",
         "libsql": "catalog:",
@@ -802,11 +804,15 @@
 
     "@tursodatabase/database-linux-x64-gnu": ["@tursodatabase/database-linux-x64-gnu@0.8.4", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-gGaS21vusrbJ3Aw6ZcgPrmE7LgHPjJibh2n3JHgmLTmNVq0enfbtNqmlm5X20Dw3OvTHR5WPd6blGvk9gpvorw=="],
 
-    "@tursodatabase/database-wasm": ["@tursodatabase/database-wasm@0.8.4", "", { "dependencies": { "@tursodatabase/database-common": "^0.8.4", "@tursodatabase/database-wasm-common": "^0.8.4" } }, "sha512-CEKddmuTWGvmNwNVfzYNzPzIV+dRQsYxGuAp+lnQ5PeVbBSP7SDEphpZrZJIBcrj6j6DSoL4azMB31jzIuXOeA=="],
-
     "@tursodatabase/database-wasm-common": ["@tursodatabase/database-wasm-common@0.8.4", "", { "dependencies": { "@emnapi/core": "1.8.1", "@emnapi/runtime": "1.8.1", "@napi-rs/wasm-runtime": "1.0.7" } }, "sha512-NrKq97BzB8oR6/HHGALy4Copspq1fU2LaZEe5upA9V5dhud73A3tV3p4Kv+oIKBeVL22N+DLfmfdFeGvns/WHg=="],
 
     "@tursodatabase/database-win32-x64-msvc": ["@tursodatabase/database-win32-x64-msvc@0.8.4", "", { "os": "win32", "cpu": "x64" }, "sha512-85lyfmrtrberCfILhTTIME4VzjCNkLWZFMm9bYZKp1w7S2bwJ/Vl4UwXuhl7+vRVIJix1i7bn4wjBJ8k6sl82A=="],
+
+    "@tursodatabase/serverless": ["@tursodatabase/serverless@0.2.4", "", {}, "sha512-kqf3FINvTGx8N1iH/4e1Dkbr/om5q9qitshzvljtQXwZFQIsVP/mDE76mGg9U2dg/ElOZKFKtT1VXDgd39Dr1w=="],
+
+    "@tursodatabase/sync-common": ["@tursodatabase/sync-common@0.8.4", "", { "dependencies": { "@tursodatabase/database-common": "^0.8.4", "@tursodatabase/serverless": "^0.2.2" } }, "sha512-7w4E2aCbVxaBvyvc36PepqHupO02QDPRyI2mKttjz0mz/9Mk3mMj3UcXmaWnsIrxxIrtjrGw6NwuCGh1nt2GdA=="],
+
+    "@tursodatabase/sync-wasm": ["@tursodatabase/sync-wasm@0.8.4", "", { "dependencies": { "@tursodatabase/database-common": "^0.8.4", "@tursodatabase/database-wasm-common": "^0.8.4", "@tursodatabase/sync-common": "^0.8.4" } }, "sha512-q/UCW3KC20Q2n+4AdbkQYd0w4tL7OohBvHpbpkHHi/Bzszl3NE5ZFIxHdXDgVsY1xU52NnqPnK5yISJRp8p3Pg=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 

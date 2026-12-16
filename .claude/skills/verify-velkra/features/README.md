@@ -5,9 +5,10 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 ## Baseline preconditions
 
 - The production build is current and served by this run at `http://localhost:4174` (see Launch in [SKILL.md](../SKILL.md)).
+- The API is served by this run at `http://localhost:3174` on its own access database, without `SYNC_URL`.
 - `.claude/skills/verify-velkra/scripts/doctor.sh 4174` prints `DOCTOR OK`.
-- A fresh `velkra-verify` session, opened with `--device "Pixel 7"` and the skill's `playwright-cli.json` (time zone `Asia/Tokyo`).
-- Until enrollment and PIN unlock exist, every record belongs to a provisional Administrator; there is no sign-in step.
+- A fresh `velkra-verify` session, opened with `--device "Pixel 7"` and the skill's `playwright-cli.json` (time zone `Asia/Tokyo`), enrolled with a bootstrap code as in [Enroll a Device](./enroll-device.md).
+- Until PIN unlock exists, every record belongs to a provisional Administrator; there is no sign-in step.
 
 ## Driving conventions
 
@@ -24,6 +25,9 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 
 ## Features
 
+- [Enroll a Device](./enroll-device.md): a new Device opens on `Vincular este teléfono` and enrolls online with a single-use code.
+- [Issue an enrollment code](./issue-enrollment-code.md): an enrolled Device issues a 10-minute code that enrolls another Device with the receipt prefix assigned to it.
+- [Sync status](./sync-status.md): Home shows the Device's receipt prefix, its last sync time, and its count of records not yet sent.
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.
 - [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.

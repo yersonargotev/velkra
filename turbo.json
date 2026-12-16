@@ -39,14 +39,24 @@
     "db:local": {
       "cache": false,
       "persistent": true
+    },
+    "db:sync": {
+      "cache": false,
+      "persistent": true
     }
   },
   "globalEnv": [
+    "ACCESS_DATABASE_AUTH_TOKEN",
+    "ACCESS_DATABASE_URL",
     "CI",
     "CORS_ORIGIN",
     "DATABASE_AUTH_TOKEN",
     "DATABASE_URL",
     "NODE_ENV",
+    "SYNC_URL",
+    "TURSO_API_TOKEN",
+    "TURSO_DATABASE",
+    "TURSO_ORGANIZATION",
     "VITE_SERVER_URL",
     "_VARLOCK_ENV_KEY"
   ],

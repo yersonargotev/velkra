@@ -81,11 +81,6 @@ export async function listExpenses({ events }: Pick<Ports, "events">) {
   return (await events.ofType(EXPENSE_RECORDED)).map(toExpense);
 }
 
-/** The Expense a Business Event records, or null when it records something else. */
-export function expenseFromEvent(event: BusinessEvent): Expense | null {
-  return event.type === EXPENSE_RECORDED ? toExpense(event) : null;
-}
-
 function isExpenseRecorded(payload: unknown): payload is ExpenseRecorded {
   return (
     typeof payload === "object" &&

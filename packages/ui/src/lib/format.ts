@@ -24,3 +24,16 @@ const bogotaTime = new Intl.DateTimeFormat("es-CO", {
 export function formatBogotaTime(date: Date) {
   return bogotaTime.format(date);
 }
+
+const bogotaDateTime = new Intl.DateTimeFormat("es-CO", {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Bogota",
+});
+
+/** A day and time in America/Bogota, as in "15 dic, 3:41 p. m.". */
+export function formatBogotaDateTime(date: Date) {
+  return bogotaDateTime.format(date);
+}

@@ -23,7 +23,7 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 | Workspace         | Holds                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only). |
-| `apps/server`     | The Hono API on Bun: Device enrollment, revocation, and Turso tokens. One folder per capability.                            |
+| `apps/server`     | The Hono API on Bun: Device enrollment (`devices`) and Turso tokens (`sync`). One folder per capability.                    |
 | `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                |
 | `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                        |
 | `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                   |
@@ -31,9 +31,31 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 
 ## Local database
 
-Each Device stores its Business Events in Turso's local database in the browser (OPFS), through `@tursodatabase/database-wasm`. Its WebAssembly runs threads, so every page must be cross-origin isolated: the dev and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and production hosting must send them too. The root `overrides` pin `@emnapi/core` and `@emnapi/runtime` to the 1.8.1 that Turso's runtime is built against; newer versions fail to start its thread pool.
+Each Device stores its Business Events in Turso's local database in the browser (OPFS), through `@tursodatabase/sync-wasm`. Its WebAssembly runs threads, so every page must be cross-origin isolated: the dev and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and production hosting must send them too. The root `overrides` pin `@emnapi/core` and `@emnapi/runtime` to the 1.8.1 that Turso's runtime is built against; newer versions fail to start its thread pool.
 
 Tests of `core` commands live in `packages/db/test`, because they run against an in-memory Turso database through the real EventStore adapter, and `core` cannot import `db`.
+
+## Enrollment and sync
+
+Every screen but `/vincular` needs an enrolled Device. The developer enrolls the Store's first Device with a single-use bootstrap code, valid for 24 hours, issued on the server:
+
+```sh
+bun run --cwd apps/server bootstrap-code A   # A is the Device's receipt prefix
+```
+
+An enrolled Device then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
+
+With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
+
+`turso dev` (`bun run db:local`) does not speak the Turso Sync protocol. To sync phones locally, install `tursodb` once and run its sync server:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/tursodatabase/turso/releases/download/v0.8.4/turso_cli-installer.sh | sh
+bun run db:sync                                # sync server on http://127.0.0.1:8081, data in packages/db/sync.db
+SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sync through it
+```
+
+The local sync server checks no tokens and allows any origin. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
 ## Formatting and linting
 

@@ -1,16 +1,13 @@
 import { createCollection } from "@tanstack/react-db";
 
-import {
-  type Expense,
-  expenseFromEvent,
-  listExpenses,
-} from "@velkra/core/cash";
+import { type Expense, listExpenses } from "@velkra/core/cash";
 
 import { deviceEvents } from "./device-ports";
 
 /**
- * Every Expense, read reactively from Turso's local database. Business Events
- * are insert-only, so the collection only ever inserts.
+ * Every Expense, read reactively from Turso's local database: those recorded
+ * here and those other Devices synced in. Business Events are insert-only, so
+ * the collection only ever inserts.
  */
 export const expensesCollection = createCollection<Expense, string>({
   id: "expenses",
@@ -18,8 +15,10 @@ export const expensesCollection = createCollection<Expense, string>({
   sync: {
     sync: ({ begin, write, commit, markReady, fail }) => {
       const seen = new Set<string>();
-      const insert = (expenses: Expense[]) => {
-        const fresh = expenses.filter((expense) => !seen.has(expense.id));
+      const insertNew = async () => {
+        const fresh = (await listExpenses({ events: deviceEvents })).filter(
+          (expense) => !seen.has(expense.id),
+        );
         if (fresh.length === 0) return;
         begin();
         for (const expense of fresh) {
@@ -30,18 +29,20 @@ export const expensesCollection = createCollection<Expense, string>({
         void commit();
       };
 
-      const unsubscribe = deviceEvents.subscribe((event) => {
-        const expense = expenseFromEvent(event);
-        if (expense) insert([expense]);
+      // Reads run one after another, so two never insert the same Expense.
+      let reading = Promise.resolve();
+      const read = () => {
+        // A failed read does not stop the next one.
+        reading = reading.then(insertNew, insertNew);
+        return reading;
+      };
+
+      const unsubscribe = deviceEvents.subscribe(() => {
+        read().catch((error: unknown) =>
+          console.warn("Expenses not read", error),
+        );
       });
-      void (async () => {
-        try {
-          insert(await listExpenses({ events: deviceEvents }));
-          markReady();
-        } catch (error) {
-          fail(error);
-        }
-      })();
+      read().then(markReady, fail);
 
       return unsubscribe;
     },

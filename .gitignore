@@ -12,6 +12,10 @@ build
 apps/web/src/routeTree.gen.ts
 local.db
 local.db-*
+access.db
+access.db-*
+sync.db
+sync.db-*
 
 # Environment variables
 .env
