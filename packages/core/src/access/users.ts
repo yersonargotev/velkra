@@ -191,6 +191,19 @@ async function knownUsers({ events }: Pick<Ports, "events">) {
   return users;
 }
 
+/**
+ * Every User ever created, removed ones included, so what a removed User
+ * recorded stays attributed to them.
+ */
+export async function listAllUsers({
+  events,
+}: Pick<Ports, "events">): Promise<User[]> {
+  return (await events.ofType(USER_CREATED)).map((event) => {
+    const { name, role } = userCreated(event);
+    return { id: event.id, name, role };
+  });
+}
+
 /** Every User, by name. */
 export async function listUsers(ports: Pick<Ports, "events">): Promise<User[]> {
   return [...(await knownUsers(ports)).values()]
