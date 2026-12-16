@@ -8,7 +8,9 @@ import {
   recordExpense,
   renameExpenseCategory,
   renameTransferAccount,
+  voidExpense,
 } from "@velkra/core/cash";
+import type { Actor } from "@velkra/core/events";
 
 import { businessEvents } from "../src/schema";
 import {
@@ -55,6 +57,7 @@ describe("recording an Expense", () => {
         recordedAt: new Date("2026-12-15T20:41:00Z"),
         recordedBy: "user-seller",
         deviceId: "device-a",
+        voided: null,
       },
     ]);
   });
@@ -344,5 +347,108 @@ describe("an invalid Expense is rejected and records nothing", () => {
       error: { kind: "DescriptionMissing" },
     });
     expect(await listExpenses(ports)).toEqual([]);
+  });
+});
+
+/** A Seller's Expense, twenty minutes old. */
+async function recorded() {
+  const clock = fixedClock("2026-12-15T15:00:00Z");
+  const core = await inMemoryCore(clock);
+  const result = await recordExpense(core.ports, seller, electricityBill);
+  if (!result.ok) throw new Error("No Expense.");
+  clock.set("2026-12-15T15:20:00Z");
+  return { ...core, expense: result.expense };
+}
+
+describe("voiding an Expense", () => {
+  test("a Seller voids her own Expense with a reason; it stays listed, voided", async () => {
+    const { ports, expense } = await recorded();
+
+    const result = await voidExpense(ports, seller, {
+      expenseId: expense.id,
+      reason: " Lo registré dos veces ",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(await listExpenses(ports)).toEqual([
+      {
+        ...expense,
+        voided: {
+          id: expect.any(String),
+          reason: "Lo registré dos veces",
+          voidedAt: new Date("2026-12-15T15:20:00Z"),
+          voidedBy: "user-seller",
+          deviceId: "device-a",
+        },
+      },
+    ]);
+  });
+
+  test("is a new Business Event linked to the Expense, which is never changed", async () => {
+    const { db, ports, expense } = await recorded();
+    const before = await db.select().from(businessEvents);
+
+    await voidExpense(ports, seller, {
+      expenseId: expense.id,
+      reason: "Repetido",
+    });
+
+    const rows = await db.select().from(businessEvents);
+    expect(rows.slice(0, before.length)).toEqual(before);
+    expect(rows.at(-1)).toMatchObject({
+      type: "ExpenseVoided",
+      domain: "cash",
+      payload: { reason: "Repetido" },
+      corrects: expense.id,
+      userId: "user-seller",
+    });
+  });
+
+  test("an Administrator voids anyone's Expense", async () => {
+    const { ports, expense } = await recorded();
+    const marta: Actor = {
+      userId: "user-admin",
+      role: "administrator",
+      deviceId: "device-b",
+    };
+
+    const result = await voidExpense(ports, marta, {
+      expenseId: expense.id,
+      reason: "No era de la tienda",
+    });
+
+    expect(result.ok && result.expense.voided?.voidedBy).toBe("user-admin");
+  });
+
+  test("a Seller cannot void another User's Expense", async () => {
+    const { ports, expense } = await recorded();
+    const otherSeller: Actor = { ...seller, userId: "user-other" };
+
+    expect(
+      await voidExpense(ports, otherSeller, {
+        expenseId: expense.id,
+        reason: "Repetido",
+      }),
+    ).toEqual({ ok: false, error: { kind: "NotYourExpense" } });
+    expect((await listExpenses(ports))[0]?.voided).toBeNull();
+  });
+
+  test("a void needs a reason, a known Expense, and one void per Expense", async () => {
+    const { ports, expense } = await recorded();
+
+    expect(
+      await voidExpense(ports, seller, { expenseId: expense.id, reason: " " }),
+    ).toEqual({ ok: false, error: { kind: "ReasonMissing" } });
+    expect(
+      await voidExpense(ports, seller, { expenseId: "nope", reason: "Error" }),
+    ).toEqual({ ok: false, error: { kind: "ExpenseNotFound" } });
+    await voidExpense(ports, seller, { expenseId: expense.id, reason: "Uno" });
+    expect(
+      await voidExpense(ports, seller, {
+        expenseId: expense.id,
+        reason: "Dos",
+      }),
+    ).toEqual({ ok: false, error: { kind: "ExpenseAlreadyVoided" } });
+    expect((await listExpenses(ports))[0]?.voided?.reason).toBe("Uno");
   });
 });

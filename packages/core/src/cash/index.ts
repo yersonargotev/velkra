@@ -1,9 +1,10 @@
 /**
  * Cash Movements and Transfer Accounts. So far: Expenses, paid in cash or
- * from a Transfer Account; the Administrator's Worker Payments, Owner
- * Withdrawals, Owner Contributions, Internal Transfers, and Other Income,
- * which their recorder may void; and the Transfer Accounts and Expense
- * Categories the Administrator manages.
+ * from a Transfer Account, which their recorder or the Administrator may void;
+ * the Administrator's Worker Payments, Owner Withdrawals, Owner
+ * Contributions, Internal Transfers, and Other Income, which their recorder
+ * may void; and the Transfer Accounts and Expense Categories the
+ * Administrator manages.
  */
 import { expenseCategories, transferAccounts } from "./lists";
 
@@ -27,6 +28,10 @@ export {
   recordExpense,
   type RecordExpenseError,
   type RecordExpenseResult,
+  type ExpenseVoid,
+  voidExpense,
+  type VoidExpenseError,
+  type VoidExpenseResult,
 } from "./expenses";
 export type { PaymentMethod } from "./payment-methods";
 export type {

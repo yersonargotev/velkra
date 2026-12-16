@@ -184,6 +184,10 @@ _Avoid_: Purchase, Supplier Payment
 A Store-managed classification of Expenses, separate from the Categories of Products. Every Store starts with Servicios, Transporte, Aseo, Arriendo, and Otro; the Administrator creates, renames, and deactivates them.
 _Avoid_: Category (for Expenses), expense type
 
+**Expense Threshold**:
+The amount above which an Expense is flagged in the Review List when it is recorded. It never refuses an Expense. The Administrator sets it; until then no Expense is flagged for its amount.
+_Avoid_: Expense limit, approval threshold
+
 **Worker Payment**:
 A Cash Movement paying a person for work done for the Store.
 _Avoid_: Payroll, salary

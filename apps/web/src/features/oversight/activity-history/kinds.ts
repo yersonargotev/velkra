@@ -1,0 +1,28 @@
+/** What each kind of Business Event is called; an unknown kind shows as stored. */
+const KINDS: Record<string, string> = {
+  UserCreated: "Usuario creado",
+  UserPinChanged: "PIN cambiado",
+  UserRemoved: "Usuario quitado",
+  ExpenseRecorded: "Gasto registrado",
+  ExpenseVoided: "Gasto anulado",
+  ExpenseThresholdSet: "Tope de gastos fijado",
+  ReviewItemReviewed: "Revisión marcada",
+  DeviceRevoked: "Teléfono desvinculado",
+  ExpenseCategoryCreated: "Categoría de gasto creada",
+  ExpenseCategoryRenamed: "Categoría de gasto renombrada",
+  ExpenseCategoryDeactivated: "Categoría de gasto desactivada",
+  TransferAccountCreated: "Cuenta creada",
+  TransferAccountRenamed: "Cuenta renombrada",
+  TransferAccountDeactivated: "Cuenta desactivada",
+  CustomerRecorded: "Cliente registrado",
+  CustomerEdited: "Cliente editado",
+  CustomerAnonymized: "Cliente anonimizado",
+  CashMovementRecorded: "Movimiento de caja registrado",
+  CashMovementVoided: "Movimiento de caja anulado",
+  PhotoTaken: "Foto adjunta",
+};
+
+/** What a kind of Business Event is called, for the Activity History and the Review List. */
+export function kindLabel(kind: string) {
+  return KINDS[kind] ?? kind;
+}

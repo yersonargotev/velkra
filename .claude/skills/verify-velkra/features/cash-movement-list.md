@@ -7,7 +7,7 @@ Home lists every Cash Movement on this Device under `Desde el último cierre`, n
 - `list-empty` shows `Aún no hay movimientos.` when there are none.
 - `list-expense` shows `Gasto · <category>`, `<Bogota time> · <description>` (`<Bogota time> · <Transfer Account> · <description>` when paid from one), and `− $ <amount>`. A renamed category or account shows its current name.
 - `list-movement` shows the kind (`Pago a trabajador · <worker>`, `Retiro de la dueña`, `Aporte de la dueña`, `Traslado`, `Otro ingreso`), `<Bogota time> · <Transfer Account> · <description>` (cash goes unsaid; a `Traslado` reads `<source> → <destination>`), and the amount: `− $` leaving the Register, `+ $` entering it, bare `$` for a `Traslado`. Each is a link to its detail, as in [Void a Cash Movement](./void-cash-movement.md).
-- `list-voided` a voided movement reads `<Bogota time> · Anulado · …` with its amount struck through.
+- `list-voided` a voided movement reads `<Bogota time> · Anulado · …` with its amount struck through; a voided Expense reads `Anulado · <reason>` below its details, its amount struck through, as in [Void an Expense](./void-expense.md).
 - `list-order` puts the newest first, Expenses and other movements interleaved.
 - `list-persist` keeps every row after a reload, offline included.
 
@@ -33,4 +33,4 @@ Preconditions:
 
 - Each session is a new Device with an empty database. Records from an earlier session never appear; that is expected.
 - Times use Bogota whatever the browser's zone. A time that matches the browser's zone instead is a failure.
-- Expense rows are not links yet; only the Administrator's Cash Movements open a detail.
+- Expense rows are not links yet; only the Administrator's Cash Movements open a detail. An Expense is voided from its row's `Anular` instead.

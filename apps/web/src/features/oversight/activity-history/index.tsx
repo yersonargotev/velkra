@@ -11,30 +11,7 @@ import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
 import { useActivityHistory } from "../../../adapters/activity-history";
 import { devicePrefixes, listDevices } from "../../../adapters/enrollment";
-
-/** What each kind of Business Event is called; an unknown kind shows as stored. */
-const KINDS: Record<string, string> = {
-  UserCreated: "Usuario creado",
-  UserPinChanged: "PIN cambiado",
-  UserRemoved: "Usuario quitado",
-  ExpenseRecorded: "Gasto registrado",
-  ExpenseCategoryCreated: "Categoría de gasto creada",
-  ExpenseCategoryRenamed: "Categoría de gasto renombrada",
-  ExpenseCategoryDeactivated: "Categoría de gasto desactivada",
-  TransferAccountCreated: "Cuenta creada",
-  TransferAccountRenamed: "Cuenta renombrada",
-  TransferAccountDeactivated: "Cuenta desactivada",
-  CustomerRecorded: "Cliente registrado",
-  CustomerEdited: "Cliente editado",
-  CustomerAnonymized: "Cliente anonimizado",
-  CashMovementRecorded: "Movimiento de caja registrado",
-  CashMovementVoided: "Movimiento de caja anulado",
-  PhotoTaken: "Foto adjunta",
-};
-
-function kindLabel(kind: string) {
-  return KINDS[kind] ?? kind;
-}
+import { kindLabel } from "./kinds";
 
 function personName(person: ActivityPerson) {
   return person.name ?? "Usuario desconocido";

@@ -6,8 +6,8 @@ The Administrator's `Teléfonos` screen lists every Device enrolled in the Store
 
 - `devices-open` opens `Teléfonos` from the Home tile, for Administrators only, and lists `Teléfono <prefix>`, marking `Este teléfono`.
 - `devices-offline` offline, shows the alert `Sin conexión. Ver y desvincular teléfonos necesita internet.` and a `Reintentar` button.
-- `devices-revoke` asks before revoking another Device, then lists it as `Desvinculado · <Bogota time>`. This Device has no `Desvincular` button.
-- `device-revoked` the revoked Device, at its next sync, sends its pending records and shows `Este teléfono fue desvinculado`, also after a reload.
+- `devices-revoke` asks before revoking another Device, then lists it as `Desvinculado · <Bogota time>`. This Device has no `Desvincular` button. Listing records each revocation the Store does not know yet as a Business Event, so every Device can flag what a revoked Device recorded afterwards.
+- `device-revoked` the revoked Device, at its next sync, sends its pending records and shows `Este teléfono fue desvinculado`, also after a reload. What it recorded after the revocation is flagged in the [Review List](./review-list.md).
 
 ## How to get to it (user POV)
 

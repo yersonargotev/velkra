@@ -30,7 +30,7 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Issue an enrollment code](./issue-enrollment-code.md): an enrolled Device issues a 10-minute code that enrolls another Device with the receipt prefix assigned to it.
 - [Unlock a session](./unlock-session.md): a Device with no Users creates its first Administrator; Users unlock with their PIN, offline, switch Users, and lock after 10 idle minutes; Sellers see no Administrator-only screen.
 - [Manage Users](./manage-users.md): the Administrator creates Administrators and Sellers with a personal PIN, changes any User's PIN, and removes a departed User, whose records are kept.
-- [Manage Devices](./manage-devices.md): the Administrator lists the Store's Devices online and revokes a lost one, which sends what it recorded and loses access at its next sync.
+- [Manage Devices](./manage-devices.md): the Administrator lists the Store's Devices online and revokes a lost one, which sends what it recorded and loses access at its next sync; what it recorded after its revocation is flagged in the Review List.
 - [Device status](./device-status.md): Home shows the Device's receipt prefix, its last sync time, its count of records not yet sent, and a warning when the browser may evict its data; a second tab waits for the first.
 - [Recover from a backup](./recover-from-backup.md): a backup restored into a separate database holds the Store's Business Events, and a replacement Device enrolled against it recovers the Store with its Users and records.
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
@@ -42,3 +42,5 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Record a Customer](./record-customer.md): any User records a Customer with name, phone, and Data Consent after the privacy text, with optional address and identity document, offline too.
 - [Customer profile](./customer-profile.md): a Customer's details, Data Consent, and change history; any User edits, and only the Administrator anonymizes, erasing personal data while the Customer stays.
 - [Activity History](./activity-history.md): the Administrator's list of every record with who made it, on which Device, its Device time, and when the Store acknowledged it, filtered by person, kind, and date, offline too; Sellers never see it.
+- [Void an Expense](./void-expense.md): a Seller voids her own Expense, an Administrator any, with a reason; it stays listed as voided, offline included.
+- [Review List](./review-list.md): the Administrator's `Revisión` lists Expenses above her threshold, Sellers' voids, and records from removed Users or revoked Devices; she marks each reviewed without changing it.

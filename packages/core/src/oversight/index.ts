@@ -1,10 +1,22 @@
 /**
  * Oversight: what the Administrator watches over. So far, the Activity
  * History: who recorded, corrected, or authorized each record, on which
- * Device, and when.
+ * Device, and when; and the Review List of records flagged for her attention.
  */
 import { listAllUsers } from "../access";
 import type { Actor, ArrivedEvent, Ports } from "../events";
+
+export {
+  expenseThreshold,
+  type FlaggedRecord,
+  markReviewed,
+  type MarkReviewedError,
+  type ReviewFlag,
+  type ReviewItem,
+  reviewList,
+  setExpenseThreshold,
+  type SetExpenseThresholdError,
+} from "./review-list";
 
 /** A User as the Activity History names them; null for one this Device does not know. */
 export type ActivityPerson = { id: string; name: string | null };

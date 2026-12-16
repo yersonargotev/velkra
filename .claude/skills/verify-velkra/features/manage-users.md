@@ -8,7 +8,7 @@ The Administrator's `Usuarios` screen lists every User the Device knows, with th
 - `users-create` creates a Seller or an Administrator and lists them.
 - `users-refuse` refuses a missing name or a PIN that is not 4 digits, creating nothing.
 - `users-change-pin` sets a new PIN; the old one stops unlocking.
-- `users-remove` asks before removing another User, then drops them from the list and from `¿Quién usa el teléfono?`; their records stay. The Administrator's own row has no `Quitar` button.
+- `users-remove` asks before removing another User, then drops them from the list and from `¿Quién usa el teléfono?`; their records stay. The Administrator's own row has no `Quitar` button. What they record after the removal, on a Device that has not synced it, is flagged in the [Review List](./review-list.md).
 
 ## How to get to it (user POV)
 

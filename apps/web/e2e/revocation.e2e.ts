@@ -25,7 +25,15 @@ function row(page: Page, description: string) {
     .filter({ hasText: description });
 }
 
-test("a revoked phone sends what it recorded offline, then loses access at its next sync", async ({
+/** The Review List's items awaiting review that mention `text`, on its screen. */
+function pendingReview(page: Page, text: string) {
+  return page
+    .getByRole("region", { name: "Por revisar" })
+    .getByRole("listitem")
+    .filter({ hasText: text });
+}
+
+test("a revoked phone sends what it recorded offline, then loses access at its next sync; what it recorded after its revocation is flagged", async ({
   browser,
   page,
 }) => {
@@ -57,6 +65,12 @@ test("a revoked phone sends what it recorded offline, then loses access at its n
   await expect(
     devices.getByRole("listitem").filter({ hasText: `Teléfono ${prefix}` }),
   ).toContainText("Desvinculado");
+  // Still offline, the lost phone does not know yet.
+  await recordExpense(lost, {
+    amount: "9000",
+    category: "Otro",
+    description: `Linterna ${run}`,
+  });
 
   await lost.context().setOffline(false);
   await expect(
@@ -69,9 +83,17 @@ test("a revoked phone sends what it recorded offline, then loses access at its n
 
   await page.getByRole("button", { name: "Volver" }).click();
   await expect(row(page, `Pilas ${run}`)).toHaveCount(1, { timeout: 45_000 });
+  await expect(row(page, `Linterna ${run}`)).toHaveCount(1);
+
+  await page.getByRole("link", { name: "Revisión" }).click();
+  await expect(pendingReview(page, `Linterna ${run}`)).toContainText(
+    `Registrado en un teléfono desvinculado`,
+  );
+  await expect(pendingReview(page, `Teléfono ${prefix}`)).toHaveCount(1);
+  await expect(pendingReview(page, `Pilas ${run}`)).toHaveCount(0);
 });
 
-test("a removed User's offline records reach the Store, and the User loses access at each phone's next sync", async ({
+test("a removed User's offline records reach the Store, and the User loses access at each phone's next sync; what they recorded after their removal is flagged", async ({
   browser,
   page,
 }) => {
@@ -110,6 +132,12 @@ test("a removed User's offline records reach the Store, and the User loses acces
       .getByRole("region", { name: "Usuarios de la tienda" })
       .getByText(seller.name),
   ).toHaveCount(0);
+  // Still offline, the other phone keeps the removed User's session open.
+  await recordExpense(other, {
+    amount: "7000",
+    category: "Otro",
+    description: `Cuerda ${run}`,
+  });
 
   await other.context().setOffline(false);
   await expect(
@@ -121,4 +149,12 @@ test("a removed User's offline records reach the Store, and the User loses acces
 
   await page.getByRole("button", { name: "Volver" }).click();
   await expect(row(page, `Cinta ${run}`)).toHaveCount(1, { timeout: 45_000 });
+  await expect(row(page, `Cuerda ${run}`)).toHaveCount(1);
+
+  await page.getByRole("link", { name: "Revisión" }).click();
+  await expect(pendingReview(page, `Cuerda ${run}`)).toContainText(
+    `Registrado después de quitar al usuario`,
+  );
+  await expect(pendingReview(page, `Cuerda ${run}`)).toContainText(seller.name);
+  await expect(pendingReview(page, `Cinta ${run}`)).toHaveCount(0);
 });

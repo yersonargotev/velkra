@@ -6,8 +6,8 @@ import { deviceEvents } from "./device-ports";
  * A collection read reactively from Turso's local database: what this Device
  * recorded and what other Devices synced in. It re-reads `list` whenever the
  * Device's events change, inserts what it has not seen, updates what changed,
- * as an edited Customer does, and deletes what left the list, as a removed
- * User does.
+ * as an edited Customer or a voided Expense does, and deletes what left the
+ * list, as a removed User does.
  */
 export function listedCollection<T extends { id: string }>(
   id: string,

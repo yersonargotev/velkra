@@ -1,5 +1,6 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import type { CashMovement, Expense } from "@velkra/core/cash";
 import { Icon } from "@velkra/ui/components/icon";
@@ -8,14 +9,17 @@ import { cn } from "@velkra/ui/lib/utils";
 
 import { cashMovementsCollection } from "../../../adapters/cash-movements-collection";
 import { expensesCollection } from "../../../adapters/expenses-collection";
+import { useSession } from "../../../adapters/session";
 import {
   direction,
   KIND_LABELS,
   methodName,
 } from "../record-cash-movement/labels";
+import { VoidExpense } from "../void-expense";
 
-const row =
-  "flex items-center gap-3 rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]";
+const card =
+  "rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]";
+const row = `flex items-center gap-3 ${card}`;
 const badge = "grid size-[34px] flex-none place-items-center rounded-[10px]";
 
 /** Every Cash Movement on this Device, Expenses included, newest first. */
@@ -58,25 +62,60 @@ export function CashMovementList() {
   );
 }
 
+/**
+ * An Expense, which a Seller voids if it is hers and an Administrator any; a
+ * voided one stays listed, marked as voided.
+ */
 function ExpenseRow({ expense }: { expense: Expense }) {
+  const actor = useSession()?.actor;
+  const [voiding, setVoiding] = useState(false);
+  const voidable =
+    !expense.voided &&
+    !voiding &&
+    (actor?.role === "administrator" || actor?.userId === expense.recordedBy);
   return (
-    <li className={row}>
-      <span className={cn(badge, "bg-outflow-soft text-outflow")}>
-        <Icon name="wallet" size={18} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <strong className="block text-sm">
-          Gasto · {expense.category.name}
-        </strong>
-        <span className="block truncate text-xs text-quiet">
-          {formatBogotaTime(expense.recordedAt)} ·{" "}
-          {expense.paidWith === "cash" ? "" : `${expense.paidWith.name} · `}
-          {expense.description}
+    <li className={card}>
+      <div className="flex items-center gap-3">
+        <span className={cn(badge, "bg-outflow-soft text-outflow")}>
+          <Icon name="wallet" size={18} />
         </span>
-      </span>
-      <span className="text-sm font-semibold whitespace-nowrap text-outflow">
-        − {formatPesos(expense.amount)}
-      </span>
+        <span className="min-w-0 flex-1">
+          <strong className="block text-sm">
+            Gasto · {expense.category.name}
+          </strong>
+          <span className="block truncate text-xs text-quiet">
+            {formatBogotaTime(expense.recordedAt)} ·{" "}
+            {expense.paidWith === "cash" ? "" : `${expense.paidWith.name} · `}
+            {expense.description}
+          </span>
+          {expense.voided ? (
+            <span className="block truncate text-xs font-semibold text-bad">
+              Anulado · {expense.voided.reason}
+            </span>
+          ) : null}
+        </span>
+        <span
+          className={cn(
+            "text-sm font-semibold whitespace-nowrap",
+            expense.voided ? "text-faint line-through" : "text-outflow",
+          )}
+        >
+          − {formatPesos(expense.amount)}
+        </span>
+      </div>
+      {voidable ? (
+        <button
+          type="button"
+          aria-label={`Anular gasto ${expense.description}`}
+          className="mt-2 ml-[46px] min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+          onClick={() => setVoiding(true)}
+        >
+          Anular
+        </button>
+      ) : null}
+      {voiding ? (
+        <VoidExpense expense={expense} onDone={() => setVoiding(false)} />
+      ) : null}
     </li>
   );
 }

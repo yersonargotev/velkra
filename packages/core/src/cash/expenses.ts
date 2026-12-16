@@ -19,6 +19,7 @@ import {
 } from "./payment-methods";
 
 const EXPENSE_RECORDED = "ExpenseRecorded";
+const EXPENSE_VOIDED = "ExpenseVoided";
 
 export type ExpenseInput = {
   expenseCategoryId: string;
@@ -37,6 +38,18 @@ export type Expense = {
   recordedAt: Date;
   recordedBy: string;
   deviceId: string;
+  /** The void that cancels this Expense, or null while it stands. */
+  voided: ExpenseVoid | null;
+};
+
+/** A reasoned void of an Expense, recorded beside it: the Expense is never deleted. */
+export type ExpenseVoid = {
+  /** The void's own Business Event. */
+  id: string;
+  reason: string;
+  voidedAt: Date;
+  voidedBy: string;
+  deviceId: string;
 };
 
 export type RecordExpenseError =
@@ -50,6 +63,17 @@ export type RecordExpenseError =
 
 export type RecordExpenseResult =
   { ok: true; expense: Expense } | { ok: false; error: RecordExpenseError };
+
+export type VoidExpenseError =
+  | { kind: "ExpenseNotFound" }
+  | { kind: "ExpenseAlreadyVoided" }
+  | { kind: "NotYourExpense" }
+  | { kind: "ReasonMissing" };
+
+export type VoidExpenseResult =
+  { ok: true; expense: Expense } | { ok: false; error: VoidExpenseError };
+
+type ExpenseVoided = { reason: string };
 
 type ExpenseRecorded = {
   expenseCategoryId: string;
@@ -105,16 +129,77 @@ export async function recordExpense(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  return { ok: true, expense: toExpense(event, known) };
+  return { ok: true, expense: toExpense(event, known, null) };
 }
 
-/** Every Expense, oldest first, naming its category and Transfer Account as they are named now. */
+/**
+ * Voids an Expense with a reason: a Seller only her own, an Administrator
+ * any. The Expense stays, marked as voided.
+ */
+export async function voidExpense(
+  ports: Ports,
+  actor: Actor,
+  input: { expenseId: string; reason: string },
+): Promise<VoidExpenseResult> {
+  const reason = input.reason.trim();
+  const expense = (await listExpenses(ports)).find(
+    (listed) => listed.id === input.expenseId,
+  );
+  if (!expense) return { ok: false, error: { kind: "ExpenseNotFound" } };
+  if (actor.role !== "administrator" && expense.recordedBy !== actor.userId)
+    return { ok: false, error: { kind: "NotYourExpense" } };
+  if (expense.voided)
+    return { ok: false, error: { kind: "ExpenseAlreadyVoided" } };
+  // Daily Closes are not recorded yet; once they are, an Expense a confirmed
+  // Daily Close covers can no longer be voided.
+  if (!reason) return { ok: false, error: { kind: "ReasonMissing" } };
+
+  const payload: ExpenseVoided = { reason };
+  const event = await ports.events.append({
+    id: ports.ids.next(),
+    type: EXPENSE_VOIDED,
+    domain: "cash",
+    payload,
+    corrects: expense.id,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true, expense: { ...expense, voided: toVoid(event) } };
+}
+
+/**
+ * Every Expense, oldest first, voided ones included, naming its category and
+ * Transfer Account as they are named now.
+ */
 export async function listExpenses(ports: Pick<Ports, "events">) {
-  const [events, known] = await Promise.all([
+  const [events, voidEvents, known] = await Promise.all([
     ports.events.ofType(EXPENSE_RECORDED),
+    ports.events.ofType(EXPENSE_VOIDED),
     references(ports),
   ]);
-  return events.map((event) => toExpense(event, known));
+  const voids = new Map<string, ExpenseVoid>();
+  // Two offline Devices may void the same Expense; the earlier void stands.
+  for (const event of voidEvents)
+    if (event.corrects && !voids.has(event.corrects))
+      voids.set(event.corrects, toVoid(event));
+  return events.map((event) =>
+    toExpense(event, known, voids.get(event.id) ?? null),
+  );
+}
+
+function toVoid(event: BusinessEvent): ExpenseVoid {
+  const { payload } = event;
+  if (!isRecord(payload) || typeof payload.reason !== "string")
+    throw new Error(`Business Event ${event.id} is not a valid Expense void.`);
+  return {
+    id: event.id,
+    reason: payload.reason,
+    voidedAt: event.deviceTime,
+    voidedBy: event.userId,
+    deviceId: event.deviceId,
+  };
 }
 
 /**
@@ -146,7 +231,11 @@ function expenseRecorded(payload: unknown): ExpenseRecorded | null {
     : null;
 }
 
-function toExpense(event: BusinessEvent, known: References): Expense {
+function toExpense(
+  event: BusinessEvent,
+  known: References,
+  voided: ExpenseVoid | null,
+): Expense {
   // Payloads arrive through sync from other Devices, so they are checked.
   const payload = expenseRecorded(event.payload);
   if (!payload)
@@ -160,5 +249,6 @@ function toExpense(event: BusinessEvent, known: References): Expense {
     recordedAt: event.deviceTime,
     recordedBy: event.userId,
     deviceId: event.deviceId,
+    voided,
   };
 }
