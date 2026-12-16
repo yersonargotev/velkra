@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { enrollment } from "../adapters/enrollment";
+import { OtherTabNotice } from "../features/access/device-status";
 
 import "../index.css";
 
@@ -31,6 +32,7 @@ function RootComponent() {
   return (
     <div className="min-h-svh bg-paper text-ink">
       <Outlet />
+      <OtherTabNotice />
     </div>
   );
 }

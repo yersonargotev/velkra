@@ -32,7 +32,8 @@ test("a User records an Expense offline and sees it in the list after a reload",
   const expenses = page.getByRole("region", { name: "Desde el último cierre" });
   const row = expenses
     .getByRole("listitem")
-    .filter({ hasText: "Gasto · Transporte" });
+    .filter({ hasText: "Taxi al banco" });
+  await expect(row).toContainText("Gasto · Transporte");
   await expect(row).toContainText(/3:41\sp\.\sm\. · Taxi al banco/);
   await expect(row).toContainText(/− \$\s12\.000/);
 

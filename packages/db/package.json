@@ -12,7 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "db:migrate": "drizzle-kit migrate",
-    "db:sync": "tursodb sync.db --sync-server 127.0.0.1:8081"
+    "db:sync": "bun scripts/tursodb.ts sync.db --sync-server 127.0.0.1:8081"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",

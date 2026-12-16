@@ -4,12 +4,16 @@ import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 import { cn } from "@velkra/ui/lib/utils";
 
 import {
-  deviceSync,
-  type SyncStatus as Status,
+  type DeviceStatus,
+  deviceStatus,
 } from "../../../adapters/device-ports";
 import { enrollment } from "../../../adapters/enrollment";
 
-function label({ state, pending }: Status) {
+function useDeviceStatus() {
+  return useSyncExternalStore(deviceStatus.subscribe, deviceStatus.current);
+}
+
+function label({ state, pending }: DeviceStatus) {
   if (state === "local-only") return "Sin servidor de sincronización";
   if (pending === null) return "Sincronizando…";
   if (pending > 0) return `${pending} sin sincronizar`;
@@ -18,7 +22,7 @@ function label({ state, pending }: Status) {
 
 /** This Device's receipt prefix, its last sync, and how many records wait to be sent. */
 export function SyncStatus() {
-  const status = useSyncExternalStore(deviceSync.subscribe, deviceSync.status);
+  const status = useDeviceStatus();
   const prefix = enrollment()?.receiptPrefix;
   const settled = status.state === "synced" && status.pending === 0;
 
@@ -41,6 +45,37 @@ export function SyncStatus() {
         {status.state === "offline" ? " · Sin internet" : ""}
         {status.state === "failed" ? " · La última sincronización falló" : ""}
       </p>
+      {status.persistentStorage === false ? (
+        <p
+          role="note"
+          className="mt-1 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-[1.45] font-medium text-warn"
+        >
+          Este navegador puede borrar los registros que aún no se sincronizan si
+          le falta espacio. Instala Velkra en la pantalla de inicio para
+          protegerlos.
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+/** Covers the app while another tab holds this Device's database. */
+export function OtherTabNotice() {
+  const { access } = useDeviceStatus();
+  if (access !== "in-another-tab") return null;
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="other-tab-title"
+      className="fixed inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-paper px-8 text-center"
+    >
+      <h1 id="other-tab-title" className="text-xl font-semibold">
+        Velkra está abierta en otra pestaña
+      </h1>
+      <p className="text-sm leading-[1.45] text-quiet">
+        Este teléfono usa Velkra en una sola pestaña a la vez. Cierra la otra y
+        esta continúa sola.
+      </p>
+    </div>
   );
 }

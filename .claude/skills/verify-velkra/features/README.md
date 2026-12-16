@@ -27,7 +27,7 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 
 - [Enroll a Device](./enroll-device.md): a new Device opens on `Vincular este teléfono` and enrolls online with a single-use code.
 - [Issue an enrollment code](./issue-enrollment-code.md): an enrolled Device issues a 10-minute code that enrolls another Device with the receipt prefix assigned to it.
-- [Sync status](./sync-status.md): Home shows the Device's receipt prefix, its last sync time, and its count of records not yet sent.
+- [Device status](./device-status.md): Home shows the Device's receipt prefix, its last sync time, its count of records not yet sent, and a warning when the browser may evict its data; a second tab waits for the first.
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.
 - [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.

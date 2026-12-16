@@ -4,7 +4,7 @@ import { Button } from "@velkra/ui/components/button";
 import { Icon } from "@velkra/ui/components/icon";
 
 import { currentActor } from "../adapters/session";
-import { SyncStatus } from "../features/access/sync-status";
+import { SyncStatus } from "../features/access/device-status";
 import { ExpenseList } from "../features/cash/expense-list";
 
 export const Route = createFileRoute("/")({
