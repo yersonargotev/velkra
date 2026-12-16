@@ -23,7 +23,7 @@ test("the Administrator records Cash Movements offline, with an evidence photo, 
   await page.context().setOffline(true);
   await page.reload();
 
-  await page.getByRole("link", { name: "Movimiento" }).click();
+  await page.getByRole("link", { name: "Movimiento", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Movimiento de caja" }),
   ).toBeVisible();
@@ -42,7 +42,7 @@ test("the Administrator records Cash Movements offline, with an evidence photo, 
   await expect(income).toContainText("Otro ingreso");
   await expect(income).toContainText("+ $ 15.000");
 
-  await page.getByRole("link", { name: "Movimiento" }).click();
+  await page.getByRole("link", { name: "Movimiento", exact: true }).click();
   await page.getByRole("button", { name: "Retiro de la dueña" }).click();
   await page.getByLabel("Monto del movimiento").fill("200000");
   await page.getByLabel("Descripción").fill(`Mercado ${run}`);
@@ -100,7 +100,9 @@ test("a Seller cannot record the Administrator's Cash Movements", async ({
   await typePin(page, seller.pin);
   await expect(page.getByText(`${seller.name} · Vendedor`)).toBeVisible();
 
-  await expect(page.getByRole("link", { name: "Movimiento" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Movimiento", exact: true }),
+  ).toHaveCount(0);
   await page.goto("/movimientos/nuevo");
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
