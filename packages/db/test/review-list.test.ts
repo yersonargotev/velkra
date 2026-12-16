@@ -7,6 +7,12 @@ import {
   removeUser,
 } from "@velkra/core/access";
 import { listExpenses, recordExpense, voidExpense } from "@velkra/core/cash";
+import {
+  createProduct,
+  listProducts,
+  type NewProductInput,
+  setReferencePrice,
+} from "@velkra/core/catalog";
 import type { Actor } from "@velkra/core/events";
 import {
   expenseThreshold,
@@ -109,6 +115,7 @@ describe("the Expense threshold", () => {
           deviceId: "device-a",
         },
         expense: repair.ok ? repair.expense : null,
+        product: null,
         reviewed: null,
       },
     ]);
@@ -194,6 +201,7 @@ describe("voided Expenses", () => {
           deviceId: "device-a",
         },
         expense: voided.ok ? voided.expense : null,
+        product: null,
         reviewed: null,
       },
     ]);
@@ -364,5 +372,77 @@ describe("marking an item reviewed", () => {
       ok: false,
       error: { kind: "ReviewItemNotFound" },
     });
+  });
+});
+
+const sofa: NewProductInput = {
+  name: "Sofá 3 puestos",
+  brand: "Muebles Andes",
+  reference: "S3",
+  color: "Gris",
+  categoryId: null,
+  attributes: [],
+  photo: null,
+  serialized: null,
+  referencePrice: null,
+};
+
+describe("Products without a Reference Price", () => {
+  test("are listed until the Administrator sets their price inline", async () => {
+    const { a, clock, marta, beto } = await store();
+    clock.set("2026-12-15T15:00:00Z");
+    const created = await createProduct(a.ports, beto, sofa);
+    if (!created.ok) throw new Error("No Product.");
+    await createProduct(a.ports, marta, {
+      ...sofa,
+      name: "Sofá 2 puestos",
+      referencePrice: 1_200_000,
+    });
+
+    const items = await reviewList(a.ports);
+    expect(items).toEqual([
+      {
+        id: `ProductWithoutReferencePrice:${created.product.id}`,
+        flag: { reason: "ProductWithoutReferencePrice" },
+        record: {
+          eventId: created.product.id,
+          type: "ProductCreated",
+          recordedAt: new Date("2026-12-15T15:00:00Z"),
+          recordedBy: beto.userId,
+          recordedByName: "Beto",
+          deviceId: "device-a",
+        },
+        expense: null,
+        product: created.product,
+        reviewed: null,
+      },
+    ]);
+
+    await setReferencePrice(a.ports, marta, {
+      productId: created.product.id,
+      price: 1_650_000,
+    });
+
+    expect(await reviewList(a.ports)).toEqual([]);
+    const prices: unknown = (await listProducts(a.ports)).map(
+      (p) => p.referencePrice,
+    );
+    expect(prices).toEqual([1_200_000, 1_650_000]);
+  });
+
+  test("are not marked reviewed: setting the price resolves them", async () => {
+    const { a, marta, beto } = await store();
+    const created = await createProduct(a.ports, beto, sofa);
+    if (!created.ok) throw new Error("No Product.");
+
+    const result = await markReviewed(a.ports, marta, {
+      itemId: `ProductWithoutReferencePrice:${created.product.id}`,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: "SetReferencePriceInstead" },
+    });
+    expect((await reviewList(a.ports))[0]?.reviewed).toBeNull();
   });
 });

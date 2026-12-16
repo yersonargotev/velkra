@@ -20,6 +20,14 @@ const KINDS: Record<string, string> = {
   CashMovementRecorded: "Movimiento de caja registrado",
   CashMovementVoided: "Movimiento de caja anulado",
   PhotoTaken: "Foto adjunta",
+  CategoryCreated: "Categoría creada",
+  CategoryEdited: "Categoría editada",
+  CategoryDeactivated: "Categoría desactivada",
+  ProductCreated: "Producto creado",
+  ProductEdited: "Producto editado",
+  ProductPhotoChanged: "Foto de producto cambiada",
+  ProductSerializedSet: "Serializado cambiado",
+  ReferencePriceSet: "Precio de referencia fijado",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */
