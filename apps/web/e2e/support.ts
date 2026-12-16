@@ -84,18 +84,25 @@ export async function enroll(page: Page, code = bootstrapCode()) {
   const chooseUser = page.getByRole("heading", {
     name: "¿Quién usa el teléfono?",
   });
+  const home = page.getByRole("heading", { name: "Inicio" });
   // A new Device first downloads the Store's database, Users included.
   await expect(createAdministrator.or(chooseUser)).toBeVisible({
     timeout: 20_000,
   });
-  if (await createAdministrator.isVisible()) {
-    await page.getByLabel("Nombre").fill(ADMINISTRATOR.name);
-    await page.getByLabel("PIN de 4 dígitos").fill(ADMINISTRATOR.pin);
-    await page.getByLabel("Repite el PIN").fill(ADMINISTRATOR.pin);
-    await page.getByRole("button", { name: "Crear y entrar" }).click();
-  } else await unlockAs(page);
-
-  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+  // Another phone of the run may create the Administrator while this one
+  // shows the empty Store's form: her record then arrives by sync and the
+  // form gives way to the User picker mid-typing. Retry on whichever holds.
+  await expect(async () => {
+    if (await home.isVisible()) return;
+    if (await createAdministrator.isVisible()) {
+      const quick = { timeout: 2_000 };
+      await page.getByLabel("Nombre").fill(ADMINISTRATOR.name, quick);
+      await page.getByLabel("PIN de 4 dígitos").fill(ADMINISTRATOR.pin, quick);
+      await page.getByLabel("Repite el PIN").fill(ADMINISTRATOR.pin, quick);
+      await page.getByRole("button", { name: "Crear y entrar" }).click(quick);
+    } else await unlockAs(page);
+    await expect(home).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(syncRegion(page)).toContainText("Sincronizado", {
     timeout: 20_000,
   });
