@@ -3,7 +3,7 @@
 # Usage: .claude/skills/verify-velkra/scripts/doctor.sh PORT   (the slot's VELKRA_APP_PORT)
 set -euo pipefail
 
-PORT="${1:?usage: doctor.sh PORT, the slot's VELKRA_APP_PORT}"
+PORT="${1:?usage: doctor.sh PORT, where PORT is the slot VELKRA_APP_PORT}"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 WEB="$ROOT/apps/web"
 
