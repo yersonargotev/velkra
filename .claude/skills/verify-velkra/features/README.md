@@ -37,3 +37,5 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Manage Transfer Accounts and Expense Categories](./manage-accounts-and-categories.md): the Administrator creates, renames, and deactivates Transfer Accounts and Expense Categories, each with its change history; Sellers cannot.
 - [Record an Expense](./record-expense.md): the Expense screen records an Expense in an active category, paid in cash or from one active Transfer Account, refuses incomplete ones, and works offline.
 - [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.
+- [Record a Customer](./record-customer.md): any User records a Customer with name, phone, and Data Consent after the privacy text, with optional address and identity document, offline too.
+- [Customer profile](./customer-profile.md): a Customer's details, Data Consent, and change history; any User edits, and only the Administrator anonymizes, erasing personal data while the Customer stays.

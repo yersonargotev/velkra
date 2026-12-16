@@ -45,6 +45,11 @@ export interface EventStore {
   append(event: NewBusinessEvent): Promise<BusinessEvent>;
   /** Every event of one type, oldest first. */
   ofType(type: string): Promise<BusinessEvent[]>;
+  /**
+   * Replaces an event's payload with a copy stripped of personal data. The
+   * only change a stored event ever takes (ADR 0004).
+   */
+  redact(id: string, payload: unknown): Promise<void>;
 }
 
 export interface Clock {

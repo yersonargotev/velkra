@@ -3,6 +3,8 @@ const PATHS = {
   bank: "M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-6 10 6z",
   backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  customer:
+    "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   devices:
     "M4 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-3M8 17h1",
   phone:

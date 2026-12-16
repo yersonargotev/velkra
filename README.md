@@ -62,6 +62,10 @@ SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sy
 
 The local sync server checks no tokens and allows any origin. The Device database opens in one tab at a time (a Web Lock); a second tab waits and says so. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
+## Customers
+
+Any User records a Customer under **Clientes** with a name, a phone number, and Data Consent, which the Customer gives after reading the privacy text the screen shows ([privacy-notice.ts](./apps/web/src/features/customers/record-customer/privacy-notice.ts), to be replaced with the Store adviser's wording). Address and identity document are optional. Edits are change events, so each Customer shows its change history. On a Customer's request, an Administrator anonymizes them: their personal data is erased from every event on each Device as it syncs, while the Customer and their Sales remain ([ADR 0004](./docs/adr/0004-anonymization-redacts-personal-data-in-place.md)).
+
 ## Backup and restore
 
 The Store's database is the backup of every Device, so the [Backup workflow](./.github/workflows/backup.yml) copies it off Turso every day at 03:00 Bogota time. It downloads the database through Turso Sync with a read-only token, as a Device would, checks it, encrypts it with [age](https://age-encryption.org) for the developer's key, and keeps it as a workflow artifact for 90 days. The repository is public, so the workflow prints nothing about the Store and only the developer's private key opens a backup. `bun run db:backup` ([packages/db/scripts/backup.ts](./packages/db/scripts/backup.ts)) backs up, checks, restores, and compares; `bun run test:e2e` runs the drill's backup, restore, comparison, and replacement enrollment against local sync servers on every CI build ([backup-restore.e2e.ts](./apps/web/e2e/backup-restore.e2e.ts)).
@@ -100,6 +104,8 @@ To restore, into a separate database, never over the Store's:
    ```
    `restore` refuses a database that already holds tables.
 6. Recover each phone as a replacement Device: note what its Home shows as not yet sent, which the restore does not hold, clear Velkra's site data in the browser, and enroll it with a bootstrap code (`bun run --cwd apps/server bootstrap-code <prefix>`, a prefix no Device has used), then the others with codes from an Administrator. Its first start downloads the restored Store, and Users unlock with their own PINs. Re-enter the records it had not sent, and revoke the replaced Devices under **Teléfonos**.
+
+A backup keeps a Customer's personal data as it was that day: one made before the Customer was anonymized holds it until the backup expires ([ADR 0004](./docs/adr/0004-anonymization-redacts-personal-data-in-place.md)).
 
 The access database (Devices and code hashes) is not backed up: it holds no Business Event, and losing it only means enrolling every phone again.
 
