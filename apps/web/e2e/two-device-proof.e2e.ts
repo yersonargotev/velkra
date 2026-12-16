@@ -47,6 +47,8 @@ test("two phones record Expenses offline and converge after reconnecting, with n
   browser,
   page,
 }) => {
+  // Two enrollments plus up to one 30-second sync cycle outlast the default 30 s.
+  test.setTimeout(90_000);
   const [phoneA, phoneB] = await twoPhones(browser, page);
   await Promise.all([installed(phoneA), installed(phoneB)]);
   await phoneA.context().setOffline(true);
