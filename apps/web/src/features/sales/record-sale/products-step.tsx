@@ -14,6 +14,7 @@ import { useSession } from "../../../adapters/session";
 import { PriceBadge, StockBadge } from "../../catalog/product-list";
 import { ReferencePriceForm } from "../../catalog/set-reference-price";
 import {
+  digits,
   draftDiscounts,
   type DraftLine,
   draftTotal,
@@ -322,10 +323,7 @@ function Line({
             className="h-11 min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-0"
             value={formatDigits(line.unitPrice)}
             onChange={(event) =>
-              // Twelve digits stay exact as integer pesos.
-              onChange({
-                unitPrice: event.target.value.replace(/\D/g, "").slice(0, 12),
-              })
+              onChange({ unitPrice: digits(event.target.value) })
             }
           />
         </span>

@@ -36,9 +36,11 @@ export {
 export {
   accountsById,
   isPaymentMethod,
+  isRecord,
   type Named,
   namedMethod,
   type PaymentMethod,
+  sameMethod,
   storedMethod,
   usable,
 } from "./payment-methods";

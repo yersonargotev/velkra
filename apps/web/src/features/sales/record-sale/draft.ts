@@ -92,17 +92,19 @@ export function withAmount(
   });
 }
 
-/** The payments to start collecting with: all in one method, for the total. */
-export function settled(payments: DraftPayment[], total: number) {
-  if (payments.length > 1) return payments;
+/**
+ * The payments to collect the total with: all of it in one method, or,
+ * when already split, the last method taking what the others leave.
+ */
+export function startingPayments(
+  payments: DraftPayment[],
+  total: number,
+): DraftPayment[] {
   const [first] = payments;
-  return [
-    {
-      method: first?.method ?? CASH,
-      amount: total,
-      evidencePhoto: first?.evidencePhoto ?? null,
-    },
-  ];
+  if (!first) return [{ method: CASH, amount: total, evidencePhoto: null }];
+  return payments.length === 1
+    ? [{ ...first, amount: total }]
+    : withAmount(payments, 0, first.amount, total);
 }
 
 /** Amounts the Customer may hand over in cash: exact, then rounded up. */
@@ -118,17 +120,29 @@ export function cashPayment(draft: Draft) {
   return draft.payments.find((payment) => payment.method === CASH);
 }
 
-/** What still keeps the payments from confirming the Sale, or null. */
-export function paymentProblem(draft: Draft, total: number) {
-  if (draft.payments.some((payment) => payment.amount <= 0))
-    return "Cada forma de pago necesita un monto.";
-  const paid = draft.payments.reduce((sum, payment) => sum + payment.amount, 0);
+/** Why payments adding up to `paid` do not settle `total`, or null when they do. */
+export function balanceProblem(total: number, paid: number) {
   if (paid < total) return `Faltan ${formatPesos(total - paid)} por asignar.`;
   if (paid > total) return `Sobran ${formatPesos(paid - total)}.`;
+  return null;
+}
+
+/** What still keeps the payments from confirming the Sale, or null. */
+export function paymentProblem(draft: Draft, total: number) {
+  const paid = draft.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const unbalanced = balanceProblem(total, paid);
+  if (unbalanced) return unbalanced;
+  if (draft.payments.some((payment) => payment.amount <= 0))
+    return "Cada forma de pago necesita un monto.";
   const cash = cashPayment(draft);
   if (cash && draft.received !== "" && Number(draft.received) < cash.amount)
     return "El efectivo recibido no alcanza.";
   return null;
+}
+
+/** Typed money as digits only, twelve at most, which stay exact as integer pesos. */
+export function digits(value: string) {
+  return value.replace(/\D/g, "").slice(0, 12);
 }
 
 /** The command's input for the draft. */

@@ -13,6 +13,7 @@ import { devicePorts } from "../../../adapters/device-ports";
 import { currentActor } from "../../../adapters/session";
 import { transferAccountsCollection } from "../../../adapters/transfer-accounts-collection";
 import {
+  balanceProblem,
   CASH,
   cashPayment,
   type Draft,
@@ -22,7 +23,7 @@ import {
   linePrice,
   paymentProblem,
   saleInput,
-  settled,
+  startingPayments,
   unitCount,
   unitsLabel,
 } from "./draft";
@@ -48,10 +49,9 @@ const MESSAGES: Record<
 };
 
 function message(error: RecordSaleError) {
-  if (error.kind !== "PaymentsDoNotMatchTotal") return MESSAGES[error.kind];
-  return error.paid < error.total
-    ? `Faltan ${formatPesos(error.total - error.paid)} por asignar.`
-    : `Sobran ${formatPesos(error.paid - error.total)}.`;
+  return error.kind === "PaymentsDoNotMatchTotal"
+    ? balanceProblem(error.total, error.paid)
+    : MESSAGES[error.kind];
 }
 
 type Step =
@@ -106,14 +106,14 @@ export function RecordSale({
 
   function charge() {
     if (draft.lines.length === 0) {
-      setError("Añade al menos un producto.");
+      setError(MESSAGES.NoLines);
       return;
     }
     if (draft.lines.some((line) => linePrice(line) <= 0)) {
-      setError("Hay un precio en cero.");
+      setError(MESSAGES.PriceNotPositivePesos);
       return;
     }
-    update({ ...draft, payments: settled(draft.payments, total) });
+    update({ ...draft, payments: startingPayments(draft.payments, total) });
     setStep({ name: "payment" });
   }
 

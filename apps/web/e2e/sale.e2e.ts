@@ -103,9 +103,7 @@ test("a Seller records a Sale offline with a discounted line and exact split pay
   await expect(page.getByLabel("Monto en Efectivo")).toHaveValue("");
   await expect(page.getByText("Sobran $ 50.000")).toBeVisible();
   await page.getByRole("button", { name: /Confirmar venta/ }).click();
-  await expect(page.getByRole("alert")).toHaveText(
-    "Cada forma de pago necesita un monto.",
-  );
+  await expect(page.getByRole("alert")).toHaveText("Sobran $ 50.000.");
   await page.getByLabel(`Monto en ${nequi}`).fill("1000000");
   await page.getByRole("button", { name: /Confirmar venta/ }).click();
 

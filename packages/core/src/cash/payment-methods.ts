@@ -23,6 +23,13 @@ export function isPaymentMethod(value: unknown): value is PaymentMethod {
   );
 }
 
+/** Whether two methods are the same: both cash, or the same Transfer Account. */
+export function sameMethod(a: PaymentMethod, b: PaymentMethod) {
+  return a === "cash" || b === "cash"
+    ? a === b
+    : a.transferAccountId === b.transferAccountId;
+}
+
 /** The method as a payload records it, with nothing but its Transfer Account's id. */
 export function storedMethod(method: PaymentMethod): PaymentMethod {
   return method === "cash"

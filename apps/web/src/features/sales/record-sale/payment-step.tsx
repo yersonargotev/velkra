@@ -5,6 +5,7 @@ import { EvidencePhoto } from "../../cash/record-cash-movement";
 import {
   CASH,
   cashPayment,
+  digits,
   type Draft,
   type DraftPayment,
   quickCash,
@@ -15,11 +16,6 @@ const amountBox =
   "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3";
 const amountInput =
   "h-11 min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-0";
-
-/** Digits only, twelve at most, which stay exact as integer pesos. */
-function digits(value: string) {
-  return value.replace(/\D/g, "").slice(0, 12);
-}
 
 /**
  * Step 2 of a Sale: the Customer pays the total in one method, or split

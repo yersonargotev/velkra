@@ -7,9 +7,11 @@
 import {
   accountsById,
   isPaymentMethod,
+  isRecord,
   type Named,
   namedMethod,
   type PaymentMethod,
+  sameMethod,
   storedMethod,
   usable,
 } from "../cash";
@@ -126,12 +128,6 @@ export function discountPercent(referencePrice: number, unitPrice: number) {
 function pesos(amount: number): Pesos {
   if (!isPesos(amount)) throw new Error(`${amount} is not whole pesos.`);
   return amount;
-}
-
-function sameMethod(a: PaymentMethod, b: PaymentMethod) {
-  return a === "cash" || b === "cash"
-    ? a === b
-    : a.transferAccountId === b.transferAccountId;
 }
 
 /**
@@ -259,13 +255,9 @@ function toSale(
 }
 
 // Payloads arrive through sync from other Devices, so they are checked.
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 function isLine(value: unknown): value is SaleLinePayload {
   return (
-    isObject(value) &&
+    isRecord(value) &&
     typeof value.productId === "string" &&
     Number.isSafeInteger(value.quantity) &&
     isPesos(value.referencePrice) &&
@@ -275,7 +267,7 @@ function isLine(value: unknown): value is SaleLinePayload {
 
 function isPayment(value: unknown): value is SalePaymentPayload {
   return (
-    isObject(value) &&
+    isRecord(value) &&
     isPaymentMethod(value.method) &&
     isPesos(value.amount) &&
     (value.evidencePhotoId === null ||
@@ -286,7 +278,7 @@ function isPayment(value: unknown): value is SalePaymentPayload {
 function saleRecorded(event: BusinessEvent): SaleRecorded {
   const { payload } = event;
   if (
-    isObject(payload) &&
+    isRecord(payload) &&
     Array.isArray(payload.lines) &&
     payload.lines.every(isLine) &&
     Array.isArray(payload.payments) &&
