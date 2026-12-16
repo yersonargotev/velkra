@@ -5,7 +5,8 @@
  * Device's own sequence, and a Seller's Discounts beyond the Discount Limit
  * authorized in person. So far: recording a Sale, adding its Fiscal Document
  * Reference, listing Sales, finding a sold unit by its serial, the Discount
- * Limit, and handing over its Pending Deliveries.
+ * Limit, handing over its Pending Deliveries, and recording the Sale a Layaway
+ * paid in full becomes.
  */
 export {
   DELIVERY_RECORDED,
@@ -42,7 +43,10 @@ export {
   findSoldSerials,
   FISCAL_DOCUMENT_REFERENCE_MAX,
   type FiscalDocumentReferenceInput,
+  type LayawaySaleInput,
   listSales,
+  recordLayawaySale,
+  type RecordLayawaySaleError,
   recordSale,
   type RecordSaleError,
   type RecordSaleResult,

@@ -3,7 +3,8 @@
  * Register received since the previous close, possibly over several days.
  * Each record that moves money through the Register (Sales, Installments,
  * Expenses, the Administrator's Cash Movements, and their voids) belongs to exactly one
- * close: the first confirmed after it reached the Register Device. A
+ * close, as does each Layaway converted into a Sale, which moves none and is
+ * only informational: the first confirmed after it reached the Register Device. A
  * confirmed close never changes; a record that syncs after it lands in the
  * next one, marked with its original date.
  */
@@ -28,10 +29,11 @@ const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
 /**
  * Where a record's money comes from: Sales, Installments on Layaways,
- * Expenses, or a kind of Cash Movement.
+ * Expenses, or a kind of Cash Movement. A Layaway converted into a Sale is
+ * listed as `conversions`, with no money: its Installments brought it.
  */
 export type RegisterSource =
-  "sales" | "installments" | "expenses" | CashMovementKind;
+  "sales" | "installments" | "expenses" | CashMovementKind | "conversions";
 
 /** The order sources are listed in, per payment method. */
 const REGISTER_SOURCES: readonly RegisterSource[] = [
@@ -89,9 +91,12 @@ export type ClosePeriod = {
   dates: CloseDate[];
   /** Records made before the previous close that reached this Device after it. */
   lateEntries: RegisterEntry[];
+  /** Sales paid at the Register, not those converted from Layaways. */
   saleCount: number;
-  /** What the Sales gave below Reference Prices. */
+  /** What those Sales gave below Reference Prices. */
   discountTotal: number;
+  /** Layaways converted into Sales: how many, and what they add up to. */
+  conversions: { count: number; total: number };
 };
 
 /** What was counted or confirmed in one payment method, against what was expected. */
@@ -215,7 +220,10 @@ async function registerEntries(ports: Pick<Ports, "events">) {
     listExpenses(ports),
     listCashMovements(ports),
   ]);
-  const entries: (RegisterEntry & { sale?: (typeof sales)[number] })[] = [];
+  const entries: (RegisterEntry & {
+    sale?: (typeof sales)[number];
+    conversion?: (typeof sales)[number];
+  })[] = [];
   const entry = (
     id: string,
     source: RegisterSource,
@@ -223,15 +231,23 @@ async function registerEntries(ports: Pick<Ports, "events">) {
     amounts: RegisterEntry["amounts"],
   ) => ({ id, source, recordedAt, date: dateOf(recordedAt), amounts });
   for (const sale of sales)
-    entries.push({
-      ...entry(
-        sale.id,
-        "sales",
-        sale.recordedAt,
-        sale.payments.map(({ method, amount }) => ({ method, amount })),
-      ),
-      sale,
-    });
+    entries.push(
+      sale.layawayId === null
+        ? {
+            ...entry(
+              sale.id,
+              "sales",
+              sale.recordedAt,
+              sale.payments.map(({ method, amount }) => ({ method, amount })),
+            ),
+            sale,
+          }
+        : // Its Installments brought the money; the close only lists it.
+          {
+            ...entry(sale.id, "conversions", sale.recordedAt, []),
+            conversion: sale,
+          },
+    );
   for (const installment of layaways.flatMap((l) => l.installments))
     entries.push(
       entry(
@@ -327,7 +343,8 @@ function period(
   const dates = new Map<string, CloseDate>();
   let saleCount = 0;
   let discountTotal = 0;
-  for (const { source, amounts, date, sale } of entries) {
+  const conversions = { count: 0, total: 0 };
+  for (const { source, amounts, date, sale, conversion } of entries) {
     const day = dates.get(date) ?? {
       date,
       saleCount: 0,
@@ -352,6 +369,10 @@ function period(
         discountTotal +=
           Math.max(0, line.referencePrice - line.unitPrice) * line.quantity;
     }
+    if (conversion) {
+      conversions.count += 1;
+      conversions.total += conversion.total;
+    }
   }
   for (const totals of methods.values()) {
     totals.sources = totals.sources
@@ -375,6 +396,7 @@ function period(
       : [],
     saleCount,
     discountTotal,
+    conversions,
   };
 }
 

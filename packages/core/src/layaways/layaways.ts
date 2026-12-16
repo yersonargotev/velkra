@@ -1,8 +1,11 @@
 /**
  * Layaways: a Customer with an identity document agrees prices for one or
  * more products, held for five months, and pays Installments of any amount
- * until the Layaway is paid in full. A Layaway reserves no Stock. Its state
- * is derived from its Installments and its hold date, never stored.
+ * until the Layaway is paid in full. A Layaway reserves no Stock. Once its
+ * hold ends, a Renewal sets a new hold date and possibly new prices; at any
+ * time, a Product Change replaces a line at the new product's Reference
+ * Price. Once paid in full, it converts into a Sale its Installments paid.
+ * Its state is derived from its records and hold date, never stored.
  */
 import { accountsById, isRecord } from "../cash";
 import { listProducts } from "../catalog";
@@ -15,8 +18,12 @@ import {
   discountAuthorization,
   type DiscountBeyondLimit,
   isStoredPayment,
+  listSales,
   namedPayment,
   type PaymentError,
+  recordLayawaySale,
+  type RecordLayawaySaleError,
+  type Sale,
   type SalePayment,
   type SalePaymentInput,
   type StoredPayment,
@@ -24,6 +31,8 @@ import {
 } from "../sales";
 
 export const LAYAWAY_OPENED = "LayawayOpened";
+export const LAYAWAY_RENEWED = "LayawayRenewed";
+export const LAYAWAY_PRODUCT_CHANGED = "LayawayProductChanged";
 export { INSTALLMENT_RECORDED };
 
 /** How long a Layaway holds its prices, in calendar months. */
@@ -74,9 +83,40 @@ export type Installment = {
   deviceId: string;
 };
 
+/**
+ * A change to a Layaway's agreement after it opened, kept in its history: a
+ * Renewal, which sets a new hold date and possibly new prices, or a Product
+ * Change, which replaces one line.
+ */
+export type LayawayChange =
+  | {
+      kind: "renewal";
+      id: string;
+      recordedAt: Date;
+      recordedBy: string;
+      previousHoldUntil: string;
+      holdUntil: string;
+      previousLines: LayawayLine[];
+      lines: LayawayLine[];
+      /** An Administrator's Authorization of a Discount beyond the Discount Limit, if one was needed. */
+      authorization: Authorization | null;
+    }
+  | {
+      kind: "productChange";
+      id: string;
+      recordedAt: Date;
+      recordedBy: string;
+      /** The replaced line's place among the Layaway's lines. */
+      lineIndex: number;
+      from: LayawayLine;
+      /** The new product, held at its Reference Price. */
+      to: LayawayLine;
+    };
+
 export type Layaway = {
   id: string;
   customerId: string;
+  /** The lines as last agreed. */
   lines: LayawayLine[];
   /** What the lines add up to at their held prices. */
   total: Pesos;
@@ -84,9 +124,18 @@ export type Layaway = {
   holdUntil: string;
   /** Oldest first, in Device time. */
   installments: Installment[];
+  /** Renewals, oldest first, in Device time. */
+  changes: LayawayChange[];
   paid: Pesos;
   /** What remains to pay: zero once paid in full. */
   balance: Pesos;
+  /**
+   * What was paid beyond the total, as a Product Change to a cheaper product
+   * leaves it: owed back to the Customer until a Refund hands it over.
+   */
+  pendingRefund: Pesos;
+  /** The Sale it was converted into, which completed it; null until then. */
+  saleId: string | null;
   openedAt: Date;
   openedBy: string;
   deviceId: string;
@@ -95,10 +144,11 @@ export type Layaway = {
 };
 
 /**
- * Where a Layaway stands: within its hold, past it, or paid in full. An
- * Expired Layaway still takes Installments, which do not restart its hold.
+ * Where a Layaway stands: within its hold, past it, paid in full, or
+ * completed by its conversion into a Sale. An Expired Layaway still takes
+ * Installments, which do not restart its hold.
  */
-export type LayawayState = "active" | "expired" | "paidInFull";
+export type LayawayState = "active" | "expired" | "paidInFull" | "completed";
 
 export type OpenLayawayError =
   | { kind: "NoLines" }
@@ -114,6 +164,47 @@ export type OpenLayawayError =
   | { kind: "IdentityDocumentMissing" }
   | DiscountBeyondLimit;
 
+export type RenewLayawayError =
+  | { kind: "LayawayNotFound" }
+  /** Only a Layaway whose hold has ended, with a balance, is renewed. */
+  | { kind: "LayawayNotExpired" }
+  /** One price for each of the Layaway's lines, in order. */
+  | { kind: "LinesDoNotMatch" }
+  | { kind: "PriceNotPositivePesos" }
+  | { kind: "ProductNotFound" }
+  | { kind: "ReferencePriceMissing"; productId: string }
+  | DiscountBeyondLimit;
+
+export type ChangeLayawayProductError =
+  | { kind: "LayawayNotFound" }
+  | { kind: "LineNotFound" }
+  | { kind: "QuantityNotWholeNumber" }
+  | { kind: "ProductNotFound" }
+  /** The new product is held at its Reference Price, which it needs. */
+  | { kind: "ReferencePriceMissing"; productId: string }
+  /** A Product Change replaces a line with a different product. */
+  | { kind: "SameProduct" }
+  /** A Layaway converted into a Sale changes no more. */
+  | { kind: "LayawayCompleted" };
+
+export type ConvertLayawayError =
+  | { kind: "LayawayNotFound" }
+  /** Only a Layaway paid in full converts: no new money enters. */
+  | { kind: "LayawayNotPaidInFull" }
+  /** It converts once. */
+  | { kind: "LayawayCompleted" }
+  /** One entry for each of the Layaway's lines, in order. */
+  | { kind: "LinesDoNotMatch" }
+  | RecordLayawaySaleError;
+
+/** How one Layaway Line is handed over when the Layaway converts. */
+export type ConversionLineInput = {
+  /** A Serialized Product's serial for each unit; none for any other. */
+  serials?: readonly string[];
+  /** Paid already, handed over later; otherwise picked up now. */
+  pendingDelivery?: boolean;
+};
+
 export type RecordInstallmentError =
   | { kind: "LayawayNotFound" }
   /** Nothing remains to pay. */
@@ -126,6 +217,16 @@ type LayawayOpened = {
   customerId: string;
   lines: LayawayLine[];
   holdUntil: string;
+};
+type LayawayRenewed = {
+  layawayId: string;
+  lines: LayawayLine[];
+  holdUntil: string;
+};
+type LayawayProductChanged = {
+  layawayId: string;
+  lineIndex: number;
+  line: LayawayLine;
 };
 type InstallmentRecorded = {
   layawayId: string;
@@ -160,8 +261,12 @@ export function holdUntilDate(openedAt: Date) {
   return `${heldYear}-${pad(heldMonth + 1)}-${pad(Math.min(day ?? 1, lastDay))}`;
 }
 
-/** Where the Layaway stands at `now`: paid in full outranks its hold. */
+/**
+ * Where the Layaway stands at `now`: its conversion outranks being paid in
+ * full, which outranks its hold.
+ */
 export function layawayState(layaway: Layaway, now: Date): LayawayState {
+  if (layaway.saleId !== null) return "completed";
   if (layaway.balance <= 0) return "paidInFull";
   return dateOf(now) > layaway.holdUntil ? "expired" : "active";
 }
@@ -225,15 +330,7 @@ export async function openLayaway(
   if (!customer.details?.identityDocument)
     return { ok: false, error: { kind: "IdentityDocumentMissing" } };
 
-  const approved = await discountAuthorization(
-    ports,
-    actor,
-    held.map(({ productId, referencePrice, heldPrice }) => ({
-      productId,
-      referencePrice,
-      unitPrice: heldPrice,
-    })),
-  );
+  const approved = await discountAuthorization(ports, actor, unitPrices(held));
   if (!approved.ok) return approved;
 
   const deviceTime = ports.clock.now();
@@ -308,34 +405,260 @@ export async function recordInstallment(
 }
 
 /**
- * Every Layaway, oldest first, with its Installments in Device time, what is
- * paid, and what remains, naming Transfer Accounts as they are named now.
+ * Renews an Expired Layaway: the same Layaway, its Installments and history
+ * kept, holds each line at a new price, beside the Product's Reference Price
+ * now, for five months from today. A Seller's Discount beyond the Discount
+ * Limit needs an Authorization, as when it opened.
+ */
+export async function renewLayaway(
+  ports: Ports,
+  actor: Actor,
+  input: { layawayId: string; lines: { heldPrice: number }[] },
+): Promise<
+  { ok: true; layaway: Layaway } | { ok: false; error: RenewLayawayError }
+> {
+  const layaway = (await listLayaways(ports)).find(
+    ({ id }) => id === input.layawayId,
+  );
+  if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
+  const deviceTime = ports.clock.now();
+  if (layawayState(layaway, deviceTime) !== "expired")
+    return { ok: false, error: { kind: "LayawayNotExpired" } };
+  if (input.lines.length !== layaway.lines.length)
+    return { ok: false, error: { kind: "LinesDoNotMatch" } };
+  const products = new Map(
+    (await listProducts(ports)).map((product) => [product.id, product]),
+  );
+  const lines: LayawayLine[] = [];
+  for (const [i, { productId, quantity }] of layaway.lines.entries()) {
+    const heldPrice = input.lines[i]?.heldPrice ?? 0;
+    if (!isPesos(heldPrice) || heldPrice <= 0)
+      return { ok: false, error: { kind: "PriceNotPositivePesos" } };
+    const product = products.get(productId);
+    if (!product) return { ok: false, error: { kind: "ProductNotFound" } };
+    const { referencePrice } = product;
+    if (referencePrice === null)
+      return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
+    lines.push({ productId, quantity, referencePrice, heldPrice });
+  }
+  const approved = await discountAuthorization(ports, actor, unitPrices(lines));
+  if (!approved.ok) return approved;
+
+  const payload: LayawayRenewed = {
+    layawayId: layaway.id,
+    lines,
+    holdUntil: holdUntilDate(deviceTime),
+  };
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: LAYAWAY_RENEWED,
+    domain: "layaways",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime,
+    authorization: approved.authorization,
+  });
+  return { ok: true, layaway: await stored(ports, layaway.id) };
+}
+
+/**
+ * Replaces one of a Layaway's lines with a different product, held at its
+ * Reference Price, so no Authorization is needed. Any User makes it, at any
+ * time, and the hold date stays. The money paid stays on the Layaway; what
+ * it exceeds the new total by becomes a pending Refund.
+ */
+export async function changeLayawayProduct(
+  ports: Ports,
+  actor: Actor,
+  input: {
+    layawayId: string;
+    lineIndex: number;
+    productId: string;
+    /** Whole units of the new product, at least one. */
+    quantity: number;
+  },
+): Promise<
+  | { ok: true; layaway: Layaway }
+  | { ok: false; error: ChangeLayawayProductError }
+> {
+  const layaway = (await listLayaways(ports)).find(
+    ({ id }) => id === input.layawayId,
+  );
+  if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
+  if (layaway.saleId !== null)
+    return { ok: false, error: { kind: "LayawayCompleted" } };
+  const { lineIndex, productId, quantity } = input;
+  const from = layaway.lines[lineIndex];
+  if (!from) return { ok: false, error: { kind: "LineNotFound" } };
+  if (!Number.isSafeInteger(quantity) || quantity < 1)
+    return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
+  const product = (await listProducts(ports)).find(
+    ({ id }) => id === productId,
+  );
+  if (!product) return { ok: false, error: { kind: "ProductNotFound" } };
+  const { referencePrice } = product;
+  if (referencePrice === null)
+    return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
+  if (productId === from.productId)
+    return { ok: false, error: { kind: "SameProduct" } };
+
+  const payload: LayawayProductChanged = {
+    layawayId: layaway.id,
+    lineIndex,
+    line: { productId, quantity, referencePrice, heldPrice: referencePrice },
+  };
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: LAYAWAY_PRODUCT_CHANGED,
+    domain: "layaways",
+    payload,
+    corrects: null,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true, layaway: await stored(ports, layaway.id) };
+}
+
+/**
+ * Converts a Layaway paid in full into a Sale at its held prices, which its
+ * Installments paid: no new money enters the Register. Each line is picked
+ * up now or left as a Pending Delivery, and Stock never blocks it. The
+ * Layaway is then Completed.
+ */
+export async function convertLayaway(
+  ports: Ports,
+  actor: Actor,
+  input: { layawayId: string; lines: readonly ConversionLineInput[] },
+): Promise<
+  | { ok: true; layaway: Layaway; sale: Sale }
+  | { ok: false; error: ConvertLayawayError }
+> {
+  const layaway = (await listLayaways(ports)).find(
+    ({ id }) => id === input.layawayId,
+  );
+  if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
+  if (layaway.saleId !== null)
+    return { ok: false, error: { kind: "LayawayCompleted" } };
+  if (layaway.balance > 0)
+    return { ok: false, error: { kind: "LayawayNotPaidInFull" } };
+  if (input.lines.length !== layaway.lines.length)
+    return { ok: false, error: { kind: "LinesDoNotMatch" } };
+  const recorded = await recordLayawaySale(ports, actor, {
+    layawayId: layaway.id,
+    customerId: layaway.customerId,
+    lines: layaway.lines.map((line, i) => ({
+      productId: line.productId,
+      quantity: line.quantity,
+      referencePrice: line.referencePrice,
+      unitPrice: line.heldPrice,
+      serials: input.lines[i]?.serials,
+      pendingDelivery: input.lines[i]?.pendingDelivery,
+    })),
+  });
+  if (!recorded.ok) return recorded;
+  return {
+    ok: true,
+    layaway: await stored(ports, layaway.id),
+    sale: recorded.sale,
+  };
+}
+
+/** Lines as the Discount Limit reads them: each held price as a unit price. */
+function unitPrices(lines: readonly LayawayLine[]) {
+  return lines.map(({ productId, referencePrice, heldPrice }) => ({
+    productId,
+    referencePrice,
+    unitPrice: heldPrice,
+  }));
+}
+
+/** A Layaway as just recorded. */
+async function stored(ports: Pick<Ports, "events">, layawayId: string) {
+  const layaway = (await listLayaways(ports)).find(
+    ({ id }) => id === layawayId,
+  );
+  if (!layaway) throw new Error("The Layaway was not stored.");
+  return layaway;
+}
+
+/**
+ * Every Layaway, oldest first, with its Installments and Renewals in Device
+ * time, what is paid, and what remains, naming Transfer Accounts as they are
+ * named now.
  */
 export async function listLayaways(
   ports: Pick<Ports, "events">,
 ): Promise<Layaway[]> {
-  const [opened, recorded, accounts] = await Promise.all([
-    ports.events.ofType(LAYAWAY_OPENED),
-    ports.events.ofType(INSTALLMENT_RECORDED),
-    accountsById(ports),
-  ]);
+  const [opened, recorded, renewed, changed, sales, accounts] =
+    await Promise.all([
+      ports.events.ofType(LAYAWAY_OPENED),
+      ports.events.ofType(INSTALLMENT_RECORDED),
+      ports.events.ofType(LAYAWAY_RENEWED),
+      ports.events.ofType(LAYAWAY_PRODUCT_CHANGED),
+      listSales(ports),
+      accountsById(ports),
+    ]);
   const layaways = new Map(
     opened.map((event) => [event.id, newLayaway(event)]),
   );
-  // Devices share no other clock; Installments made offline elsewhere fall
-  // into place by when they were made.
-  const inDeviceTime = recorded.toSorted(
+  // Devices share no other clock; records made offline elsewhere fall into
+  // place by when they were made.
+  const inDeviceTime = [...recorded, ...renewed, ...changed].toSorted(
     (a, b) =>
       a.deviceTime.getTime() - b.deviceTime.getTime() ||
       a.id.localeCompare(b.id),
   );
   for (const event of inDeviceTime) {
+    if (event.type === LAYAWAY_RENEWED) {
+      const { layawayId, lines, holdUntil } = layawayRenewed(event);
+      const layaway = layaways.get(layawayId);
+      if (!layaway) continue;
+      layaway.changes.push({
+        kind: "renewal",
+        id: event.id,
+        recordedAt: event.deviceTime,
+        recordedBy: event.userId,
+        previousHoldUntil: layaway.holdUntil,
+        holdUntil,
+        previousLines: layaway.lines,
+        lines,
+        authorization: event.authorization,
+      });
+      layaway.lines = lines;
+      layaway.holdUntil = holdUntil;
+      settle(layaway);
+      continue;
+    }
+    if (event.type === LAYAWAY_PRODUCT_CHANGED) {
+      const { layawayId, lineIndex, line } = layawayProductChanged(event);
+      const layaway = layaways.get(layawayId);
+      const from = layaway?.lines[lineIndex];
+      if (!layaway || !from) continue;
+      layaway.changes.push({
+        kind: "productChange",
+        id: event.id,
+        recordedAt: event.deviceTime,
+        recordedBy: event.userId,
+        lineIndex,
+        from,
+        to: line,
+      });
+      layaway.lines = layaway.lines.map((current, i) =>
+        i === lineIndex ? line : current,
+      );
+      settle(layaway);
+      continue;
+    }
     const { layawayId, payments, receiptSeq } = installmentRecorded(event);
     const layaway = layaways.get(layawayId);
     if (!layaway) continue;
     const amount = pesos(payments.reduce((sum, p) => sum + p.amount, 0));
     layaway.paid = pesos(layaway.paid + amount);
-    layaway.balance = pesos(layaway.total - layaway.paid);
+    settle(layaway);
     layaway.installments.push({
       id: event.id,
       layawayId,
@@ -351,7 +674,30 @@ export async function listLayaways(
       deviceId: event.deviceId,
     });
   }
+  // Two Devices offline may each convert it: the first Sale completes it.
+  const conversions = sales
+    .filter((sale) => sale.layawayId !== null)
+    .toSorted(
+      (a, b) =>
+        a.recordedAt.getTime() - b.recordedAt.getTime() ||
+        a.id.localeCompare(b.id),
+    );
+  for (const sale of conversions) {
+    const layaway = layaways.get(sale.layawayId ?? "");
+    if (layaway && layaway.saleId === null) layaway.saleId = sale.id;
+  }
   return [...layaways.values()];
+}
+
+/**
+ * Recomputes what the Layaway's lines add up to, what remains to pay, and
+ * what was paid beyond it, as a Product Change or two Devices each taking the
+ * last Installment offline can leave.
+ */
+function settle(layaway: Layaway) {
+  layaway.total = pesos(layawayTotal(layaway.lines));
+  layaway.balance = pesos(Math.max(0, layaway.total - layaway.paid));
+  layaway.pendingRefund = pesos(Math.max(0, layaway.paid - layaway.total));
 }
 
 function newLayaway(event: BusinessEvent): Layaway {
@@ -364,8 +710,11 @@ function newLayaway(event: BusinessEvent): Layaway {
     total,
     holdUntil,
     installments: [],
+    changes: [],
     paid: pesos(0),
     balance: total,
+    pendingRefund: pesos(0),
+    saleId: null,
     openedAt: event.deviceTime,
     openedBy: event.userId,
     deviceId: event.deviceId,
@@ -386,6 +735,16 @@ function isLine(value: unknown): value is LayawayLine {
   );
 }
 
+/** A line as read, without anything else a payload might carry. */
+function storedLine({
+  productId,
+  quantity,
+  referencePrice,
+  heldPrice,
+}: LayawayLine): LayawayLine {
+  return { productId, quantity, referencePrice, heldPrice };
+}
+
 function layawayOpened(event: BusinessEvent): LayawayOpened {
   const { payload } = event;
   if (
@@ -398,17 +757,46 @@ function layawayOpened(event: BusinessEvent): LayawayOpened {
   )
     return {
       customerId: payload.customerId,
-      lines: payload.lines.map(
-        ({ productId, quantity, referencePrice, heldPrice }) => ({
-          productId,
-          quantity,
-          referencePrice,
-          heldPrice,
-        }),
-      ),
+      lines: payload.lines.map(storedLine),
       holdUntil: payload.holdUntil,
     };
   throw new Error(`Business Event ${event.id} is not a valid Layaway.`);
+}
+
+function layawayRenewed(event: BusinessEvent): LayawayRenewed {
+  const { payload } = event;
+  if (
+    isRecord(payload) &&
+    typeof payload.layawayId === "string" &&
+    Array.isArray(payload.lines) &&
+    payload.lines.every(isLine) &&
+    typeof payload.holdUntil === "string" &&
+    DATE.test(payload.holdUntil)
+  )
+    return {
+      layawayId: payload.layawayId,
+      lines: payload.lines.map(storedLine),
+      holdUntil: payload.holdUntil,
+    };
+  throw new Error(`Business Event ${event.id} is not a valid Layaway Renewal.`);
+}
+
+function layawayProductChanged(event: BusinessEvent): LayawayProductChanged {
+  const { payload } = event;
+  if (
+    isRecord(payload) &&
+    typeof payload.layawayId === "string" &&
+    Number.isSafeInteger(payload.lineIndex) &&
+    isLine(payload.line)
+  )
+    return {
+      layawayId: payload.layawayId,
+      lineIndex: Number(payload.lineIndex),
+      line: storedLine(payload.line),
+    };
+  throw new Error(
+    `Business Event ${event.id} is not a valid Layaway Product Change.`,
+  );
 }
 
 function installmentRecorded(event: BusinessEvent): InstallmentRecorded {

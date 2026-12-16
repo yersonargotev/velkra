@@ -144,6 +144,15 @@ function SaleBody({
               </div>
             );
           })}
+          {sale.layawayId ? (
+            // A converted Layaway's Installments paid it.
+            <div className="contents">
+              <dt className="text-quiet">Abonos del separado</dt>
+              <dd className="text-right font-semibold">
+                {formatPesos(sale.total)}
+              </dd>
+            </div>
+          ) : null}
           <div className="contents">
             <dt className="font-semibold">Total</dt>
             <dd className="text-right text-base font-bold">

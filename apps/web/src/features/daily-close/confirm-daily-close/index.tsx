@@ -56,6 +56,7 @@ const SOURCE_LABELS: Record<RegisterSource, string> = {
   installments: "Abonos",
   expenses: "Gastos",
   ...KIND_LABELS,
+  conversions: "Separado convertido en venta",
 };
 
 /** How long the confirm button must be held. */
@@ -317,7 +318,10 @@ function Breakdown({ totals }: { totals: MethodTotals }) {
   );
 }
 
-/** What is only informative: how many Sales, and the Discounts given. */
+/**
+ * What is only informative: how many Sales, the Discounts given, and the
+ * Layaways converted into Sales, which bring no money.
+ */
 function Informative({ open }: { open: OpenClose }) {
   return (
     <section aria-label="Para tener en cuenta" className={card}>
@@ -330,6 +334,20 @@ function Informative({ open }: { open: OpenClose }) {
         <span className="text-quiet">Descuentos dados</span>
         <span>{formatPesos(open.discountTotal)}</span>
       </p>
+      <p className={kv}>
+        <span className="text-quiet">Separados convertidos en venta</span>
+        <span>
+          {open.conversions.count}
+          {open.conversions.count > 0
+            ? ` · ${formatPesos(open.conversions.total)}`
+            : ""}
+        </span>
+      </p>
+      {open.conversions.count > 0 ? (
+        <p className="text-xs leading-[1.45] text-quiet">
+          Los pagaron sus abonos: no suman dinero a este cierre.
+        </p>
+      ) : null}
     </section>
   );
 }
