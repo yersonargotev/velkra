@@ -143,7 +143,9 @@ export function ConfirmDailyClose({ onBack }: { onBack: () => void }) {
         ) : (
           <div className="flex flex-1 flex-col gap-3 px-4 pt-1 pb-8">
             <p role="note" className={cn(banner, "bg-sunk text-ink")}>
-              <Icon name="lock" size={18} />
+              <span className="flex-none pt-px">
+                <Icon name="lock" size={18} />
+              </span>
               <span>
                 {register
                   ? `Solo el teléfono de caja (Teléfono ${register.receiptPrefix}) confirma el cierre. Aquí solo ves lo esperado.`
@@ -175,7 +177,17 @@ function Period({ open }: { open: OpenClose }) {
     deviceStatus.subscribe,
     deviceStatus.current,
   );
-  const prefixes = devicePrefixes(null);
+  const { data: registers } = useLiveQuery((q) =>
+    q.from({ register: registerDeviceCollection }),
+  );
+  // The Register Device is named by its designation, even on a phone that
+  // never fetched the Store's list of Devices.
+  const prefixes = {
+    ...Object.fromEntries(
+      registers.map(({ deviceId, receiptPrefix }) => [deviceId, receiptPrefix]),
+    ),
+    ...devicePrefixes(null),
+  };
   const self = thisDeviceId();
   const unsynced =
     (status.pending ?? 0) > 0 ||
@@ -187,7 +199,9 @@ function Period({ open }: { open: OpenClose }) {
       <CloseReminder />
       {unsynced ? (
         <p role="note" className={cn(banner, "bg-warn-soft text-warn")}>
-          <Icon name="history" size={18} />
+          <span className="flex-none pt-px">
+            <Icon name="history" size={18} />
+          </span>
           <span>
             Este teléfono no está sincronizado. Lo que llegue tarde entra en el
             próximo cierre con su fecha original.
@@ -245,8 +259,10 @@ function Period({ open }: { open: OpenClose }) {
             <span className="font-semibold">Último registro recibido</span>
             {others.map(({ deviceId, lastRecordAt }) => (
               <span key={deviceId}>
-                Teléfono {prefixes[deviceId] ?? "sin nombre"} ·{" "}
-                {formatBogotaDateTime(lastRecordAt)}
+                {prefixes[deviceId]
+                  ? `Teléfono ${prefixes[deviceId]}`
+                  : "Otro teléfono"}{" "}
+                · {formatBogotaDateTime(lastRecordAt)}
               </span>
             ))}
             <span>
@@ -684,11 +700,11 @@ function Confirmed({
     <>
       <div className="flex flex-1 flex-col gap-3 px-4 pt-1 pb-5">
         <output className={cn(banner, "bg-ok-soft text-ok")}>
-          <Icon name="lock" size={18} />
+          <span className="flex-none pt-px">
+            <Icon name="lock" size={18} />
+          </span>
           <span>
-            <b>
-              Cierre confirmado a las {formatBogotaTime(close.confirmedAt)}.
-            </b>{" "}
+            <b>Cierre confirmado a las {formatBogotaTime(close.confirmedAt)}</b>{" "}
             Ya no cambia.
             {differs
               ? " La diferencia quedó explicada y marcada para la Revisión del Administrador."

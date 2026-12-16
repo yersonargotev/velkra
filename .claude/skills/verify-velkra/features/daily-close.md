@@ -12,7 +12,7 @@
 - `close-hold` pressing `Mantén presionado para cerrar` while something is missing says what (`Primero cuenta el efectivo.`, `Confirma <account>.`, `Explica la diferencia.`); held for about a second it confirms, and released early nothing happens.
 - `close-confirmed` the status reads `Cierre confirmado a las <Bogota time>. Ya no cambia.`, with `La diferencia quedó explicada y marcada para la Revisión del Administrador.` when there was one, and `Apertura del próximo periodo: $ <counted>`. The next open close starts from that Opening Cash, and Home's `Desde el último cierre` empties.
 - `close-reminder` Home and the close show `Último cierre hace <n> días` (`Sin cierre: hay registros de hace <n> días` before the first) once a day has passed; `Nueva venta` still works.
-- `close-late` a record another phone made before the last close but synced after it is listed under `<n> registro(s) llegaron después del cierre anterior` with its original Bogota date and time, and counted in this close. `Último registro recibido` names each other phone with its latest record.
+- `close-late` a record another phone made before the last close but synced after it is listed under `<n> registro(s) llegaron después del cierre anterior` with its original Bogota date and time, and counted in this close. `Último registro recibido` names each other phone with its latest record: the Register Device always, others once this phone has listed the Store's Devices (`Otro teléfono` until then).
 - `close-unsynced` with records not yet sent, or offline after a failed sync, the note reads `Este teléfono no está sincronizado. …`.
 - `close-persist` the confirmed close and the new period survive a reload, offline included.
 

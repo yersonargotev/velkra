@@ -30,7 +30,7 @@ export function CloseReminder({ link = false }: { link?: boolean }) {
   const className =
     "flex items-center gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] font-semibold text-warn";
   return link ? (
-    <Link to="/cierre" role="note" className={className}>
+    <Link to="/cierre" className={className}>
       <Icon name="lock" size={18} />
       <span className="flex-1">{text}</span>
       <span className="underline">Cerrar</span>
