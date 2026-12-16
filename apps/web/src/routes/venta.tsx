@@ -13,6 +13,14 @@ function SaleScreen() {
       onHome={(notice) =>
         void navigate({ to: "/", state: notice ? { notice } : {} })
       }
+      // The Sale replaces the finished draft, so going back leaves it.
+      onOpenSale={(saleId) =>
+        void navigate({
+          to: "/ventas/$saleId",
+          params: { saleId },
+          replace: true,
+        })
+      }
     />
   );
 }

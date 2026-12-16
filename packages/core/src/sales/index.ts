@@ -6,7 +6,8 @@
  * authorized in person. So far: recording a Sale, adding its Fiscal Document
  * Reference, listing Sales, finding a sold unit by its serial, the Discount
  * Limit, handing over its Pending Deliveries, recording the Sale a Layaway
- * paid in full becomes, reversing Sales, and paying the Refunds they owe.
+ * paid in full becomes, each Sale Line's Product Cost and Estimated Margin,
+ * reversing Sales, and paying the Refunds they owe.
  */
 export {
   DELIVERY_RECORDED,
@@ -24,6 +25,7 @@ export {
   setDiscountLimit,
   type SetDiscountLimitError,
 } from "./discount-limit";
+export { type EstimatedMargin, estimatedMargin } from "./product-cost";
 export {
   checkPayments,
   type CheckedPayments,
