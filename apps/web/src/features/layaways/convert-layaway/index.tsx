@@ -23,6 +23,7 @@ const MESSAGES: Record<
   LayawayNotFound: "Ese separado no existe en este teléfono.",
   LayawayNotPaidInFull: "El separado aún tiene saldo.",
   LayawayCompleted: "El separado ya se convirtió en venta.",
+  LayawayCancelled: "El separado está cancelado.",
   LinesDoNotMatch: "El separado cambió. Vuelve a abrir la conversión.",
   ProductNotFound: "Un producto del separado no existe en este teléfono.",
   SerialRequired: "Cada unidad serializada necesita su serial.",

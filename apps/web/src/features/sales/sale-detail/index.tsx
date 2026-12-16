@@ -41,7 +41,8 @@ const sectionTitle = "mb-2 text-[13px] font-semibold text-quiet";
  * to print or share again. The Administrator also sees each line's Product
  * Cost and Estimated Margin; a Seller never does. Its Sale Reversals show
  * beside it, each with its reason and its Refund, pending until the
- * Administrator records it paid; only she reverses it.
+ * Administrator records it paid; only she reverses it or changes a line's
+ * product, which records the new product as a Sale of its own.
  */
 export function SaleDetail({
   saleId,
@@ -49,12 +50,17 @@ export function SaleDetail({
   onBack,
   onOpenProduct,
   onReverse,
+  onChangeProduct,
+  onOpenSale,
 }: {
   saleId: string;
   notice?: string | undefined;
   onBack: () => void;
   onOpenProduct: (productId: string) => void;
   onReverse: () => void;
+  /** Opens the Product Change of the line at that place. */
+  onChangeProduct: (line: number) => void;
+  onOpenSale: (saleId: string) => void;
 }) {
   const isAdministrator = useSession()?.actor.role === "administrator";
   const { data: sales, isReady } = useLiveQuery((q) =>
@@ -89,6 +95,8 @@ export function SaleDetail({
             notice={notice}
             isAdministrator={isAdministrator}
             onOpenProduct={onOpenProduct}
+            onChangeProduct={onChangeProduct}
+            onOpenSale={onOpenSale}
           />
           {isAdministrator && !wholeSaleReversed(sale) ? (
             <footer className="sticky bottom-0 border-t border-line bg-surface px-4 pt-3 pb-4">
@@ -117,12 +125,19 @@ function SaleBody({
   notice,
   isAdministrator,
   onOpenProduct,
+  onChangeProduct,
+  onOpenSale,
 }: {
   sale: Sale;
   notice: string | undefined;
   isAdministrator: boolean;
   onOpenProduct: (productId: string) => void;
+  onChangeProduct: (line: number) => void;
+  onOpenSale: (saleId: string) => void;
 }) {
+  const { data: sales } = useLiveQuery((q) =>
+    q.from({ sale: salesCollection }),
+  );
   const { data: products } = useLiveQuery((q) =>
     q.from({ product: productsCollection }),
   );
@@ -131,9 +146,16 @@ function SaleBody({
   const undone = reversedLines(sale);
   const restocked = new Map(
     sale.reversals.flatMap((reversal) =>
-      reversal.lines.map(({ line, restocked: back }) => [line, back] as const),
+      reversal.lines.map(
+        ({ line, restocked: back }) =>
+          [line, { back, changed: reversal.changedTo !== null }] as const,
+      ),
     ),
   );
+  const receiptOf = (id: string) => {
+    const other = sales.find((candidate) => candidate.id === id);
+    return other ? salesReceiptNumber(other) : "";
+  };
 
   return (
     <div className="flex flex-1 flex-col gap-6 px-4 pt-1 pb-8">
@@ -142,12 +164,35 @@ function SaleBody({
           {notice}
         </output>
       ) : null}
+      {sale.changeOf ? (
+        <button
+          type="button"
+          className="flex min-h-12 items-center gap-2 rounded-xl bg-surface px-3 py-[11px] text-left shadow-[0_0_0_1px_var(--color-line)]"
+          onClick={() => sale.changeOf && onOpenSale(sale.changeOf.saleId)}
+        >
+          <Icon name="transfer" size={18} />
+          <span className="min-w-0 flex-1">
+            <strong className="block text-sm">
+              Cambio de producto · Recibo {receiptOf(sale.changeOf.saleId)}
+            </strong>
+            <span className="block text-xs text-quiet">
+              Lo pagó primero el producto que salió:{" "}
+              {formatPesos(sale.changeOf.credit)}
+            </span>
+          </span>
+          <span className="text-[13px] font-semibold text-brand">
+            Ver venta original
+          </span>
+        </button>
+      ) : null}
       {undone.size > 0 ? (
         <p className="flex items-center gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] font-semibold text-warn">
           <Icon name="history" size={18} />
-          {wholeSaleReversed(sale)
-            ? "Venta reversada"
-            : "Venta reversada en parte"}
+          {sale.reversals.every(({ changedTo }) => changedTo !== null)
+            ? "Producto cambiado"
+            : wholeSaleReversed(sale)
+              ? "Venta reversada"
+              : "Venta reversada en parte"}
         </p>
       ) : null}
       <section aria-labelledby="sale-lines-title">
@@ -157,9 +202,10 @@ function SaleBody({
         <ul className="flex flex-col gap-1.5">
           {sale.lines.map((line, index) => {
             const name = names.get(line.productId) ?? "Producto";
-            const back = restocked.get(index);
+            const undoneLine = restocked.get(index);
             return (
-              <li key={line.productId} className={card}>
+              // oxlint-disable-next-line react/no-array-index-key -- a line's place is its identity
+              <li key={index} className={card}>
                 <div className="flex items-start justify-between gap-3">
                   <button
                     type="button"
@@ -179,10 +225,10 @@ function SaleBody({
                 {isAdministrator ? (
                   <LineMargin line={line} name={name} />
                 ) : null}
-                {back === undefined ? null : (
+                {undoneLine === undefined ? null : (
                   <p className="mt-1 text-xs font-semibold text-warn">
-                    Reversada ·{" "}
-                    {back ? "Volvió al Stock" : "No volvió al Stock"}
+                    {undoneLine.changed ? "Cambiada" : "Reversada"} ·{" "}
+                    {undoneLine.back ? "Volvió al Stock" : "No volvió al Stock"}
                   </p>
                 )}
                 {line.serials.length > 0 ? (
@@ -199,6 +245,19 @@ function SaleBody({
                       </li>
                     ))}
                   </ul>
+                ) : null}
+                {isAdministrator &&
+                sale.layawayId === null &&
+                undoneLine === undefined ? (
+                  <button
+                    type="button"
+                    aria-label={`Cambiar ${name}`}
+                    className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-lg bg-sunk px-2.5 text-[13px] font-semibold"
+                    onClick={() => onChangeProduct(index)}
+                  >
+                    <Icon name="transfer" size={16} />
+                    Cambiar producto
+                  </button>
                 ) : null}
               </li>
             );
@@ -225,6 +284,15 @@ function SaleBody({
               </div>
             );
           })}
+          {sale.changeOf ? (
+            // What the replaced line was paid paid this Sale first.
+            <div className="contents">
+              <dt className="text-quiet">Del producto cambiado</dt>
+              <dd className="text-right font-semibold">
+                {formatPesos(sale.changeOf.credit)}
+              </dd>
+            </div>
+          ) : null}
           {sale.layawayId ? (
             // A converted Layaway's Installments paid it.
             <div className="contents">
@@ -254,6 +322,15 @@ function SaleBody({
                 key={reversal.id}
                 reversal={reversal}
                 fromLayaway={sale.layawayId !== null}
+                changedTo={
+                  reversal.changedTo === null
+                    ? null
+                    : {
+                        receipt: receiptOf(reversal.changedTo),
+                        open: () =>
+                          reversal.changedTo && onOpenSale(reversal.changedTo),
+                      }
+                }
                 lineNames={reversal.lines.map(({ line }) => {
                   const saleLine = sale.lines[line];
                   const name =
@@ -284,12 +361,15 @@ function SaleBody({
 function Reversal({
   reversal,
   fromLayaway,
+  changedTo,
   lineNames,
   isAdministrator,
   userName,
 }: {
   reversal: SaleReversal;
   fromLayaway: boolean;
+  /** The new Sale of a Product Change; null for a Sale Reversal. */
+  changedTo: { receipt: string; open: () => void } | null;
   lineNames: string[];
   isAdministrator: boolean;
   userName: (userId: string) => string;
@@ -297,16 +377,33 @@ function Reversal({
   const { refund, refundPaid } = reversal;
   return (
     <li className={`${card} flex flex-col gap-1.5`}>
-      <strong className="text-sm">Reversión · {lineNames.join(", ")}</strong>
+      <strong className="text-sm">
+        {changedTo
+          ? `Cambio de producto · ${lineNames.join(", ")} → Recibo ${changedTo.receipt}`
+          : `Reversión · ${lineNames.join(", ")}`}
+      </strong>
       <span className="text-[13px]">Motivo: {reversal.reason}</span>
       <span className="text-xs text-quiet">
         {userName(reversal.recordedBy)} ·{" "}
         {formatBogotaDateTime(reversal.recordedAt)}
       </span>
+      {changedTo ? (
+        <button
+          type="button"
+          className="self-start text-[13px] font-semibold text-brand"
+          onClick={changedTo.open}
+        >
+          Ver venta nueva
+        </button>
+      ) : null}
       {fromLayaway ? (
         <p className="text-[13px] text-quiet">
           Sin reembolso: el dinero queda en el separado, que vuelve a estar
           pagado por completo.
+        </p>
+      ) : refund === 0 ? (
+        <p className="text-[13px] text-quiet">
+          Sin reembolso: lo pagado quedó en el producto nuevo.
         </p>
       ) : refundPaid ? (
         <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-3 py-2 text-[13px] font-medium text-ok">

@@ -93,9 +93,13 @@ export function SaleList({
                         <span className="mt-1 flex flex-wrap gap-1">
                           {reversed ? (
                             <span className={`${badge} bg-sunk text-quiet`}>
-                              {wholeSaleReversed(sale)
-                                ? "Reversada"
-                                : "Reversada en parte"}
+                              {sale.reversals.every(
+                                ({ changedTo }) => changedTo !== null,
+                              )
+                                ? "Producto cambiado"
+                                : wholeSaleReversed(sale)
+                                  ? "Reversada"
+                                  : "Reversada en parte"}
                             </span>
                           ) : null}
                           {pending ? (

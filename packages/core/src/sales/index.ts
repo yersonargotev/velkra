@@ -7,7 +7,7 @@
  * Reference, listing Sales, finding a sold unit by its serial, the Discount
  * Limit, handing over its Pending Deliveries, recording the Sale a Layaway
  * paid in full becomes, each Sale Line's Product Cost and Estimated Margin,
- * reversing Sales, and paying the Refunds they owe.
+ * reversing Sales, Product Changes on them, and paying the Refunds they owe.
  */
 export {
   DELIVERY_RECORDED,
@@ -38,6 +38,11 @@ export {
   type StoredPayment,
 } from "./payments";
 export {
+  changeSaleProduct,
+  type ChangeSaleProductError,
+  type ChangeSaleProductInput,
+} from "./product-changes";
+export {
   appendRefundPayment,
   listRefundPayments,
   REFUND_PAID,
@@ -66,6 +71,7 @@ export {
   type RecordSaleError,
   type RecordSaleResult,
   refundPending,
+  replacedUnits,
   type ReversedLine,
   reversedLines,
   reversedUnits,
@@ -74,6 +80,7 @@ export {
   SALE_REVERSED,
   type SaleInput,
   type SaleLine,
+  type SaleChangeOf,
   type SaleLineInput,
   type SaleReversal,
   saleTotal,

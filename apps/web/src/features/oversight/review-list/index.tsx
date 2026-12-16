@@ -118,7 +118,13 @@ function flagDetail<R extends ReviewFlag["reason"]>(
 
 function summary(item: ReviewItem, supplierName: string | undefined) {
   const { expense, layaway, product, purchase, record, stockCount } = item;
-  if (layaway) return "Separado · abonado más que su total";
+  // A Product Change's Refund is owed by the Sale it changed.
+  if (item.flag.reason === "RefundPending" && record.type === "SaleRecorded")
+    return "Cambio de producto";
+  if (layaway)
+    return layaway.cancelled
+      ? "Separado cancelado · se devuelve lo abonado"
+      : "Separado · abonado más que su total";
   if (purchase) {
     const units = purchase.lines.reduce((sum, line) => sum + line.quantity, 0);
     return [

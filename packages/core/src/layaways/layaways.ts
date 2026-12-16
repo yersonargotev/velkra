@@ -7,9 +7,10 @@
  * Price. Once paid in full, it converts into a Sale its Installments paid;
  * reversing that Sale returns it to Paid in full, its Installments intact.
  * Money paid beyond its total is a pending Refund until the Administrator
- * hands it back. Its state is derived from its records and hold date, never
- * stored. The Opening State brings the Layaways active when the Store
- * started, with their hold dates and what was paid on them before.
+ * hands it back. Only she cancels a Layaway, with a reason: everything paid
+ * on it is then a pending Refund. Its state is derived from its records and
+ * hold date, never stored. The Opening State brings the Layaways active when
+ * the Store started, with their hold dates and what was paid on them before.
  */
 import { accountsById, isRecord, type PaymentMethod } from "../cash";
 import { listProducts } from "../catalog";
@@ -41,6 +42,7 @@ import {
 export const LAYAWAY_OPENED = "LayawayOpened";
 export const LAYAWAY_RENEWED = "LayawayRenewed";
 export const LAYAWAY_PRODUCT_CHANGED = "LayawayProductChanged";
+export const LAYAWAY_CANCELLED = "LayawayCancelled";
 export const OPENING_LAYAWAY_RECORDED = "OpeningLayawayRecorded";
 export { INSTALLMENT_RECORDED };
 
@@ -130,6 +132,13 @@ export type LayawayChange =
       recordedBy: string;
       saleId: string;
       reason: string;
+    }
+  | {
+      kind: "cancellation";
+      id: string;
+      recordedAt: Date;
+      recordedBy: string;
+      reason: string;
     };
 
 export type Layaway = {
@@ -159,6 +168,11 @@ export type Layaway = {
   /** The Sale it was converted into, which completed it; null until then, or once that Sale is reversed. */
   saleId: string | null;
   /**
+   * The Administrator's cancellation, which owes back everything paid; null
+   * while it stands. A conversion another Device recorded first outranks it.
+   */
+  cancelled: { id: string; reason: string; at: Date; by: string } | null;
+  /**
    * What was paid on it before the Store used Velkra, for a Layaway the
    * Opening State brought: it has no Installment Receipt, and no Daily Close
    * counts it. Null for a Layaway opened in Velkra.
@@ -172,11 +186,12 @@ export type Layaway = {
 };
 
 /**
- * Where a Layaway stands: within its hold, past it, paid in full, or
- * completed by its conversion into a Sale. An Expired Layaway still takes
- * Installments, which do not restart its hold.
+ * Where a Layaway stands: within its hold, past it, paid in full, completed
+ * by its conversion into a Sale, or cancelled by the Administrator. An
+ * Expired Layaway still takes Installments, which do not restart its hold.
  */
-export type LayawayState = "active" | "expired" | "paidInFull" | "completed";
+export type LayawayState =
+  "active" | "expired" | "paidInFull" | "completed" | "cancelled";
 
 export type OpenLayawayError =
   | { kind: "NoLines" }
@@ -213,10 +228,22 @@ export type ChangeLayawayProductError =
   /** A Product Change replaces a line with a different product. */
   | { kind: "SameProduct" }
   /** A Layaway converted into a Sale changes no more. */
-  | { kind: "LayawayCompleted" };
+  | { kind: "LayawayCompleted" }
+  /** A cancelled Layaway changes no more. */
+  | { kind: "LayawayCancelled" };
+
+export type CancelLayawayError =
+  /** Only the Administrator cancels a Layaway: its money leaves the Register. */
+  | { kind: "AdministratorOnly" }
+  | { kind: "LayawayNotFound" }
+  | { kind: "ReasonMissing" }
+  /** A Layaway converted into a Sale is reversed through its Sale first. */
+  | { kind: "LayawayCompleted" }
+  | { kind: "LayawayCancelled" };
 
 export type ConvertLayawayError =
   | { kind: "LayawayNotFound" }
+  | { kind: "LayawayCancelled" }
   /** Only a Layaway paid in full converts: no new money enters. */
   | { kind: "LayawayNotPaidInFull" }
   /** It converts once. */
@@ -243,6 +270,8 @@ export type PayLayawayRefundError =
 
 export type RecordInstallmentError =
   | { kind: "LayawayNotFound" }
+  /** A cancelled Layaway takes no more money. */
+  | { kind: "LayawayCancelled" }
   /** Nothing remains to pay. */
   | { kind: "LayawayPaidInFull" }
   /** An Installment pays at most what remains. */
@@ -270,6 +299,7 @@ type LayawayProductChanged = {
   lineIndex: number;
   line: LayawayLine;
 };
+type LayawayCancelled = { layawayId: string; reason: string };
 type InstallmentRecorded = {
   layawayId: string;
   payments: StoredPayment[];
@@ -314,6 +344,7 @@ export function holdLapsed(holdUntil: string, now: Date) {
  */
 export function layawayState(layaway: Layaway, now: Date): LayawayState {
   if (layaway.saleId !== null) return "completed";
+  if (layaway.cancelled) return "cancelled";
   if (layaway.balance <= 0) return "paidInFull";
   return holdLapsed(layaway.holdUntil, now) ? "expired" : "active";
 }
@@ -419,6 +450,8 @@ export async function recordInstallment(
   ]);
   const layaway = layaways.find(({ id }) => id === input.layawayId);
   if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
+  if (layaway.cancelled)
+    return { ok: false, error: { kind: "LayawayCancelled" } };
   if (layaway.balance <= 0)
     return { ok: false, error: { kind: "LayawayPaidInFull" } };
   const checked = checkPayments(input.payments, accounts);
@@ -532,6 +565,8 @@ export async function changeLayawayProduct(
   if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
   if (layaway.saleId !== null)
     return { ok: false, error: { kind: "LayawayCompleted" } };
+  if (layaway.cancelled)
+    return { ok: false, error: { kind: "LayawayCancelled" } };
   const { lineIndex, productId, quantity } = input;
   const from = layaway.lines[lineIndex];
   if (!from) return { ok: false, error: { kind: "LineNotFound" } };
@@ -584,6 +619,8 @@ export async function convertLayaway(
   if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
   if (layaway.saleId !== null)
     return { ok: false, error: { kind: "LayawayCompleted" } };
+  if (layaway.cancelled)
+    return { ok: false, error: { kind: "LayawayCancelled" } };
   if (layaway.balance > 0)
     return { ok: false, error: { kind: "LayawayNotPaidInFull" } };
   if (input.lines.length !== layaway.lines.length)
@@ -609,8 +646,47 @@ export async function convertLayaway(
 }
 
 /**
+ * The Administrator cancels a Layaway that has not converted into a Sale,
+ * with a reason: everything paid on it, 100 %, is owed back to the Customer
+ * as a pending Refund until she records it paid. It takes no more
+ * Installments or changes.
+ */
+export async function cancelLayaway(
+  ports: Ports,
+  actor: Actor,
+  input: { layawayId: string; reason: string },
+): Promise<
+  { ok: true; layaway: Layaway } | { ok: false; error: CancelLayawayError }
+> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  const layaway = await findLayaway(ports, input.layawayId);
+  if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
+  if (layaway.saleId !== null)
+    return { ok: false, error: { kind: "LayawayCompleted" } };
+  if (layaway.cancelled)
+    return { ok: false, error: { kind: "LayawayCancelled" } };
+  const reason = input.reason.trim();
+  if (!reason) return { ok: false, error: { kind: "ReasonMissing" } };
+
+  const payload: LayawayCancelled = { layawayId: layaway.id, reason };
+  await ports.events.append({
+    id: ports.ids.next(),
+    type: LAYAWAY_CANCELLED,
+    domain: "layaways",
+    payload,
+    corrects: layaway.id,
+    userId: actor.userId,
+    deviceId: actor.deviceId,
+    deviceTime: ports.clock.now(),
+    authorization: null,
+  });
+  return { ok: true, layaway: await stored(ports, layaway.id) };
+}
+
+/**
  * Hands the Customer back, all at once, what was paid on the Layaway beyond
- * its total, from cash or one active Transfer Account: only now does the
+ * its total, or all of it once cancelled, from cash or one active Transfer Account: only now does the
  * money leave the Register.
  */
 export async function payLayawayRefund(
@@ -676,6 +752,7 @@ export async function listLayaways(
     recorded,
     renewed,
     changed,
+    cancelled,
     sales,
     refunds,
     accounts,
@@ -685,6 +762,7 @@ export async function listLayaways(
     ports.events.ofType(INSTALLMENT_RECORDED),
     ports.events.ofType(LAYAWAY_RENEWED),
     ports.events.ofType(LAYAWAY_PRODUCT_CHANGED),
+    ports.events.ofType(LAYAWAY_CANCELLED),
     listSales(ports),
     listRefundPayments(ports),
     accountsById(ports),
@@ -698,7 +776,7 @@ export async function listLayaways(
     | { at: Date; id: string; event: BusinessEvent }
     | { at: Date; id: string; refund: RefundPayment }
   )[] = [
-    ...[...recorded, ...renewed, ...changed].map((event) => ({
+    ...[...recorded, ...renewed, ...changed, ...cancelled].map((event) => ({
       at: event.deviceTime,
       id: event.id,
       event,
@@ -750,6 +828,27 @@ export async function listLayaways(
       });
       layaway.lines = lines;
       layaway.holdUntil = holdUntil;
+      settle(layaway);
+      continue;
+    }
+    if (event.type === LAYAWAY_CANCELLED) {
+      const { layawayId, reason } = layawayCancelled(event);
+      const layaway = layaways.get(layawayId);
+      // Two Devices offline may each cancel it: the first cancellation stands.
+      if (!layaway || layaway.cancelled) continue;
+      layaway.cancelled = {
+        id: event.id,
+        reason,
+        at: event.deviceTime,
+        by: event.userId,
+      };
+      layaway.changes.push({
+        kind: "cancellation",
+        id: event.id,
+        recordedAt: event.deviceTime,
+        recordedBy: event.userId,
+        reason,
+      });
       settle(layaway);
       continue;
     }
@@ -818,24 +917,32 @@ export async function listLayaways(
     if (layaway.saleId === null && !wholeSaleReversed(sale))
       layaway.saleId = sale.id;
   }
-  for (const layaway of layaways.values())
+  for (const layaway of layaways.values()) {
+    settle(layaway);
     layaway.changes.sort(
       (a, b) =>
         a.recordedAt.getTime() - b.recordedAt.getTime() ||
         a.id.localeCompare(b.id),
     );
+  }
   return [...layaways.values()];
 }
 
 /**
  * Recomputes what the Layaway's lines add up to, what remains to pay, and
  * what was paid beyond it, as a Product Change or two Devices each taking the
- * last Installment offline can leave.
+ * last Installment offline can leave. Once cancelled, nothing remains to pay
+ * and everything paid is owed back, unless a conversion completed it.
  */
 function settle(layaway: Layaway) {
   layaway.total = pesos(layawayTotal(layaway.lines));
-  layaway.balance = pesos(Math.max(0, layaway.total - layaway.paid));
-  layaway.pendingRefund = pesos(Math.max(0, layaway.paid - layaway.total));
+  const owesAll = layaway.cancelled !== null && layaway.saleId === null;
+  layaway.balance = owesAll
+    ? pesos(0)
+    : pesos(Math.max(0, layaway.total - layaway.paid));
+  layaway.pendingRefund = owesAll
+    ? pesos(Math.max(0, layaway.paid))
+    : pesos(Math.max(0, layaway.paid - layaway.total));
 }
 
 function newLayaway(event: BusinessEvent): Layaway {
@@ -855,6 +962,7 @@ function newLayaway(event: BusinessEvent): Layaway {
     pendingRefund: pesos(0),
     refunds: [],
     saleId: null,
+    cancelled: null,
     openingPaid,
     openedAt: event.deviceTime,
     openedBy: event.userId,
@@ -948,6 +1056,19 @@ function layawayProductChanged(event: BusinessEvent): LayawayProductChanged {
     };
   throw new Error(
     `Business Event ${event.id} is not a valid Layaway Product Change.`,
+  );
+}
+
+function layawayCancelled(event: BusinessEvent): LayawayCancelled {
+  const { payload } = event;
+  if (
+    isRecord(payload) &&
+    typeof payload.layawayId === "string" &&
+    typeof payload.reason === "string"
+  )
+    return { layawayId: payload.layawayId, reason: payload.reason };
+  throw new Error(
+    `Business Event ${event.id} is not a valid Layaway cancellation.`,
   );
 }
 

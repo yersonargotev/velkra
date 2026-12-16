@@ -58,6 +58,7 @@ describe("recording an Expense", () => {
         recordedBy: "user-seller",
         deviceId: "device-a",
         voided: null,
+        reversed: null,
       },
     ]);
   });

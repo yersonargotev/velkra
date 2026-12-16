@@ -80,6 +80,16 @@ export function receiptRows(
       left: methodName(method),
       right: formatPesos(amount),
     })),
+    // A Product Change's Sale is paid first by the line it replaced.
+    ...(sale.changeOf
+      ? [
+          {
+            kind: "pair",
+            left: "Producto cambiado",
+            right: formatPesos(sale.changeOf.credit),
+          } as const,
+        ]
+      : []),
     // A converted Layaway's Installments paid it, each with its own receipt.
     ...(sale.layawayId
       ? [

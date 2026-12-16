@@ -253,7 +253,7 @@ export async function reviewList({
   const flag = (
     eventId: string,
     reviewFlag: ReviewFlag,
-    about: { product?: Product; stockCount?: StockCount } = {},
+    about: { product?: Product; stockCount?: StockCount; sale?: Sale } = {},
   ) => {
     const event = eventsById.get(eventId);
     if (!event) return;
@@ -280,7 +280,7 @@ export async function reviewList({
       expense: expenseOf.get(eventId) ?? null,
       product: about.product ?? productOf.get(eventId) ?? null,
       stockCount: about.stockCount ?? null,
-      sale: saleOf.get(eventId) ?? null,
+      sale: about.sale ?? saleOf.get(eventId) ?? null,
       layaway: layawayOf.get(eventId) ?? null,
       purchase: purchaseOf.get(eventId) ?? null,
       reviewed: reviewed.get(id) ?? null,
@@ -327,10 +327,16 @@ export async function reviewList({
         { product },
       );
   }
+  // A Product Change's pending Refund shares its new Sale's id, but the Sale
+  // whose line it replaced owes it.
   for (const sale of sales)
     for (const reversal of sale.reversals)
       if (refundPending(reversal))
-        flag(reversal.id, { reason: "RefundPending", amount: reversal.refund });
+        flag(
+          reversal.id,
+          { reason: "RefundPending", amount: reversal.refund },
+          { sale },
+        );
   // The first payment of a Sale Reversal's Refund paid it; any other paid it again.
   const reversalOf = new Map(
     sales.flatMap((sale) =>

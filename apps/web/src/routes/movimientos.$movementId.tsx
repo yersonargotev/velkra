@@ -1,4 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useCanGoBack,
+  useRouter,
+} from "@tanstack/react-router";
 
 import { CashMovementDetail } from "../features/cash/cash-movement-detail";
 
@@ -8,11 +12,16 @@ export const Route = createFileRoute("/movimientos/$movementId")({
 
 function CashMovementScreen() {
   const navigate = Route.useNavigate();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const { movementId } = Route.useParams();
   return (
     <CashMovementDetail
       cashMovementId={movementId}
-      onBack={() => void navigate({ to: "/" })}
+      // Opened from Home or from the closed movements: back returns there.
+      onBack={() =>
+        canGoBack ? router.history.back() : void navigate({ to: "/" })
+      }
     />
   );
 }
