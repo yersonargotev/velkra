@@ -56,13 +56,7 @@ export function CompletePurchaseCosts({
   const [saving, setSaving] = useState(false);
 
   const byId = new Map(products.map((product) => [product.id, product]));
-  const previousCosts = lastUnitCosts(
-    purchases.toSorted(
-      (a, b) =>
-        b.recordedAt.getTime() - a.recordedAt.getTime() ||
-        b.id.localeCompare(a.id),
-    ),
-  );
+  const previousCosts = lastUnitCosts(purchases);
   const total = purchase.lines.reduce(
     (sum, line) => sum + line.quantity * Number(costs[line.productId] || 0),
     0,

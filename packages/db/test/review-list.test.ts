@@ -22,7 +22,7 @@ import {
 } from "@velkra/core/oversight";
 import {
   completePurchaseCosts,
-  recordReceipt,
+  recordPurchaseWithoutCosts,
   recordSupplier,
 } from "@velkra/core/purchasing";
 
@@ -478,7 +478,7 @@ describe("Purchases pending costs", () => {
     const productId = created.product.id;
 
     clock.set("2026-12-15T15:00:00Z");
-    const receipt = await recordReceipt(a.ports, beto, {
+    const receipt = await recordPurchaseWithoutCosts(a.ports, beto, {
       supplierId: supplier.supplier.id,
       lines: [{ product: { id: productId }, quantity: 3 }],
     });

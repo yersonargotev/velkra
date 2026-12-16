@@ -18,12 +18,12 @@ export {
   type PurchaseInput,
   type PurchaseLine,
   type PurchaseLineInput,
-  type ReceiptInput,
-  type ReceiptLineInput,
+  type PurchaseWithoutCostsInput,
+  type PurchaseWithoutCostsLineInput,
   receivedUnits,
   recordPurchase,
   type RecordPurchaseError,
-  recordReceipt,
+  recordPurchaseWithoutCosts,
 } from "./purchases";
 export {
   editSupplier,

@@ -7,7 +7,7 @@ import {
   type Purchase,
   recordPurchase,
   type RecordPurchaseError,
-  recordReceipt,
+  recordPurchaseWithoutCosts,
 } from "@velkra/core/purchasing";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatPesos } from "@velkra/ui/lib/format";
@@ -124,13 +124,7 @@ export function RecordPurchase({
 
   const byId = new Map(products.map((product) => [product.id, product]));
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
-  const previousCosts = lastUnitCosts(
-    purchases.toSorted(
-      (a, b) =>
-        b.recordedAt.getTime() - a.recordedAt.getTime() ||
-        b.id.localeCompare(a.id),
-    ),
-  );
+  const previousCosts = lastUnitCosts(purchases);
   const sortedSuppliers = suppliers.toSorted((a, b) =>
     a.details.name.localeCompare(b.details.name, "es"),
   );
@@ -199,7 +193,7 @@ export function RecordPurchase({
               : null,
           })),
         })
-      : await recordReceipt(devicePorts, currentActor(), {
+      : await recordPurchaseWithoutCosts(devicePorts, currentActor(), {
           supplierId,
           lines: received,
         });

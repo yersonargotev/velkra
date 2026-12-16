@@ -15,7 +15,7 @@ import {
   listSuppliers,
   type PurchaseLineInput,
   recordPurchase,
-  recordReceipt,
+  recordPurchaseWithoutCosts,
   recordSupplier,
   type SupplierDetailsInput,
 } from "@velkra/core/purchasing";
@@ -489,7 +489,7 @@ describe("a Seller's receipt", () => {
     });
 
     clock.set("2026-12-15T16:00:00Z");
-    const result = await recordReceipt(ports, seller, {
+    const result = await recordPurchaseWithoutCosts(ports, seller, {
       supplierId,
       lines: [
         { product: { id: fridge }, quantity: 2 },
@@ -539,23 +539,26 @@ describe("a Seller's receipt", () => {
     const { ports, supplierId, fridge } = await store();
 
     expect(
-      await recordReceipt(ports, seller, { supplierId, lines: [] }),
+      await recordPurchaseWithoutCosts(ports, seller, {
+        supplierId,
+        lines: [],
+      }),
     ).toEqual({ ok: false, error: { kind: "NothingReceived" } });
     expect(
-      await recordReceipt(ports, seller, {
+      await recordPurchaseWithoutCosts(ports, seller, {
         supplierId: "nobody",
         lines: [{ product: { id: fridge }, quantity: 1 }],
       }),
     ).toEqual({ ok: false, error: { kind: "SupplierNotFound" } });
     expect(
-      await recordReceipt(ports, seller, {
+      await recordPurchaseWithoutCosts(ports, seller, {
         supplierId,
         lines: [{ product: { id: fridge }, quantity: 0 }],
       }),
     ).toEqual({ ok: false, error: { kind: "QuantityNotWholeNumber" } });
     // Only the Administrator makes a Product Serialized.
     expect(
-      await recordReceipt(ports, seller, {
+      await recordPurchaseWithoutCosts(ports, seller, {
         supplierId,
         lines: [
           { product: { name: "Lavadora", serialized: true }, quantity: 1 },
@@ -570,7 +573,7 @@ describe("a Seller's receipt", () => {
 /** A Store where a Seller received the Nevera and the Televisor without costs. */
 async function receivedWithoutCosts() {
   const { ports, clock, supplierId, fridge, tv } = await store();
-  const result = await recordReceipt(ports, seller, {
+  const result = await recordPurchaseWithoutCosts(ports, seller, {
     supplierId,
     lines: [
       { product: { id: fridge }, quantity: 2 },

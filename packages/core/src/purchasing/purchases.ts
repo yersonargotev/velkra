@@ -44,14 +44,14 @@ export type PurchaseLineInput = {
 };
 
 /** One Product received without its cost, as a Seller records it. */
-export type ReceiptLineInput = Omit<
+export type PurchaseWithoutCostsLineInput = Omit<
   PurchaseLineInput,
   "unitCost" | "referencePrice"
 >;
 
-export type ReceiptInput = {
+export type PurchaseWithoutCostsInput = {
   supplierId: string;
-  lines: ReceiptLineInput[];
+  lines: PurchaseWithoutCostsLineInput[];
 };
 
 export type PurchaseInput = {
@@ -152,7 +152,7 @@ type PurchaseCostsCompleted = {
 };
 
 /** A line as received: a Seller's receipt carries no cost. */
-type ReceivedLineInput = Omit<PurchaseLineInput, "unitCost"> & {
+type LineWithOptionalCost = Omit<PurchaseLineInput, "unitCost"> & {
   unitCost: number | null;
 };
 
@@ -176,7 +176,7 @@ export async function recordPurchase(
 > {
   if (actor.role !== "administrator")
     return { ok: false, error: { kind: "AdministratorOnly" } };
-  return receive(ports, actor, input);
+  return appendPurchase(ports, actor, input);
 }
 
 /**
@@ -184,14 +184,14 @@ export async function recordPurchase(
  * Stock rises at once, as with any Purchase; the Purchase stays pending
  * costs, with no Payable, until the Administrator completes it.
  */
-export async function recordReceipt(
+export async function recordPurchaseWithoutCosts(
   ports: Ports,
   actor: Actor,
-  input: ReceiptInput,
+  input: PurchaseWithoutCostsInput,
 ): Promise<
   { ok: true; purchase: Purchase } | { ok: false; error: RecordPurchaseError }
 > {
-  return receive(ports, actor, {
+  return appendPurchase(ports, actor, {
     supplierId: input.supplierId,
     dueDate: null,
     lines: input.lines.map(({ product, quantity, serials }) => ({
@@ -204,10 +204,11 @@ export async function recordReceipt(
   });
 }
 
-async function receive(
+/** Records a Purchase, with its costs or without them. */
+async function appendPurchase(
   ports: Ports,
   actor: Actor,
-  input: Omit<PurchaseInput, "lines"> & { lines: ReceivedLineInput[] },
+  input: Omit<PurchaseInput, "lines"> & { lines: LineWithOptionalCost[] },
 ): Promise<
   { ok: true; purchase: Purchase } | { ok: false; error: RecordPurchaseError }
 > {
@@ -225,7 +226,7 @@ async function receive(
 
   const existing = new Map(products.map((product) => [product.id, product]));
   const received = new Set<string>();
-  const checkedLines: (ReceivedLineInput & {
+  const checkedLines: (LineWithOptionalCost & {
     serials: string[];
     unitCost: Pesos | null;
   })[] = [];
@@ -235,11 +236,7 @@ async function receive(
       return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
     if (unitCost !== null && (!isPesos(unitCost) || unitCost <= 0))
       return { ok: false, error: { kind: "UnitCostMissing" } };
-    if (
-      referencePrice !== undefined &&
-      referencePrice !== null &&
-      (!isPesos(referencePrice) || referencePrice <= 0)
-    )
+    if (!isOptionalPrice(referencePrice))
       return { ok: false, error: { kind: "PriceNotPositivePesos" } };
     let serialized: boolean;
     let id: string;
@@ -346,11 +343,7 @@ export async function completePurchaseCosts(
       return { ok: false, error: { kind: "ProductNotFound" } };
     if (!isPesos(unitCost) || unitCost <= 0)
       return { ok: false, error: { kind: "UnitCostMissing" } };
-    if (
-      referencePrice !== undefined &&
-      referencePrice !== null &&
-      (!isPesos(referencePrice) || referencePrice <= 0)
-    )
+    if (!isOptionalPrice(referencePrice))
       return { ok: false, error: { kind: "PriceNotPositivePesos" } };
     costs.set(productId, unitCost);
   }
@@ -429,10 +422,15 @@ export async function listPayables({
   );
 }
 
-/** Each Product's unit cost in its latest Purchase, from Purchases newest first. */
+/** Each Product's unit cost in its latest Purchase with a known cost. */
 export function lastUnitCosts(purchases: readonly Purchase[]) {
   const costs = new Map<string, Pesos>();
-  for (const purchase of purchases)
+  const newestFirst = purchases.toSorted(
+    (a, b) =>
+      b.recordedAt.getTime() - a.recordedAt.getTime() ||
+      b.id.localeCompare(a.id),
+  );
+  for (const purchase of newestFirst)
     for (const { productId, unitCost } of purchase.lines)
       if (unitCost !== null && !costs.has(productId))
         costs.set(productId, unitCost);
@@ -454,15 +452,15 @@ export function receivedUnits(event: BusinessEvent) {
 function newPurchase(
   event: BusinessEvent,
   payload: PurchaseRecorded,
-  completion?: BusinessEvent,
+  completionEvent?: BusinessEvent,
 ): Purchase {
   const recordedPending = payload.lines.some((line) => line.unitCost === null);
-  const completed =
-    recordedPending && completion
-      ? purchaseCostsCompleted(completion)
+  const completion =
+    recordedPending && completionEvent
+      ? purchaseCostsCompleted(completionEvent)
       : undefined;
   const costs = new Map(
-    completed?.lines.map(({ productId, unitCost }) => [productId, unitCost]),
+    completion?.lines.map(({ productId, unitCost }) => [productId, unitCost]),
   );
   const lines = payload.lines.map((line) => ({
     ...line,
@@ -474,7 +472,7 @@ function newPurchase(
     supplierId: payload.supplierId,
     recordedBy: event.userId,
     recordedAt: event.deviceTime,
-    dueDate: completed ? completed.dueDate : payload.dueDate,
+    dueDate: completion ? completion.dueDate : payload.dueDate,
     lines,
     total: pendingCosts
       ? null
@@ -486,8 +484,8 @@ function newPurchase(
         ),
     pendingCosts,
     costsCompleted:
-      completed && completion && !pendingCosts
-        ? { by: completion.userId, at: completion.deviceTime }
+      completionEvent && completion && !pendingCosts
+        ? { by: completionEvent.userId, at: completionEvent.deviceTime }
         : null,
   };
 }
@@ -497,6 +495,11 @@ function pesos(amount: number): Pesos {
   if (!isPesos(amount))
     throw new Error(`${amount} is not a whole number of pesos.`);
   return amount;
+}
+
+/** No new Reference Price, or one of whole pesos above zero. */
+function isOptionalPrice(price: number | null | undefined) {
+  return price === undefined || price === null || (isPesos(price) && price > 0);
 }
 
 /** A calendar date as "YYYY-MM-DD" that exists, such as "2027-01-15". */

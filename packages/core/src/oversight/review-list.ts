@@ -184,7 +184,9 @@ export async function reviewList({
   // A Product's id is the id of the event that created it.
   const productOf = new Map(products.map((product) => [product.id, product]));
   const saleOf = new Map(sales.map((sale) => [sale.id, sale]));
-  const purchaseOf = new Map(purchases.map((p) => [p.id, p]));
+  const purchaseOf = new Map(
+    purchases.map((purchase) => [purchase.id, purchase]),
+  );
   const reviewed = new Map<string, { by: string; at: Date }>();
   for (const event of reviews) {
     const { itemId } = reviewItemReviewed(event);
