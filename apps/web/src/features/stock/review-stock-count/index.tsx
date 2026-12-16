@@ -136,7 +136,9 @@ function LineStatus({ line }: { line: StockCountLine }) {
       <span className={`${badge} bg-warn-soft text-warn`}>
         {recorded === null
           ? `Fija el Stock en ${counted + moved}`
-          : `Ajuste ${formatSigned(counted - recorded)}`}
+          : counted === recorded
+            ? "Registra seriales"
+            : `Ajuste ${formatSigned(counted - recorded)}`}
       </span>
       {moved === 0 ? null : (
         <span className={`${badge} bg-sunk text-quiet`}>

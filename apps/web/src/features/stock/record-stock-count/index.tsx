@@ -1,7 +1,7 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
-import type { Product } from "@velkra/core/catalog";
+import { normalizeSerial, type Product } from "@velkra/core/catalog";
 import {
   recordStockCount,
   type RecordStockCountError,
@@ -15,6 +15,7 @@ import {
   stockCollection,
 } from "../../../adapters/products-collection";
 import { currentActor, useSession } from "../../../adapters/session";
+import { SerialFields } from "../../catalog/serial-fields";
 
 const MESSAGES: Record<
   Exclude<RecordStockCountError["kind"], "SerialRepeated">,
@@ -384,7 +385,7 @@ export function RecordStockCount({
 
 function pendingCount(line: DraftLine, counted: number) {
   const fields = line.serials.slice(0, counted);
-  return counted - fields.filter((serial) => serial.trim()).length;
+  return counted - fields.filter((serial) => normalizeSerial(serial)).length;
 }
 
 function PendingSerials({
@@ -424,28 +425,15 @@ function UnitSerials({
   const fields = Math.min(counted, SERIAL_FIELDS);
   return (
     <div className="mt-2 flex flex-col gap-1.5">
-      {Array.from({ length: fields }, (_, unit) => (
-        <input
-          // Units have no identity but their place until a serial is typed.
-          // oxlint-disable-next-line react/no-array-index-key
-          key={unit}
-          aria-label={`Serial ${unit + 1} de ${name}`}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          placeholder="Serial pendiente"
-          className="h-10 w-full rounded-[10px] bg-sunk px-3 font-mono text-[14px] outline-0"
-          value={line.serials[unit] ?? ""}
-          onChange={(event) => {
-            const serials = Array.from(
-              { length: fields },
-              (__, i) => line.serials[i] ?? "",
-            );
-            serials[unit] = event.target.value;
-            onSerials(serials);
-          }}
-        />
-      ))}
+      <SerialFields
+        name={name}
+        serials={Array.from(
+          { length: fields },
+          (_, unit) => line.serials[unit] ?? "",
+        )}
+        placeholder="Serial pendiente"
+        onSerials={onSerials}
+      />
       <p className="text-xs leading-[1.45] text-quiet">
         {counted > SERIAL_FIELDS
           ? `Anota hasta ${SERIAL_FIELDS} seriales; el resto queda pendiente.`

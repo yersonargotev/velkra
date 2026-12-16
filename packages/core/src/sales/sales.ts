@@ -15,7 +15,13 @@ import {
   storedMethod,
   usable,
 } from "../cash";
-import { listProducts, serialOf } from "../catalog";
+import {
+  isStoredSerials,
+  listProducts,
+  normalizeSerial,
+  unitSerials,
+  type UnitSerialsError,
+} from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
@@ -84,10 +90,8 @@ export type RecordSaleError =
   | { kind: "ReferencePriceMissing"; productId: string }
   /** Each unit of a Serialized Product is sold with its serial. */
   | { kind: "SerialRequired"; productId: string }
-  | { kind: "MoreSerialsThanUnits"; productId: string }
-  /** A Product sold by quantity takes no serial. */
-  | { kind: "ProductNotSerialized"; productId: string }
-  | { kind: "SerialRepeated"; serial: string }
+  /** A serial repeated within one line, or across the Sale's lines. */
+  | UnitSerialsError
   /** A Sale this Device knows already sold the unit. */
   | { kind: "SerialAlreadySold"; serial: string }
   | { kind: "NoPayments" }
@@ -186,13 +190,11 @@ export async function recordSale(
     const { referencePrice } = product;
     if (referencePrice === null)
       return { ok: false, error: { kind: "ReferencePriceMissing", productId } };
-    const serials = (line.serials ?? []).map(serialOf).filter(Boolean);
-    if (!product.serialized && serials.length > 0)
-      return { ok: false, error: { kind: "ProductNotSerialized", productId } };
+    const checked = unitSerials(product, quantity, line.serials);
+    if (!checked.ok) return checked;
+    const { serials } = checked;
     if (product.serialized && serials.length < quantity)
       return { ok: false, error: { kind: "SerialRequired", productId } };
-    if (serials.length > quantity)
-      return { ok: false, error: { kind: "MoreSerialsThanUnits", productId } };
     for (const serial of serials) {
       const key = unitKey(productId, serial);
       if (inSale.has(key))
@@ -290,7 +292,7 @@ export function findSoldSerials(
   sales: readonly Sale[],
   query: string,
 ): SoldSerial[] {
-  const typed = serialOf(query);
+  const typed = normalizeSerial(query);
   if (typed.length < 3) return [];
   return sales
     .toSorted(
@@ -305,6 +307,37 @@ export function findSoldSerials(
           .map((serial) => ({ serial, productId, sale })),
       ),
     );
+}
+
+/** A unit sold again: the later Sale, and the earlier one that sold it first. */
+export type SerialSoldTwice = {
+  serial: string;
+  productId: string;
+  sale: Sale;
+  earlier: Sale;
+};
+
+/**
+ * Every Sale of a unit an earlier Sale already sold, in Device time, as two
+ * Devices offline can record: one for each Sale after the first.
+ */
+export function serialsSoldTwice(sales: readonly Sale[]): SerialSoldTwice[] {
+  const first = new Map<string, Sale>();
+  const twice: SerialSoldTwice[] = [];
+  const inDeviceTime = sales.toSorted(
+    (a, b) =>
+      a.recordedAt.getTime() - b.recordedAt.getTime() ||
+      a.id.localeCompare(b.id),
+  );
+  for (const sale of inDeviceTime)
+    for (const { productId, serials } of sale.lines)
+      for (const serial of serials) {
+        const unit = unitKey(productId, serial);
+        const earlier = first.get(unit);
+        if (earlier) twice.push({ serial, productId, sale, earlier });
+        else first.set(unit, sale);
+      }
+  return twice;
 }
 
 /** One unit of one Product: the same serial on two Products is two units. */
@@ -343,9 +376,7 @@ function isLine(value: unknown): value is StoredLine {
     Number.isSafeInteger(value.quantity) &&
     isPesos(value.referencePrice) &&
     isPesos(value.unitPrice) &&
-    (value.serials === undefined ||
-      (Array.isArray(value.serials) &&
-        value.serials.every((serial) => typeof serial === "string")))
+    isStoredSerials(value.serials)
   );
 }
 

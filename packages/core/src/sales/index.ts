@@ -19,6 +19,8 @@ export {
   type SalePayment,
   type SalePaymentInput,
   saleTotal,
+  type SerialSoldTwice,
+  serialsSoldTwice,
   type SoldSerial,
   soldUnits,
 } from "./sales";

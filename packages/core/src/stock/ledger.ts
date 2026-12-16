@@ -7,7 +7,7 @@
  * A Serialized Product's units in Stock keep their serials, as the count
  * that set its Stock recorded them, less the serials sold since.
  */
-import { listProducts } from "../catalog";
+import { isStoredSerials, listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
 import { SALE_RECORDED, soldUnits } from "../sales";
 
@@ -77,6 +77,8 @@ export type CountLinePayload = {
   /** A Serialized Product's known serials, at most one per unit counted. */
   serials: string[];
   recorded: number | null;
+  /** The known serials of its units in Stock when the line was noted. */
+  recordedSerials: string[];
   /** ISO 8601. */
   notedAt: string;
 };
@@ -235,12 +237,21 @@ export function proposedLines(count: StockCount) {
   return count.lines.filter((line) => line.status.state === "proposed");
 }
 
-/** Whether a line proposes a Stock Adjustment: it differs from recorded Stock, or there was none. */
+/**
+ * Whether a line proposes a Stock Adjustment: it differs from recorded
+ * Stock, or there was none, or it names a serial Stock did not know.
+ */
 export function proposesAdjustment(line: {
   counted: number;
   recorded: number | null;
+  serials: string[];
+  recordedSerials: string[];
 }) {
-  return line.recorded === null || line.counted !== line.recorded;
+  return (
+    line.recorded === null ||
+    line.counted !== line.recorded ||
+    line.serials.some((serial) => !line.recordedSerials.includes(serial))
+  );
 }
 
 function setQuantity(
@@ -297,8 +308,9 @@ function invalid(event: BusinessEvent): never {
 }
 
 /** A line as stored: counts recorded before serials were kept have none. */
-type StoredCountLine = Omit<CountLinePayload, "serials"> & {
+type StoredCountLine = Omit<CountLinePayload, "serials" | "recordedSerials"> & {
   serials?: string[];
+  recordedSerials?: string[];
 };
 
 function isCountLine(value: unknown): value is StoredCountLine {
@@ -306,9 +318,8 @@ function isCountLine(value: unknown): value is StoredCountLine {
     isObject(value) &&
     typeof value.productId === "string" &&
     Number.isInteger(value.counted) &&
-    (value.serials === undefined ||
-      (Array.isArray(value.serials) &&
-        value.serials.every((serial) => typeof serial === "string"))) &&
+    isStoredSerials(value.serials) &&
+    isStoredSerials(value.recordedSerials) &&
     (value.recorded === null || Number.isInteger(value.recorded)) &&
     typeof value.notedAt === "string"
   );
@@ -323,11 +334,19 @@ function stockCountRecorded(event: BusinessEvent): StockCountRecorded {
   )
     return {
       lines: payload.lines.map(
-        ({ productId, counted, serials, recorded, notedAt }) => ({
+        ({
+          productId,
+          counted,
+          serials,
+          recorded,
+          recordedSerials,
+          notedAt,
+        }) => ({
           productId,
           counted,
           serials: serials ?? [],
           recorded,
+          recordedSerials: recordedSerials ?? [],
           notedAt,
         }),
       ),

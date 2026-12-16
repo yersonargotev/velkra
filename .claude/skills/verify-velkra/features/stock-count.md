@@ -34,6 +34,6 @@ Preconditions:
 
 - Each line is noted when its number is typed; the Stock recorded then is kept with it, and Sales or Purchases recorded after that are added on top when it is applied. A Stock Adjustment recorded in between gives way to the count, and a line noted before another count already set the Product's Stock changes nothing (`Sin cambio: un conteo posterior ya fijó el Stock`).
 - Only Sales move an Uncounted Product so far (Purchases are not built yet): `Conviene contar` stays hidden until one is sold, as in [Record a Sale](./record-sale.md).
-- Serials replace what the Product had: the count that sets its Stock sets its known serials, less those sold after the line was noted.
+- Serials replace what the Product had: the count that sets its Stock sets its known serials, less those sold after the line was noted. A recount that matches Stock but names a serial Stock did not know still proposes an adjustment, so pending serials fill in; a Seller's reads `Registra seriales` in `Revisión`.
 - `apps/web/e2e/serials.e2e.ts` drives `count-serials` offline on every CI build.
 - `apps/web/e2e/stock.e2e.ts` drives `count-admin`, `count-seller-blind`, the confirmation, an adjustment, and negative Stock on every CI build.

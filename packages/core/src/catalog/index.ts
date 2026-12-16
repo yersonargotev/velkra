@@ -31,10 +31,15 @@ export {
   type ProductHistoryEntry,
   type ProductDetails,
   type ProductDetailsInput,
-  serialOf,
   setProductSerialized,
   type SetProductSerializedError,
   setReferencePrice,
   type SetReferencePriceError,
 } from "./products";
 export { productSearch } from "./search";
+export {
+  isStoredSerials,
+  normalizeSerial,
+  unitSerials,
+  type UnitSerialsError,
+} from "./serials";

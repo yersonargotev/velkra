@@ -3,7 +3,7 @@
  * count is blind and its differences await the Administrator, whose own
  * counts apply at once. She alone records a reasoned Stock Adjustment.
  */
-import { serialOf } from "../catalog";
+import { unitSerials, type UnitSerialsError } from "../catalog";
 import type { Actor, Ports } from "../events";
 import {
   type CountLinePayload,
@@ -31,10 +31,7 @@ export type RecordStockCountError =
   | { kind: "CountNotWholeNumber" }
   | { kind: "ProductCountedTwice" }
   | ProductNotFound
-  /** A Product counted by quantity takes no serials. */
-  | { kind: "ProductNotSerialized"; productId: string }
-  | { kind: "MoreSerialsThanUnits"; productId: string }
-  | { kind: "SerialRepeated"; serial: string };
+  | UnitSerialsError;
 export type ConfirmStockCountError =
   AdministratorOnly | StockCountNotFound | { kind: "NothingToConfirm" };
 export type DiscardCountLineError =
@@ -91,16 +88,14 @@ export async function recordStockCount(
   if (lines.some(({ productId }) => !source.productIds.includes(productId)))
     return { ok: false, error: { kind: "ProductNotFound" } };
   const serialsOf = new Map<string, string[]>();
-  for (const { productId, counted, serials: typed = [] } of lines) {
-    const serials = typed.map(serialOf).filter(Boolean);
-    if (serials.length > 0 && !source.serializedIds.has(productId))
-      return { ok: false, error: { kind: "ProductNotSerialized", productId } };
-    if (serials.length > counted)
-      return { ok: false, error: { kind: "MoreSerialsThanUnits", productId } };
-    const repeated = serials.find((serial, i) => serials.indexOf(serial) < i);
-    if (repeated !== undefined)
-      return { ok: false, error: { kind: "SerialRepeated", serial: repeated } };
-    serialsOf.set(productId, serials);
+  for (const { productId, counted, serials } of lines) {
+    const product = {
+      id: productId,
+      serialized: source.serializedIds.has(productId),
+    };
+    const checked = unitSerials(product, counted, serials);
+    if (!checked.ok) return checked;
+    serialsOf.set(productId, checked.serials);
   }
 
   const now = ports.clock.now();
@@ -108,11 +103,13 @@ export async function recordStockCount(
     lines: lines.map(({ productId, counted, notedAt }): CountLinePayload => {
       // A line is never noted after it is recorded.
       const noted = notedAt < now ? notedAt : now;
+      const recorded = fold(source, noted).stock.get(productId);
       return {
         productId,
         counted,
         serials: serialsOf.get(productId) ?? [],
-        recorded: fold(source, noted).stock.get(productId)?.quantity ?? null,
+        recorded: recorded?.quantity ?? null,
+        recordedSerials: [...(recorded?.serials ?? [])].toSorted(),
         notedAt: noted.toISOString(),
       };
     }),

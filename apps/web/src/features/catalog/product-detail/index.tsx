@@ -187,7 +187,7 @@ export function ProductDetail({
                 <StockBadge quantity={quantity} />
               </div>
               {product.serialized && productStock ? (
-                <UnitSerials
+                <SerialsInStock
                   serials={productStock.serials}
                   pending={productStock.pendingSerials}
                 />
@@ -260,7 +260,7 @@ export function ProductDetail({
 }
 
 /** A Serialized Product's units in Stock: the known serials, and how many are pending. */
-function UnitSerials({
+function SerialsInStock({
   serials,
   pending,
 }: {

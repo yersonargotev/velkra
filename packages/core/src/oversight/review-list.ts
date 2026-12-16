@@ -7,7 +7,7 @@ import { type Expense, listExpenses } from "../cash";
 import { listProducts, type Product } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { listSales, type Sale } from "../sales";
+import { listSales, type Sale, serialsSoldTwice } from "../sales";
 import {
   listStock,
   listStockCounts,
@@ -245,26 +245,15 @@ export async function reviewList({
     if (negativeSince && quantity !== null && product)
       flag(negativeSince, { reason: "NegativeStock", quantity }, { product });
   }
-  // Each unit's first Sale, oldest first in Device time.
-  const firstSale = new Map<string, Sale>();
-  for (const sale of sales.toSorted(
-    (a, b) =>
-      a.recordedAt.getTime() - b.recordedAt.getTime() ||
-      a.id.localeCompare(b.id),
-  ))
-    for (const { productId, serials } of sale.lines)
-      for (const serial of serials) {
-        const unit = `${productId}\n${serial}`;
-        const earlier = firstSale.get(unit);
-        const product = productOf.get(productId);
-        if (!earlier) firstSale.set(unit, sale);
-        else if (product)
-          flag(
-            sale.id,
-            { reason: "SerialSoldTwice", serial, earlierSaleId: earlier.id },
-            { product },
-          );
-      }
+  for (const { serial, productId, sale, earlier } of serialsSoldTwice(sales)) {
+    const product = productOf.get(productId);
+    if (product)
+      flag(
+        sale.id,
+        { reason: "SerialSoldTwice", serial, earlierSaleId: earlier.id },
+        { product },
+      );
+  }
   for (const event of all) {
     const removedAt = usersById.get(event.userId)?.removedAt;
     if (removedAt && event.deviceTime >= removedAt)

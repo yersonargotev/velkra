@@ -124,9 +124,9 @@ export function RecordSale({
       setError(MESSAGES.PriceNotPositivePesos);
       return;
     }
-    const unserialized = missingSerial(draft.lines);
-    if (unserialized) {
-      setError(`Falta el serial de ${unserialized}.`);
+    const lacking = missingSerial(draft.lines);
+    if (lacking) {
+      setError(`Falta el serial de ${lacking}.`);
       return;
     }
     update({ ...draft, payments: startingPayments(draft.payments, total) });

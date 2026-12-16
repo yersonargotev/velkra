@@ -1,7 +1,11 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useMemo, useState } from "react";
 
-import { type Product, productSearch, serialOf } from "@velkra/core/catalog";
+import {
+  normalizeSerial,
+  type Product,
+  productSearch,
+} from "@velkra/core/catalog";
 import { discountPercent } from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
@@ -12,6 +16,7 @@ import {
 } from "../../../adapters/products-collection";
 import { useSession } from "../../../adapters/session";
 import { PriceBadge, StockBadge } from "../../catalog/product-list";
+import { SerialFields } from "../../catalog/serial-fields";
 import { ReferencePriceForm } from "../../catalog/set-reference-price";
 import {
   digits,
@@ -76,7 +81,7 @@ export function ProductsStep({
     [products, inStock],
   );
   const [query, setQuery] = useState("");
-  const typedSerial = serialOf(query);
+  const typedSerial = normalizeSerial(query);
   const hits = query.trim() ? search(query).slice(0, HITS) : [];
   const total = draftTotal(lines);
   const discounts = draftDiscounts(lines);
@@ -408,32 +413,17 @@ function UnitSerials({
   inStock: string[];
   onSerials: (serials: string[]) => void;
 }) {
-  const used = new Set(line.serials.map(serialOf));
+  const used = new Set(line.serials.map(normalizeSerial));
   const available = inStock.filter((serial) => !used.has(serial));
-  const blank = line.serials.findIndex((serial) => !serialOf(serial));
+  const blank = line.serials.findIndex((serial) => !normalizeSerial(serial));
   return (
     <div className="mt-2 flex flex-col gap-1.5">
-      {line.serials.map((serial, unit) => (
-        <input
-          // Units have no identity but their place until a serial is typed.
-          // oxlint-disable-next-line react/no-array-index-key
-          key={unit}
-          aria-label={`Serial ${unit + 1} de ${line.name}`}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          placeholder="Serial de la unidad"
-          className="h-10 w-full rounded-[10px] bg-sunk px-3 font-mono text-[14px] outline-0"
-          value={serial}
-          onChange={(event) =>
-            onSerials(
-              line.serials.map((current, i) =>
-                i === unit ? event.target.value : current,
-              ),
-            )
-          }
-        />
-      ))}
+      <SerialFields
+        name={line.name}
+        serials={line.serials}
+        placeholder="Serial de la unidad"
+        onSerials={onSerials}
+      />
       {blank !== -1 && available.length > 0 ? (
         <fieldset className="flex flex-wrap gap-1">
           <legend className="sr-only">Seriales en Stock de {line.name}</legend>

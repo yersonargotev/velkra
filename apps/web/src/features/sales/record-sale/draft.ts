@@ -1,4 +1,4 @@
-import { serialOf } from "@velkra/core/catalog";
+import { normalizeSerial } from "@velkra/core/catalog";
 import { type SaleInput, saleTotal } from "@velkra/core/sales";
 import { formatPesos } from "@velkra/ui/lib/format";
 
@@ -47,7 +47,8 @@ export function missingSerial(lines: DraftLine[]) {
   return (
     lines.find(
       (line) =>
-        line.serialized && line.serials.some((serial) => !serialOf(serial)),
+        line.serialized &&
+        line.serials.some((serial) => !normalizeSerial(serial)),
     )?.name ?? null
   );
 }

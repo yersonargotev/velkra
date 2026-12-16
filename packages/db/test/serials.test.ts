@@ -138,6 +138,31 @@ describe("a Stock Count of a Serialized Product", () => {
     });
   });
 
+  test("a recount of the same units fills in their pending serials", async () => {
+    const { ports, clock, fridge } = await store();
+    const count = (serials: string[]) =>
+      recordStockCount(ports, administrator, {
+        lines: [
+          { productId: fridge, counted: 2, serials, notedAt: clock.now() },
+        ],
+      });
+    await count(["LG300-4412"]);
+    clock.set("2026-12-15T15:00:00Z");
+
+    expect(await count(["LG300-4412", "LG300-4415"])).toMatchObject({
+      ok: true,
+      adjustments: 1,
+    });
+    expect(await stockOf(ports, fridge)).toMatchObject({
+      quantity: 2,
+      serials: ["LG300-4412", "LG300-4415"],
+      pendingSerials: 0,
+    });
+    clock.set("2026-12-15T16:00:00Z");
+    // Naming only serials Stock knows changes nothing.
+    expect(await count(["LG300-4415"])).toMatchObject({ adjustments: 0 });
+  });
+
   test("refuses more serials than units, a repeated serial, or serials on a Product sold by quantity", async () => {
     const { ports, clock, fridge, sofa } = await store();
     const count = (productId: string, counted: number, serials: string[]) =>
