@@ -22,6 +22,8 @@ export type DraftLine = {
   serialized: boolean;
   /** A Serialized Product's serial for each unit, as typed; blank while missing. */
   serials: string[];
+  /** "Se entrega después": paid now, handed over later. */
+  pendingDelivery: boolean;
 };
 
 export type DraftPayment = {
@@ -32,6 +34,8 @@ export type DraftPayment = {
 
 /** A Sale before it is confirmed: nothing of it is recorded. */
 export type Draft = {
+  /** Who buys; required once a line is delivered later. */
+  customerId: string | null;
   lines: DraftLine[];
   payments: DraftPayment[];
   /** The cash the Customer hands over, as digits; only to show the change. */
@@ -41,11 +45,17 @@ export type Draft = {
 };
 
 export const emptyDraft: Draft = {
+  customerId: null,
   lines: [],
   payments: [],
   received: "",
   authorization: null,
 };
+
+/** The lines to hand over later, as Pending Deliveries. */
+export function pendingLines(draft: Draft) {
+  return draft.lines.filter((line) => line.pendingDelivery);
+}
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 
@@ -201,11 +211,14 @@ export function digits(value: string) {
 /** The command's input for the draft. */
 export function saleInput(draft: Draft): SaleInput {
   return {
+    // The Customer is asked for only with a line delivered later.
+    customerId: pendingLines(draft).length > 0 ? draft.customerId : null,
     lines: draft.lines.map((line) => ({
       productId: line.productId,
       quantity: line.quantity,
       unitPrice: linePrice(line),
       serials: line.serials,
+      pendingDelivery: line.pendingDelivery,
     })),
     payments: draft.payments.map((payment) => ({
       method:

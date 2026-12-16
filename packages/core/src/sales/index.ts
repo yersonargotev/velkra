@@ -4,9 +4,17 @@
  * Product with its serial, each Sale with a Sales Receipt numbered in its
  * Device's own sequence, and a Seller's Discounts beyond the Discount Limit
  * authorized in person. So far: recording a Sale, adding its Fiscal Document
- * Reference, listing Sales, finding a sold unit by its serial, and the
- * Discount Limit.
+ * Reference, listing Sales, finding a sold unit by its serial, the Discount
+ * Limit, and handing over its Pending Deliveries.
  */
+export {
+  DELIVERY_RECORDED,
+  type DeliveryInput,
+  listPendingDeliveries,
+  type PendingDelivery,
+  recordDelivery,
+  type RecordDeliveryError,
+} from "./deliveries";
 export {
   beyondDiscountLimit,
   discountLimit,

@@ -35,6 +35,7 @@ const KINDS: Record<string, string> = {
   SaleRecorded: "Venta registrada",
   DiscountLimitSet: "Tope de descuento fijado",
   FiscalDocumentReferenceAdded: "Documento fiscal anotado",
+  DeliveryRecorded: "Entrega registrada",
   SupplierRecorded: "Proveedor creado",
   SupplierEdited: "Proveedor editado",
   PurchaseRecorded: "Compra recibida",

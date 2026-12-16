@@ -23,6 +23,7 @@ import {
   unitSerials,
   type UnitSerialsError,
 } from "../catalog";
+import { listCustomers } from "../customers";
 import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
@@ -42,6 +43,8 @@ export type SaleLineInput = {
   unitPrice: number;
   /** A Serialized Product's serial for each unit; none for any other. */
   serials?: readonly string[];
+  /** Paid now, handed over later: it stays at the Store until delivered. */
+  pendingDelivery?: boolean;
 };
 
 export type SalePaymentInput = {
@@ -53,6 +56,8 @@ export type SalePaymentInput = {
 };
 
 export type SaleInput = {
+  /** Required when a line is a Pending Delivery, optional otherwise. */
+  customerId?: string | null;
   lines: SaleLineInput[];
   payments: SalePaymentInput[];
 };
@@ -67,6 +72,8 @@ export type SaleLine = {
   unitPrice: Pesos;
   /** The serial of each unit of a Serialized Product; empty for any other. */
   serials: string[];
+  /** Whether its units left Stock at Sale time but stay at the Store until delivered. */
+  pendingDelivery: boolean;
 };
 
 export type SalePayment = {
@@ -78,6 +85,8 @@ export type SalePayment = {
 
 export type Sale = {
   id: string;
+  /** The Customer who bought it; null for a walk-in Sale. */
+  customerId: string | null;
   lines: SaleLine[];
   payments: SalePayment[];
   /** What the lines add up to, which the payments equal. */
@@ -103,6 +112,10 @@ export type RecordSaleError =
   | { kind: "ProductNotFound" }
   /** A Product is sold only once the Administrator sets its Reference Price. */
   | { kind: "ReferencePriceMissing"; productId: string }
+  /** A Pending Delivery is handed to someone: the Sale names its Customer. */
+  | { kind: "CustomerRequired" }
+  | { kind: "CustomerNotFound" }
+  | { kind: "CustomerAnonymized" }
   /**
    * A Seller's line gives more Discount than the Discount Limit, and no
    * Administrator authorized it.
@@ -135,6 +148,8 @@ type SaleLinePayload = {
   referencePrice: Pesos;
   unitPrice: Pesos;
   serials: string[];
+  /** Absent on Sales recorded before Pending Deliveries existed. */
+  pendingDelivery?: boolean;
 };
 type SalePaymentPayload = {
   method: PaymentMethod;
@@ -142,6 +157,8 @@ type SalePaymentPayload = {
   evidencePhotoId: string | null;
 };
 type SaleRecorded = {
+  /** Absent on Sales recorded before Customers joined Sales. */
+  customerId?: string | null;
   lines: SaleLinePayload[];
   payments: SalePaymentPayload[];
   receiptSeq: number;
@@ -248,7 +265,26 @@ export async function recordSale(
         return { ok: false, error: { kind: "SerialAlreadySold", serial } };
       inSale.add(key);
     }
-    saleLines.push({ productId, quantity, referencePrice, unitPrice, serials });
+    saleLines.push({
+      productId,
+      quantity,
+      referencePrice,
+      unitPrice,
+      serials,
+      pendingDelivery: line.pendingDelivery === true,
+    });
+  }
+  const customerId = input.customerId ?? null;
+  if (customerId === null) {
+    if (saleLines.some((line) => line.pendingDelivery))
+      return { ok: false, error: { kind: "CustomerRequired" } };
+  } else {
+    const customer = (await listCustomers(ports)).find(
+      ({ id }) => id === customerId,
+    );
+    if (!customer) return { ok: false, error: { kind: "CustomerNotFound" } };
+    if (customer.anonymized)
+      return { ok: false, error: { kind: "CustomerAnonymized" } };
   }
   const approved = await discountAuthorization(ports, actor, saleLines);
   if (!approved.ok) return approved;
@@ -290,6 +326,7 @@ export async function recordSale(
             await storePhoto(ports, actor, evidencePhoto),
     });
   const payload: SaleRecorded = {
+    customerId,
     lines: saleLines,
     payments: salePayments,
     receiptSeq: await nextReceiptSeq(ports, actor.deviceId),
@@ -506,9 +543,10 @@ function toSale(
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
 ): Sale {
-  const { lines, payments, receiptSeq } = saleRecorded(event);
+  const { customerId, lines, payments, receiptSeq } = saleRecorded(event);
   return {
     id: event.id,
+    customerId,
     lines,
     payments: payments.map((payment) => ({
       method: namedMethod(payment.method, accounts, event.id),
@@ -536,7 +574,9 @@ function isLine(value: unknown): value is StoredLine {
     Number.isSafeInteger(value.quantity) &&
     isPesos(value.referencePrice) &&
     isPesos(value.unitPrice) &&
-    isStoredSerials(value.serials)
+    isStoredSerials(value.serials) &&
+    (value.pendingDelivery === undefined ||
+      typeof value.pendingDelivery === "boolean")
   );
 }
 
@@ -550,10 +590,21 @@ function isPayment(value: unknown): value is SalePaymentPayload {
   );
 }
 
-function saleRecorded(event: BusinessEvent): SaleRecorded {
+/** A Sale's Business Event as read, older payloads filled in. */
+type StoredSale = {
+  customerId: string | null;
+  lines: SaleLine[];
+  payments: SalePaymentPayload[];
+  receiptSeq: number;
+};
+
+function saleRecorded(event: BusinessEvent): StoredSale {
   const { payload } = event;
   if (
     isRecord(payload) &&
+    (payload.customerId === undefined ||
+      payload.customerId === null ||
+      typeof payload.customerId === "string") &&
     Array.isArray(payload.lines) &&
     payload.lines.every(isLine) &&
     Array.isArray(payload.payments) &&
@@ -561,13 +612,22 @@ function saleRecorded(event: BusinessEvent): SaleRecorded {
     Number.isSafeInteger(payload.receiptSeq)
   )
     return {
+      customerId: payload.customerId ?? null,
       lines: payload.lines.map(
-        ({ productId, quantity, referencePrice, unitPrice, serials }) => ({
+        ({
+          productId,
+          quantity,
+          referencePrice,
+          unitPrice,
+          serials,
+          pendingDelivery,
+        }) => ({
           productId,
           quantity,
           referencePrice,
           unitPrice,
           serials: serials ?? [],
+          pendingDelivery: pendingDelivery === true,
         }),
       ),
       payments: payload.payments.map(({ method, amount, evidencePhotoId }) => ({

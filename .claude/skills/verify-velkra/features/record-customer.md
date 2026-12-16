@@ -33,4 +33,4 @@ Preconditions:
 - The phone is stored as digits: spaces, dashes, dots, and parentheses are dropped, and a leading `+` is kept.
 - The privacy text is a placeholder until the Store's adviser supplies the final wording (`apps/web/src/features/customers/record-customer/privacy-notice.ts`); report its wording, not its presence, as out of scope.
 - The submit button stays tappable while the form is incomplete, on purpose: the tap explains what is missing.
-- There is no Customer search yet, and Sales do not pick Customers yet.
+- There is no Customer search yet. A Sale picks or records its Customer only for a Pending Delivery (see [Pending Deliveries](./pending-deliveries.md)).

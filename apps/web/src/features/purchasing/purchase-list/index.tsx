@@ -71,7 +71,7 @@ export function PurchaseList({
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-3 text-[15px] font-semibold text-white"
             onClick={onReceive}
           >
-            <Icon name="truck" size={18} />
+            <Icon name="inflow" size={18} />
             Recibir compra
           </button>
           <button
@@ -109,7 +109,7 @@ export function PurchaseList({
                       onClick={() => onOpen(purchase.id)}
                     >
                       <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
-                        <Icon name="truck" size={18} />
+                        <Icon name="inflow" size={18} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate text-sm">

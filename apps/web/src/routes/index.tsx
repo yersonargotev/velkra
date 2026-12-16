@@ -74,6 +74,10 @@ function HomeComponent() {
           <Icon name="clip" size={22} />
           Contar
         </Link>
+        <Link to="/entregas" className={tile}>
+          <Icon name="truck" size={22} />
+          Entregas
+        </Link>
         {isAdministrator ? (
           <>
             <Link to="/nuevo-telefono" className={tile}>
@@ -93,7 +97,7 @@ function HomeComponent() {
               Cuentas
             </Link>
             <Link to="/compras" className={tile}>
-              <Icon name="truck" size={22} />
+              <Icon name="inflow" size={22} />
               Compras
             </Link>
             <Link to="/movimientos/nuevo" className={tile}>
