@@ -200,7 +200,10 @@ export function LayawayDetail({
                 </p>
               ) : null}
               <p className="mt-2 text-xs text-quiet">
-                Abierto por {userName(layaway.openedBy)} ·{" "}
+                {layaway.openingPaid === null
+                  ? "Abierto"
+                  : "Traído al arranque"}{" "}
+                por {userName(layaway.openedBy)} ·{" "}
                 {formatBogotaDateTime(layaway.openedAt)}
               </p>
             </section>
@@ -331,10 +334,22 @@ export function LayawayDetail({
               >
                 Abonos
               </h2>
-              {layaway.installments.length === 0 ? (
-                <p className="px-3 py-5 text-center text-[13px] leading-[1.45] text-quiet">
-                  Aún no hay abonos.
+              {layaway.openingPaid ? (
+                <p className="mb-1.5 rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]">
+                  <strong className="block text-sm">
+                    Abonado antes de Velkra {formatPesos(layaway.openingPaid)}
+                  </strong>
+                  <span className="block text-xs text-quiet">
+                    Traído al arranque · sin recibo ni cierre del día
+                  </span>
                 </p>
+              ) : null}
+              {layaway.installments.length === 0 ? (
+                layaway.openingPaid ? null : (
+                  <p className="px-3 py-5 text-center text-[13px] leading-[1.45] text-quiet">
+                    Aún no hay abonos.
+                  </p>
+                )
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {layaway.installments.toReversed().map((installment) => {

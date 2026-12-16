@@ -70,7 +70,7 @@ export function payablesOverview(
         // "9999" sorts an undated Payable after every date.
         (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") ||
         a.recordedAt.getTime() - b.recordedAt.getTime() ||
-        a.purchaseId.localeCompare(b.purchaseId),
+        a.id.localeCompare(b.id),
     )
     .map((payable) =>
       Object.assign({}, payable, { due: dueStatus(payable.dueDate, now) }),

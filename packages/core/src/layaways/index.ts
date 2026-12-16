@@ -8,8 +8,8 @@
  * of it once the Administrator cancels the Layaway, is a pending Refund until
  * she hands it back. Active, Expired, Paid in full, Completed, and Cancelled
  * are derived. So far: opening, renewing, changing, converting, and
- * cancelling a Layaway, recording Installments, paying its Refund, and
- * listing Layaways.
+ * cancelling a Layaway, recording Installments, paying its Refund, listing
+ * Layaways, and those the Opening State brings.
  */
 export {
   cancelLayaway,
@@ -20,6 +20,7 @@ export {
   convertLayaway,
   type ConvertLayawayError,
   HOLD_MONTHS,
+  holdLapsed,
   holdUntilDate,
   type Installment,
   INSTALLMENT_RECORDED,
@@ -35,6 +36,8 @@ export {
   layawayState,
   layawayTotal,
   listLayaways,
+  OPENING_LAYAWAY_RECORDED,
+  type OpeningLayawayRecorded,
   openLayaway,
   type OpenLayawayError,
   type OpenLayawayInput,

@@ -25,6 +25,7 @@ import {
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { listLayaways } from "../layaways";
 import { isPesos } from "../money";
+import { openingState } from "../opening-state";
 import { listSupplierPayments } from "../purchasing";
 import { listRefundPayments, listSales, refundPending } from "../sales";
 
@@ -497,11 +498,12 @@ function period(
 
 /** The Store's whole history of closes, and what remains open after them. */
 async function history(ports: Pick<Ports, "events">) {
-  const [events, { entries, pendingRefunds: owed }, accounts] =
+  const [events, { entries, pendingRefunds: owed }, accounts, opening] =
     await Promise.all([
       ports.events.ofType(DAILY_CLOSE_CONFIRMED),
       registerEntries(ports),
       listTransferAccounts(ports),
+      openingState(ports),
     ]);
   const accountsById = new Map(accounts.map((a) => [a.id, a]));
   const active = accounts
@@ -557,7 +559,7 @@ async function history(ports: Pick<Ports, "events">) {
       entries.filter((entry) => !covered.has(entry.id)),
       active,
       lastClose?.confirmedAt ?? null,
-      openingCashAfter(lastClose),
+      openingCashAfter(lastClose, opening?.openingCash ?? 0),
     ),
     lastClose,
     pendingRefunds: owed,
@@ -567,11 +569,11 @@ async function history(ports: Pick<Ports, "events">) {
 
 /**
  * The cash a close counted, which opens the next period. Before the first
- * close, and until the Opening State records the Store's starting cash, it
- * is zero.
+ * close, it is the Opening State's cash: zero until she confirms it.
  */
-function openingCashAfter(close: DailyClose | null) {
-  const counted = close?.counts.find(({ method }) => method === "cash");
+function openingCashAfter(close: DailyClose | null, openingCash: number) {
+  if (!close) return openingCash;
+  const counted = close.counts.find(({ method }) => method === "cash");
   return counted?.counted ?? 0;
 }
 

@@ -9,6 +9,7 @@ import { listDailyCloses } from "../daily-close";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { type Layaway, listLayaways } from "../layaways";
 import { isPesos, type Pesos } from "../money";
+import { listOpeningStates } from "../opening-state";
 import { listPurchases, type Purchase } from "../purchasing";
 import {
   listRefundPayments,
@@ -62,6 +63,11 @@ export type ReviewFlag =
    * money left the Register twice.
    */
   | { reason: "RefundPaidTwice"; amount: Pesos }
+  /**
+   * A later confirmation of the Opening State, as two Devices offline can.
+   * What each recorded stands; the first in Device time gives the cash.
+   */
+  | { reason: "OpeningStateConfirmedTwice"; firstId: string }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -175,6 +181,7 @@ export async function expenseThreshold({
  * - a Refund a Sale Reversal or a Layaway owes, until it is paid, and a Sale
  *   Reversal's Refund paid twice;
  * - a Daily Close with any Cash Discrepancy;
+ * - a later confirmation of the Opening State;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
  */
@@ -194,6 +201,7 @@ export async function reviewList({
     purchases,
     layaways,
     closes,
+    openingStates,
     limits,
     reviews,
   ] = await Promise.all([
@@ -209,6 +217,7 @@ export async function reviewList({
     listPurchases({ events }),
     listLayaways({ events }),
     listDailyCloses({ events }),
+    listOpeningStates({ events }),
     thresholds(events),
     events.ofType(REVIEW_ITEM_REVIEWED),
   ]);
@@ -359,6 +368,13 @@ export async function reviewList({
         explanation: close.explanation ?? "",
       });
   }
+  const [firstOpening, ...laterOpenings] = openingStates;
+  for (const later of laterOpenings)
+    if (firstOpening)
+      flag(later.id, {
+        reason: "OpeningStateConfirmedTwice",
+        firstId: firstOpening.id,
+      });
   for (const event of all) {
     const removedAt = usersById.get(event.userId)?.removedAt;
     if (removedAt && event.deviceTime >= removedAt)
