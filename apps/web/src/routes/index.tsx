@@ -82,6 +82,10 @@ function HomeComponent() {
               <Icon name="transfer" size={22} />
               Movimiento
             </Link>
+            <Link to="/actividad" className={tile}>
+              <Icon name="history" size={22} />
+              Actividad
+            </Link>
           </>
         ) : null}
       </div>

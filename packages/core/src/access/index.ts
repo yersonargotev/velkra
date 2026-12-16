@@ -10,6 +10,7 @@ export {
   type CreateFirstAdministratorError,
   createUser,
   type CreateUserError,
+  listAllUsers,
   listUsers,
   removeUser,
   type RemoveUserError,

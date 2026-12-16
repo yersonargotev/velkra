@@ -41,3 +41,4 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Void a Cash Movement](./void-cash-movement.md): a Cash Movement's detail shows its evidence photo, and the User who recorded it voids it with a reason, keeping it listed as `Anulado`.
 - [Record a Customer](./record-customer.md): any User records a Customer with name, phone, and Data Consent after the privacy text, with optional address and identity document, offline too.
 - [Customer profile](./customer-profile.md): a Customer's details, Data Consent, and change history; any User edits, and only the Administrator anonymizes, erasing personal data while the Customer stays.
+- [Activity History](./activity-history.md): the Administrator's list of every record with who made it, on which Device, its Device time, and when the Store acknowledged it, filtered by person, kind, and date, offline too; Sellers never see it.

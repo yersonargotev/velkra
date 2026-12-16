@@ -3,6 +3,7 @@ import type { TursoDatabaseDatabase } from "drizzle-orm/tursodatabase";
 
 import type { BusinessEvent, EventStore } from "@velkra/core/events";
 
+import { eventArrivals } from "./arrivals";
 import { businessEvents } from "./schema";
 
 // oxlint-disable-next-line typescript/no-explicit-any -- any relations config
@@ -53,6 +54,31 @@ export function createEventStore(db: TursoDatabase): EventStore {
         .from(businessEvents)
         .where(eq(businessEvents.id, id));
       return row ? toEvent(row) : null;
+    },
+
+    async all() {
+      // The Store's database creates the arrivals table, and a Device has it
+      // only once it has synced since (arrivals.ts).
+      const arrivals = (await db.all(
+        sql`select 1 from sqlite_schema where type = 'table' and name = 'event_arrivals'`,
+      )) as unknown[];
+      if (arrivals.length === 0) {
+        const rows = await db
+          .select()
+          .from(businessEvents)
+          .orderBy(asc(businessEvents.deviceTime), asc(businessEvents.id));
+        return rows.map((row) =>
+          Object.assign(toEvent(row), { arrivedAt: null }),
+        );
+      }
+      const rows = await db
+        .select({ event: businessEvents, arrivedAt: eventArrivals.arrivedAt })
+        .from(businessEvents)
+        .leftJoin(eventArrivals, eq(eventArrivals.eventId, businessEvents.id))
+        .orderBy(asc(businessEvents.deviceTime), asc(businessEvents.id));
+      return rows.map(({ event, arrivedAt }) =>
+        Object.assign(toEvent(event), { arrivedAt }),
+      );
     },
 
     async ofType(type) {

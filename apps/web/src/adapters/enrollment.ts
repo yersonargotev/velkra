@@ -3,6 +3,8 @@ import { z } from "zod";
 import { ENV } from "../env";
 
 const ENROLLMENT_KEY = "velkra.enrollment";
+/** The receipt prefix of each Device in the Store's list, as last fetched. */
+const DEVICE_PREFIXES_KEY = "velkra.devicePrefixes";
 
 /** What this Device received when it was enrolled. */
 const enrollmentSchema = z.object({
@@ -196,7 +198,45 @@ export async function listDevices(): Promise<
     devicesSchema,
     DEVICE_REFUSALS,
   );
-  return answer.ok ? { ok: true, devices: answer.value.devices } : answer;
+  if (!answer.ok) return answer;
+  localStorage.setItem(
+    DEVICE_PREFIXES_KEY,
+    JSON.stringify(prefixesOf(answer.value.devices)),
+  );
+  return { ok: true, devices: answer.value.devices } as const;
+}
+
+const prefixesSchema = z.record(z.string(), z.string());
+
+/**
+ * Each Device's receipt prefix, by Device id: from `listed`, else from the
+ * Store's list as last fetched online, so Devices are named offline too.
+ * This Device always knows its own.
+ */
+export function devicePrefixes(
+  listed: StoreDevice[] | null,
+): Record<string, string> {
+  let cached: Record<string, string> = {};
+  try {
+    const stored = prefixesSchema.safeParse(
+      JSON.parse(localStorage.getItem(DEVICE_PREFIXES_KEY) ?? "null"),
+    );
+    if (stored.success) cached = stored.data;
+  } catch {
+    // An unreadable cache names no Device.
+  }
+  const own = enrollment();
+  return {
+    ...cached,
+    ...(own ? { [own.deviceId]: own.receiptPrefix } : {}),
+    ...prefixesOf(listed ?? []),
+  };
+}
+
+function prefixesOf(devices: StoreDevice[]): Record<string, string> {
+  return Object.fromEntries(
+    devices.map((device) => [device.deviceId, device.receiptPrefix]),
+  );
 }
 
 const REVOKE_ERRORS = [

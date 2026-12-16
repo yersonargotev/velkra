@@ -254,6 +254,9 @@ export const deviceEvents = {
   async byId(id) {
     return (await device()).store.byId(id);
   },
+  async all() {
+    return (await device()).store.all();
+  },
   subscribe(listener: () => void) {
     changeListeners.add(listener);
     return () => {
