@@ -18,13 +18,22 @@ export function uniquePrefix() {
   return letter(Math.floor(n / 676)) + letter(Math.floor(n / 26)) + letter(n);
 }
 
-/** What the developer runs on the server: a bootstrap code for the first Device. */
-export function bootstrapCode(prefix = uniquePrefix()) {
+/** The run's scratch folder, which holds the API's access database and the Store's synced one. */
+export const runDir = process.env.VELKRA_E2E_DIR ?? "";
+
+/**
+ * What the developer runs on the server: a bootstrap code for the first
+ * Device, in the run's API's access database unless another is given.
+ */
+export function bootstrapCode(
+  prefix = uniquePrefix(),
+  accessDatabase = join(runDir, "access.db"),
+) {
   return execFileSync("bun", ["run", "src/devices/bootstrap-code.ts", prefix], {
     cwd: join(import.meta.dirname, "../../server"),
     env: {
       ...process.env,
-      ACCESS_DATABASE_URL: `file:${join(process.env.VELKRA_E2E_DIR ?? "", "access.db")}`,
+      ACCESS_DATABASE_URL: `file:${accessDatabase}`,
     },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],

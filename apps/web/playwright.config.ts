@@ -4,7 +4,14 @@ import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { apiPort, appPort, appUrl, syncPort } from "./e2e/ports";
+import {
+  apiPort,
+  apiUrl,
+  appPort,
+  appUrl,
+  syncPort,
+  syncUrl,
+} from "./e2e/ports";
 
 // One scratch folder per run, shared with the workers through the
 // environment: the API's access database and the Store's synced database.
@@ -36,12 +43,12 @@ export default defineConfig({
       // The API the build calls (VITE_SERVER_URL in test:e2e).
       command: "bun run src/index.ts",
       cwd: "../server",
-      url: `http://localhost:${apiPort}`,
+      url: apiUrl,
       env: {
         PORT: String(apiPort),
         CORS_ORIGIN: appUrl,
         ACCESS_DATABASE_URL: `file:${join(runDir, "access.db")}`,
-        SYNC_URL: `http://127.0.0.1:${syncPort}`,
+        SYNC_URL: syncUrl,
       },
     },
   ],

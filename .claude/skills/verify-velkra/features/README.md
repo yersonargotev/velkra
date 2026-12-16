@@ -32,6 +32,7 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Manage Users](./manage-users.md): the Administrator creates Administrators and Sellers with a personal PIN, changes any User's PIN, and removes a departed User, whose records are kept.
 - [Manage Devices](./manage-devices.md): the Administrator lists the Store's Devices online and revokes a lost one, which sends what it recorded and loses access at its next sync.
 - [Device status](./device-status.md): Home shows the Device's receipt prefix, its last sync time, its count of records not yet sent, and a warning when the browser may evict its data; a second tab waits for the first.
+- [Recover from a backup](./recover-from-backup.md): a backup restored into a separate database holds the Store's Business Events, and a replacement Device enrolled against it recovers the Store with its Users and records.
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Record an Expense](./record-expense.md): the Expense screen records a cash Expense, refuses incomplete ones, and works offline.
 - [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.
