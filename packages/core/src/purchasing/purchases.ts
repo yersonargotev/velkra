@@ -5,7 +5,9 @@
  * Payable, with an optional due date, for what the Store owes for it. A
  * Product first created in a Purchase starts with known Stock; one already
  * Uncounted stays Uncounted. The Administrator records Purchases with their
- * costs and may update a Reference Price as she does.
+ * costs and may update a Reference Price as she does. A Seller records a
+ * receipt with products and quantities only: it adds Stock the same way and
+ * stays pending costs, with no Payable, until the Administrator completes it.
  */
 import {
   createProduct,
@@ -20,6 +22,7 @@ import { append, inDeviceTime, invalid, isObject, pesos } from "./records";
 import { knownSuppliers } from "./suppliers";
 
 export const PURCHASE_RECORDED = "PurchaseRecorded";
+export const PURCHASE_COSTS_COMPLETED = "PurchaseCostsCompleted";
 
 /** One Product received, either one the Store has or one new to it. */
 export type PurchaseLineInput = {
@@ -40,6 +43,17 @@ export type PurchaseLineInput = {
   referencePrice?: number | null;
 };
 
+/** One Product received without its cost, as a Seller records it. */
+export type PurchaseWithoutCostsLineInput = Omit<
+  PurchaseLineInput,
+  "unitCost" | "referencePrice"
+>;
+
+export type PurchaseWithoutCostsInput = {
+  supplierId: string;
+  lines: PurchaseWithoutCostsLineInput[];
+};
+
 export type PurchaseInput = {
   supplierId: string;
   /** When the Payable is due, as a Bogota date "YYYY-MM-DD"; null for none. */
@@ -50,7 +64,8 @@ export type PurchaseInput = {
 export type PurchaseLine = {
   productId: string;
   quantity: number;
-  unitCost: Pesos;
+  /** Null while the Purchase is pending costs. */
+  unitCost: Pesos | null;
   /** The serials of the units received; the rest are pending. */
   serials: string[];
   /** Whether the Product was first created in this Purchase. */
@@ -66,8 +81,29 @@ export type Purchase = {
   /** When its Payable is due, as a Bogota date "YYYY-MM-DD"; null for none. */
   dueDate: string | null;
   lines: PurchaseLine[];
-  /** What the Store owes for it: every line's quantity by its unit cost. */
-  total: Pesos;
+  /**
+   * What the Store owes for it: every line's quantity by its unit cost; null
+   * while it is pending costs.
+   */
+  total: Pesos | null;
+  /** Recorded without costs, and not yet completed by the Administrator. */
+  pendingCosts: boolean;
+  /** Who completed the costs of a receipt recorded without them, and when. */
+  costsCompleted: { by: string; at: Date } | null;
+};
+
+/** The Administrator's costs for a Purchase recorded without them. */
+export type CompleteCostsInput = {
+  purchaseId: string;
+  /** When the Payable is due, as a Bogota date "YYYY-MM-DD"; null for none. */
+  dueDate: string | null;
+  /** One per Product received, each with its unit cost in whole pesos. */
+  lines: {
+    productId: string;
+    unitCost: number;
+    /** A new Reference Price, when the Administrator updates it here. */
+    referencePrice?: number | null;
+  }[];
 };
 
 export type RecordPurchaseError =
@@ -84,6 +120,29 @@ export type RecordPurchaseError =
   | { kind: "PriceNotPositivePesos" }
   | { kind: "DueDateInvalid" }
   | UnitSerialsError;
+
+export type CompleteCostsError =
+  | { kind: "AdministratorOnly" }
+  | { kind: "PurchaseNotFound" }
+  /** It was recorded with its costs, or they were completed already. */
+  | { kind: "CostsAlreadyComplete" }
+  /** Every Product received needs a unit cost above zero. */
+  | { kind: "UnitCostMissing" }
+  /** A cost for a Product the Purchase did not receive. */
+  | { kind: "ProductNotFound" }
+  | { kind: "PriceNotPositivePesos" }
+  | { kind: "DueDateInvalid" };
+
+type PurchaseCostsCompleted = {
+  purchaseId: string;
+  dueDate: string | null;
+  lines: { productId: string; unitCost: Pesos }[];
+};
+
+/** A line as received: a Seller's receipt carries no cost. */
+type LineWithOptionalCost = Omit<PurchaseLineInput, "unitCost"> & {
+  unitCost: number | null;
+};
 
 type PurchaseRecorded = {
   supplierId: string;
@@ -105,6 +164,42 @@ export async function recordPurchase(
 > {
   if (actor.role !== "administrator")
     return { ok: false, error: { kind: "AdministratorOnly" } };
+  return appendPurchase(ports, actor, input);
+}
+
+/**
+ * Any User records the products and quantities received, without costs.
+ * Stock rises at once, as with any Purchase; the Purchase stays pending
+ * costs, with no Payable, until the Administrator completes it.
+ */
+export async function recordPurchaseWithoutCosts(
+  ports: Ports,
+  actor: Actor,
+  input: PurchaseWithoutCostsInput,
+): Promise<
+  { ok: true; purchase: Purchase } | { ok: false; error: RecordPurchaseError }
+> {
+  return appendPurchase(ports, actor, {
+    supplierId: input.supplierId,
+    dueDate: null,
+    lines: input.lines.map(({ product, quantity, serials }) => ({
+      product,
+      quantity,
+      ...(serials ? { serials } : {}),
+      unitCost: null,
+      referencePrice: null,
+    })),
+  });
+}
+
+/** Records a Purchase, with its costs or without them. */
+async function appendPurchase(
+  ports: Ports,
+  actor: Actor,
+  input: Omit<PurchaseInput, "lines"> & { lines: LineWithOptionalCost[] },
+): Promise<
+  { ok: true; purchase: Purchase } | { ok: false; error: RecordPurchaseError }
+> {
   const { lines, dueDate } = input;
   if (lines.length === 0)
     return { ok: false, error: { kind: "NothingReceived" } };
@@ -119,21 +214,17 @@ export async function recordPurchase(
 
   const existing = new Map(products.map((product) => [product.id, product]));
   const received = new Set<string>();
-  const checkedLines: (PurchaseLineInput & {
+  const checkedLines: (LineWithOptionalCost & {
     serials: string[];
-    unitCost: Pesos;
+    unitCost: Pesos | null;
   })[] = [];
   for (const line of lines) {
     const { product, quantity, unitCost, referencePrice } = line;
     if (!Number.isSafeInteger(quantity) || quantity <= 0)
       return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
-    if (!isPesos(unitCost) || unitCost <= 0)
+    if (unitCost !== null && (!isPesos(unitCost) || unitCost <= 0))
       return { ok: false, error: { kind: "UnitCostMissing" } };
-    if (
-      referencePrice !== undefined &&
-      referencePrice !== null &&
-      (!isPesos(referencePrice) || referencePrice <= 0)
-    )
+    if (!isOptionalPrice(referencePrice))
       return { ok: false, error: { kind: "PriceNotPositivePesos" } };
     let serialized: boolean;
     let id: string;
@@ -147,6 +238,9 @@ export async function recordPurchase(
     } else {
       if (!product.name.trim())
         return { ok: false, error: { kind: "NameMissing" } };
+      // Only the Administrator makes a Product Serialized.
+      if (product.serialized && actor.role !== "administrator")
+        return { ok: false, error: { kind: "AdministratorOnly" } };
       ({ serialized } = product);
       // A new Product has no id until the Purchase creates it.
       id = "";
@@ -209,22 +303,104 @@ export async function recordPurchase(
   return { ok: true, purchase: newPurchase(event, payload) };
 }
 
-/** Every Purchase, newest first in Device time. */
+/**
+ * The Administrator completes a Purchase recorded without costs: each
+ * Product's unit cost, the Payable's optional due date, and any Reference
+ * Price she updates as she does. Stock is untouched: it rose on arrival.
+ */
+export async function completePurchaseCosts(
+  ports: Ports,
+  actor: Actor,
+  input: CompleteCostsInput,
+): Promise<{ ok: true } | { ok: false; error: CompleteCostsError }> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  const purchase = (await listPurchases(ports)).find(
+    (candidate) => candidate.id === input.purchaseId,
+  );
+  if (!purchase) return { ok: false, error: { kind: "PurchaseNotFound" } };
+  if (!purchase.pendingCosts)
+    return { ok: false, error: { kind: "CostsAlreadyComplete" } };
+  const { dueDate } = input;
+  if (dueDate !== null && !isDate(dueDate))
+    return { ok: false, error: { kind: "DueDateInvalid" } };
+  const received = new Set(purchase.lines.map((line) => line.productId));
+  const costs = new Map<string, Pesos>();
+  for (const { productId, unitCost, referencePrice } of input.lines) {
+    if (!received.has(productId))
+      return { ok: false, error: { kind: "ProductNotFound" } };
+    if (!isPesos(unitCost) || unitCost <= 0)
+      return { ok: false, error: { kind: "UnitCostMissing" } };
+    if (!isOptionalPrice(referencePrice))
+      return { ok: false, error: { kind: "PriceNotPositivePesos" } };
+    costs.set(productId, unitCost);
+  }
+  const lines: PurchaseCostsCompleted["lines"] = [];
+  for (const { productId } of purchase.lines) {
+    const unitCost = costs.get(productId);
+    if (unitCost === undefined)
+      return { ok: false, error: { kind: "UnitCostMissing" } };
+    lines.push({ productId, unitCost });
+  }
+
+  const products = new Map(
+    (await listProducts(ports)).map((product) => [product.id, product]),
+  );
+  for (const { productId, referencePrice } of input.lines)
+    if (
+      referencePrice !== undefined &&
+      referencePrice !== null &&
+      referencePrice !== (products.get(productId)?.referencePrice ?? null)
+    )
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one write at a time
+      await setReferencePrice(ports, actor, {
+        productId,
+        price: referencePrice,
+      });
+  const payload: PurchaseCostsCompleted = {
+    purchaseId: purchase.id,
+    dueDate,
+    lines,
+  };
+  await append(ports, actor, PURCHASE_COSTS_COMPLETED, payload);
+  return { ok: true };
+}
+
+/** Every Purchase, newest first in Device time, with any costs completed. */
 export async function listPurchases({
   events,
 }: Pick<Ports, "events">): Promise<Purchase[]> {
-  return (await events.ofType(PURCHASE_RECORDED))
+  const [recorded, completed] = await Promise.all([
+    events.ofType(PURCHASE_RECORDED),
+    events.ofType(PURCHASE_COSTS_COMPLETED),
+  ]);
+  // The first completion in Device time stands; another Device's later one,
+  // made before it learned of the first, changes nothing.
+  const completions = new Map<string, BusinessEvent>();
+  for (const event of completed.toSorted(inDeviceTime)) {
+    const { purchaseId } = purchaseCostsCompleted(event);
+    if (!completions.has(purchaseId)) completions.set(purchaseId, event);
+  }
+  return recorded
     .toSorted(inDeviceTime)
     .toReversed()
-    .map((event) => newPurchase(event, purchaseRecorded(event)));
+    .map((event) =>
+      newPurchase(event, purchaseRecorded(event), completions.get(event.id)),
+    );
 }
 
-/** Each Product's unit cost in its latest Purchase, from Purchases newest first. */
+/** Each Product's unit cost in its latest Purchase with a known cost. */
 export function lastUnitCosts(purchases: readonly Purchase[]) {
   const costs = new Map<string, Pesos>();
-  for (const purchase of purchases)
+  const newestFirst = purchases.toSorted(
+    (a, b) =>
+      b.recordedAt.getTime() - a.recordedAt.getTime() ||
+      b.id.localeCompare(a.id),
+  );
+  for (const purchase of newestFirst)
     for (const { productId, unitCost } of purchase.lines)
-      if (!costs.has(productId)) costs.set(productId, unitCost);
+      if (unitCost !== null && !costs.has(productId))
+        costs.set(productId, unitCost);
   return costs;
 }
 
@@ -243,21 +419,47 @@ export function receivedUnits(event: BusinessEvent) {
 function newPurchase(
   event: BusinessEvent,
   payload: PurchaseRecorded,
+  completionEvent?: BusinessEvent,
 ): Purchase {
+  const recordedPending = payload.lines.some((line) => line.unitCost === null);
+  const completion =
+    recordedPending && completionEvent
+      ? purchaseCostsCompleted(completionEvent)
+      : undefined;
+  const costs = new Map(
+    completion?.lines.map(({ productId, unitCost }) => [productId, unitCost]),
+  );
+  const lines = payload.lines.map((line) => ({
+    ...line,
+    unitCost: line.unitCost ?? costs.get(line.productId) ?? null,
+  }));
+  const pendingCosts = lines.some((line) => line.unitCost === null);
   return {
     id: event.id,
     supplierId: payload.supplierId,
     recordedBy: event.userId,
     recordedAt: event.deviceTime,
-    dueDate: payload.dueDate,
-    lines: payload.lines,
-    total: pesos(
-      payload.lines.reduce(
-        (sum, line) => sum + line.quantity * line.unitCost,
-        0,
-      ),
-    ),
+    dueDate: completion ? completion.dueDate : payload.dueDate,
+    lines,
+    total: pendingCosts
+      ? null
+      : pesos(
+          lines.reduce(
+            (sum, line) => sum + line.quantity * (line.unitCost ?? 0),
+            0,
+          ),
+        ),
+    pendingCosts,
+    costsCompleted:
+      completionEvent && completion && !pendingCosts
+        ? { by: completionEvent.userId, at: completionEvent.deviceTime }
+        : null,
   };
+}
+
+/** No new Reference Price, or one of whole pesos above zero. */
+function isOptionalPrice(price: number | null | undefined) {
+  return price === undefined || price === null || (isPesos(price) && price > 0);
 }
 
 /** A calendar date as "YYYY-MM-DD" that exists, such as "2027-01-15". */
@@ -274,7 +476,7 @@ function isLine(value: unknown): value is PurchaseLine {
     isObject(value) &&
     typeof value.productId === "string" &&
     Number.isSafeInteger(value.quantity) &&
-    isPesos(value.unitCost) &&
+    (value.unitCost === null || isPesos(value.unitCost)) &&
     Array.isArray(value.serials) &&
     value.serials.every((serial) => typeof serial === "string") &&
     typeof value.newProduct === "boolean"
@@ -302,6 +504,31 @@ function purchaseRecorded(event: BusinessEvent): PurchaseRecorded {
           newProduct,
         }),
       ),
+    };
+  return invalid(event);
+}
+
+function purchaseCostsCompleted(event: BusinessEvent): PurchaseCostsCompleted {
+  const { payload } = event;
+  if (
+    isObject(payload) &&
+    typeof payload.purchaseId === "string" &&
+    (payload.dueDate === null || typeof payload.dueDate === "string") &&
+    Array.isArray(payload.lines) &&
+    payload.lines.every(
+      (line) =>
+        isObject(line) &&
+        typeof line.productId === "string" &&
+        isPesos(line.unitCost),
+    )
+  )
+    return {
+      purchaseId: payload.purchaseId,
+      dueDate: payload.dueDate,
+      lines: payload.lines.map(({ productId, unitCost }) => ({
+        productId,
+        unitCost,
+      })),
     };
   return invalid(event);
 }

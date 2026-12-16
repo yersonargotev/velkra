@@ -12,7 +12,8 @@ The Administrator's `Por pagar` screen, reached from `Compras`, shows what the S
 - `payment-confirm` `Registrar pago · $ <n>` returns to where it started (the Purchase or `Por pagar`) with `Pago registrado · $ <n>`, `Pago registrado · $ <applied> y anticipo de $ <excess>`, or `Anticipo registrado · $ <n>`.
 - `purchase-payable` a Purchase's region `Por pagar` shows the balance, `Valor … · Pagado …` once paid, `Vence …`, `Sin fecha de pago`, or `Pagada`, the list `Pagos` (`Efectivo`, a Transfer Account, `Fuera de caja · <who>`, or `Anticipo aplicado`, with the User and Bogota time), `Pagar`, and, when its Supplier holds an advance, `Aplicar anticipo · $ <n>`, which reads `Anticipo aplicado · $ <n>`.
 - `payment-close` a Register payment shows in `Cierre` as `Pagos a proveedores − $ <n>` under its payment method; one `Fuera de caja` does not.
-- `payables-seller` a Seller sees no `Compras` tile, and `/por-pagar` and `/por-pagar/pago` land on Home.
+- `payables-seller` a Seller sees no `Compras` tile, and `/por-pagar` and `/por-pagar/pago` land on Home; a Purchase a Seller opens shows no `Por pagar`, `Pagar`, or `Aplicar anticipo`.
+- `payables-pending-costs` a Purchase pending costs has no Payable: it is absent from `Por pagar` and `Paga` until the Administrator completes its costs (see [Receive a Purchase](./receive-purchase.md)).
 
 ## How to get to it (user POV)
 

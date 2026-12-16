@@ -255,20 +255,27 @@ async function ledger(ports: Pick<Ports, "events">) {
       ports.events.ofType(SUPPLIER_ADVANCE_APPLIED),
       accountsById(ports),
     ]);
+  // A Purchase pending costs has no Payable until its costs are completed.
   const payables = new Map<string, Payable>(
-    purchases.map((purchase) => [
-      purchase.id,
-      {
-        purchaseId: purchase.id,
-        supplierId: purchase.supplierId,
-        recordedAt: purchase.recordedAt,
-        amount: purchase.total,
-        paid: pesos(0),
-        balance: purchase.total,
-        dueDate: purchase.dueDate,
-        payments: [],
-      },
-    ]),
+    purchases.flatMap(({ id, supplierId, recordedAt, total, dueDate }) =>
+      total === null
+        ? []
+        : [
+            [
+              id,
+              {
+                purchaseId: id,
+                supplierId,
+                recordedAt,
+                amount: total,
+                paid: pesos(0),
+                balance: total,
+                dueDate,
+                payments: [],
+              },
+            ],
+          ],
+    ),
   );
   const advances = new Map<string, Pesos>();
   const hold = (supplierId: string, amount: number) =>

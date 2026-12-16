@@ -5,11 +5,13 @@ import { createProduct } from "@velkra/core/catalog";
 import { openDailyClose } from "@velkra/core/daily-close";
 import {
   applySupplierAdvance,
+  completePurchaseCosts,
   listPayables,
   listSupplierAdvances,
   listSupplierPayments,
   payablesOverview,
   recordPurchase,
+  recordPurchaseWithoutCosts,
   recordSupplier,
   recordSupplierPayment,
   type SupplierPaymentInput,
@@ -187,6 +189,34 @@ describe("a Supplier Payment", () => {
         supplierId: "nobody",
       }),
     ).toEqual({ ok: false, error: { kind: "SupplierNotFound" } });
+  });
+
+  test("waits for a Purchase pending costs to have its Payable", async () => {
+    const s = await store();
+    const purchase = await recordPurchaseWithoutCosts(s.ports, seller, {
+      supplierId: s.andina,
+      lines: [
+        { product: { name: "Sofá Roma", serialized: false }, quantity: 1 },
+      ],
+    });
+    if (!purchase.ok) throw new Error("No receipt.");
+    const pending = {
+      ...cashPayment(s, 100_000),
+      payableId: purchase.purchase.id,
+    };
+
+    expect(
+      await recordSupplierPayment(s.ports, administrator, pending),
+    ).toEqual({ ok: false, error: { kind: "PayableNotFound" } });
+    const [line] = purchase.purchase.lines;
+    await completePurchaseCosts(s.ports, administrator, {
+      purchaseId: purchase.purchase.id,
+      dueDate: null,
+      lines: [{ productId: line?.productId ?? "", unitCost: 700_000 }],
+    });
+    expect(
+      await recordSupplierPayment(s.ports, administrator, pending),
+    ).toMatchObject({ ok: true, payment: { applied: 100_000 } });
   });
 
   test("never takes a Payable below zero: what it pays beyond the balance becomes a Supplier Advance", async () => {

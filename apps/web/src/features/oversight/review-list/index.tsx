@@ -11,6 +11,7 @@ import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime, formatPesos } from "@velkra/ui/lib/format";
 
 import { devicePorts } from "../../../adapters/device-ports";
+import { suppliersCollection } from "../../../adapters/purchasing-collection";
 import { reviewListCollection } from "../../../adapters/review-list-collection";
 import { currentActor } from "../../../adapters/session";
 import { usersCollection } from "../../../adapters/users-collection";
@@ -27,6 +28,7 @@ const MESSAGES: Record<MarkReviewedError["kind"], string> = {
   SetReferencePriceInstead: "Fija su precio de referencia.",
   ConfirmOrDiscardCountInstead: "Confirma o descarta sus ajustes.",
   CountOrAdjustStockInstead: "Cuéntalo o ajusta su Stock.",
+  CompleteCostsInstead: "Completa sus costos.",
 };
 
 const alertClass =
@@ -51,6 +53,10 @@ const FLAGS: {
   ProductWithoutReferencePrice: {
     headline: "Producto sin precio de referencia",
     detail: () => "Fija su precio para venderlo.",
+  },
+  PurchasePendingCosts: {
+    headline: "Compra pendiente de costos",
+    detail: () => "Recibida sin costos · complétalos",
   },
   StockCountToConfirm: {
     headline: "Conteo por confirmar",
@@ -94,8 +100,16 @@ function flagDetail<R extends ReviewFlag["reason"]>(
   return FLAGS[flag.reason].detail(flag);
 }
 
-function summary(item: ReviewItem) {
-  const { expense, product, record, stockCount } = item;
+function summary(item: ReviewItem, supplierName: string | undefined) {
+  const { expense, product, purchase, record, stockCount } = item;
+  if (purchase) {
+    const units = purchase.lines.reduce((sum, line) => sum + line.quantity, 0);
+    return [
+      "Compra",
+      supplierName ?? "Proveedor",
+      units === 1 ? "1 unidad" : `${units} unidades`,
+    ].join(" · ");
+  }
   if (stockCount)
     return stockCount.lines.length === 1
       ? "Conteo de Stock · 1 producto"
@@ -137,10 +151,12 @@ export function ReviewList({
   onBack,
   onOpenProduct,
   onOpenSale,
+  onOpenPurchase,
 }: {
   onBack: () => void;
   onOpenProduct: (productId: string) => void;
   onOpenSale: (saleId: string) => void;
+  onOpenPurchase: (purchaseId: string) => void;
 }) {
   const { data: items } = useLiveQuery((q) =>
     q
@@ -151,6 +167,10 @@ export function ReviewList({
     q.from({ user: usersCollection }),
   );
   const names = new Map(users.map((user) => [user.id, user.name]));
+  const { data: suppliers } = useLiveQuery((q) =>
+    q.from({ supplier: suppliersCollection }),
+  );
+  const supplierNames = new Map(suppliers.map((s) => [s.id, s.details.name]));
   const pending = items.filter((item) => !item.reviewed);
   const reviewed = items.filter((item) => item.reviewed);
   const [notice, setNotice] = useState<string | null>(null);
@@ -198,9 +218,13 @@ export function ReviewList({
                 <Item
                   key={item.id}
                   item={item}
+                  supplierName={supplierNames.get(
+                    item.purchase?.supplierId ?? "",
+                  )}
                   onNotice={setNotice}
                   onOpenProduct={onOpenProduct}
                   onOpenSale={onOpenSale}
+                  onOpenPurchase={onOpenPurchase}
                 />
               ))}
             </ul>
@@ -220,6 +244,9 @@ export function ReviewList({
                 <Item
                   key={item.id}
                   item={item}
+                  supplierName={supplierNames.get(
+                    item.purchase?.supplierId ?? "",
+                  )}
                   reviewerName={names.get(item.reviewed?.by ?? "")}
                   onOpenSale={onOpenSale}
                 />
@@ -234,16 +261,20 @@ export function ReviewList({
 
 function Item({
   item,
+  supplierName,
   reviewerName,
   onNotice,
   onOpenProduct,
   onOpenSale,
+  onOpenPurchase,
 }: {
   item: ReviewItem;
+  supplierName: string | undefined;
   reviewerName?: string | undefined;
   onNotice?: (notice: string) => void;
   onOpenProduct?: (productId: string) => void;
   onOpenSale: (saleId: string) => void;
+  onOpenPurchase?: (purchaseId: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
@@ -277,7 +308,9 @@ function Item({
           <strong className="block text-sm">
             {FLAGS[item.flag.reason].headline}
           </strong>
-          <span className="block text-[13px]">{summary(item)}</span>
+          <span className="block text-[13px]">
+            {summary(item, supplierName)}
+          </span>
           <span className="block text-xs text-quiet">
             {flagDetail(item.flag)}
           </span>
@@ -330,6 +363,17 @@ function Item({
             onNotice={(notice) => onNotice?.(notice)}
           />
         </div>
+      ) : item.purchase && item.flag.reason === "PurchasePendingCosts" ? (
+        // Completing its costs resolves the item, which then leaves the list.
+        <button
+          type="button"
+          className="mt-2 ml-[46px] min-h-9 rounded-full bg-brand px-[13px] text-[13px] font-semibold text-white"
+          onClick={() => {
+            if (item.purchase) onOpenPurchase?.(item.purchase.id);
+          }}
+        >
+          Completar costos
+        </button>
       ) : item.product && item.flag.reason === "NegativeStock" ? (
         // A count or an adjustment that raises Stock resolves the item.
         <button

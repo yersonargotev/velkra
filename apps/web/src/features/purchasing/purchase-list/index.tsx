@@ -14,7 +14,8 @@ import {
 
 /**
  * The Administrator's Purchases screen: every Purchase received, newest
- * first, with its Supplier, units, what the Store owes for it, and when.
+ * first, with its Supplier, units, what the Store owes for it, and when, or
+ * that it is pending costs.
  */
 export function PurchaseList({
   notice,
@@ -134,9 +135,15 @@ export function PurchaseList({
                             : "Sin fecha de pago"}
                         </span>
                       </span>
-                      <strong className="flex-none text-sm">
-                        {formatPesos(purchase.total)}
-                      </strong>
+                      {purchase.total === null ? (
+                        <span className="flex-none rounded-full bg-warn-soft px-2 text-[11px] leading-5 font-semibold text-warn">
+                          Pendiente de costos
+                        </span>
+                      ) : (
+                        <strong className="flex-none text-sm">
+                          {formatPesos(purchase.total)}
+                        </strong>
+                      )}
                     </button>
                   </li>
                 );

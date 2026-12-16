@@ -23,8 +23,9 @@ import {
   supplierAdvancesCollection,
   suppliersCollection,
 } from "../../../adapters/purchasing-collection";
-import { currentActor } from "../../../adapters/session";
+import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { CompletePurchaseCosts } from "../complete-purchase-costs";
 import { paymentSourceLabel } from "../payable-labels";
 
 const APPLY_MESSAGES: Record<ApplySupplierAdvanceError["kind"], string> = {
@@ -40,10 +41,11 @@ const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
 /**
  * A received Purchase: its Supplier, who received it and when, each Product
- * with its quantity, unit cost, and serials, its Payable with its due date
- * and payments, a way to pay it or apply the Supplier's held Supplier
- * Advance to it, and the Products that stayed Uncounted, with a way to count
- * them now.
+ * with its quantity and serials, and the Products that stayed Uncounted, with
+ * a way to count them now. The Administrator also sees each unit cost and the
+ * Payable with its due date and payments, pays it or applies the Supplier's
+ * held Supplier Advance to it, or completes the costs of a receipt recorded
+ * without them; a Seller never sees costs.
  */
 export function PurchaseDetail({
   purchaseId,
@@ -79,6 +81,9 @@ export function PurchaseDetail({
     q.from({ stock: stockCollection }),
   );
   const userName = useUserName();
+  const isAdministrator = useSession()?.actor.role === "administrator";
+  const [completed, setCompleted] = useState<string | null>(null);
+  const status = completed ?? notice;
   const purchase = purchases.find((candidate) => candidate.id === purchaseId);
   const supplier = suppliers.find((s) => s.id === purchase?.supplierId);
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -120,9 +125,9 @@ export function PurchaseDetail({
       </header>
 
       <div className="flex flex-1 flex-col gap-4 px-4 pt-1 pb-8">
-        {notice ? (
+        {status ? (
           <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
-            {notice}
+            {status}
           </output>
         ) : null}
         {!purchase ? (
@@ -138,80 +143,114 @@ export function PurchaseDetail({
               {formatBogotaDateTime(purchase.recordedAt)}
             </p>
 
-            <section
-              aria-labelledby="payable-title"
-              className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
-            >
-              <h2 id="payable-title" className="text-[13px] font-semibold">
-                Por pagar
-              </h2>
-              <p className="text-xl font-semibold">
-                {formatPesos(payable?.balance ?? purchase.total)}
+            {purchase.pendingCosts ? (
+              <p className="rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] font-medium text-warn">
+                {isAdministrator
+                  ? "Pendiente de costos: complétalos para crear lo que se le debe al proveedor."
+                  : "Pendiente de costos: un Administrador la completa desde Revisión."}
               </p>
-              {payable && payable.paid > 0 ? (
-                <p className="text-xs text-quiet">
-                  Valor {formatPesos(payable.amount)} · Pagado{" "}
-                  {formatPesos(payable.paid)}
+            ) : null}
+
+            {!isAdministrator ? null : purchase.pendingCosts ? (
+              <section aria-labelledby="complete-title">
+                <h2
+                  id="complete-title"
+                  className="mb-2 text-[13px] font-semibold text-quiet"
+                >
+                  Completar costos
+                </h2>
+                <CompletePurchaseCosts
+                  purchase={purchase}
+                  onCompleted={(total) =>
+                    setCompleted(
+                      `Compra completada · Por pagar ${formatPesos(total)}`,
+                    )
+                  }
+                />
+              </section>
+            ) : (
+              <section
+                aria-labelledby="payable-title"
+                className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
+              >
+                <h2 id="payable-title" className="text-[13px] font-semibold">
+                  Por pagar
+                </h2>
+                <p className="text-xl font-semibold">
+                  {formatPesos(payable?.balance ?? purchase.total ?? 0)}
                 </p>
-              ) : null}
-              <p className="text-xs text-quiet">
-                {payable?.balance === 0
-                  ? "Pagada"
-                  : purchase.dueDate
-                    ? `Vence ${formatCalendarDate(purchase.dueDate)}`
-                    : "Sin fecha de pago"}
-              </p>
-              {payable && payable.payments.length > 0 ? (
-                <ul aria-label="Pagos" className="mt-2 flex flex-col gap-1">
-                  {payable.payments.map((payment) => (
-                    <li
-                      key={payment.id}
-                      className="flex gap-2 text-xs text-quiet"
-                    >
-                      <span className="min-w-0 flex-1 truncate">
-                        {paymentSourceLabel(payment.source)} ·{" "}
-                        {userName(payment.by)} ·{" "}
-                        {formatBogotaDateTime(payment.at)}
-                      </span>
-                      <strong className="flex-none text-ink">
-                        {formatPesos(payment.amount)}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {payable && payable.balance > 0 ? (
-                <div className="mt-2 flex flex-wrap justify-end gap-1.5">
-                  {applicable > 0 ? (
+                {payable && payable.paid > 0 ? (
+                  <p className="text-xs text-quiet">
+                    Valor {formatPesos(payable.amount)} · Pagado{" "}
+                    {formatPesos(payable.paid)}
+                  </p>
+                ) : null}
+                <p className="text-xs text-quiet">
+                  {payable?.balance === 0
+                    ? "Pagada"
+                    : purchase.dueDate
+                      ? `Vence ${formatCalendarDate(purchase.dueDate)}`
+                      : "Sin fecha de pago"}
+                </p>
+                {payable && payable.payments.length > 0 ? (
+                  <ul aria-label="Pagos" className="mt-2 flex flex-col gap-1">
+                    {payable.payments.map((payment) => (
+                      <li
+                        key={payment.id}
+                        className="flex gap-2 text-xs text-quiet"
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          {paymentSourceLabel(payment.source)} ·{" "}
+                          {userName(payment.by)} ·{" "}
+                          {formatBogotaDateTime(payment.at)}
+                        </span>
+                        <strong className="flex-none text-ink">
+                          {formatPesos(payment.amount)}
+                        </strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {payable && payable.balance > 0 ? (
+                  <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+                    {applicable > 0 ? (
+                      <button
+                        type="button"
+                        className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+                        onClick={() => void applyAdvance()}
+                      >
+                        Aplicar anticipo · {formatPesos(applicable)}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
-                      onClick={() => void applyAdvance()}
+                      className="min-h-9 rounded-full bg-brand px-[13px] text-[13px] font-semibold text-white"
+                      onClick={() =>
+                        onPay({
+                          purchaseId,
+                          supplierId: purchase.supplierId,
+                        })
+                      }
                     >
-                      Aplicar anticipo · {formatPesos(applicable)}
+                      Pagar
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="min-h-9 rounded-full bg-brand px-[13px] text-[13px] font-semibold text-white"
-                    onClick={() =>
-                      onPay({
-                        purchaseId,
-                        supplierId: purchase.supplierId,
-                      })
-                    }
-                  >
-                    Pagar
-                  </button>
-                </div>
-              ) : null}
-              {applicable > 0 ? (
-                <p className="mt-1.5 text-xs leading-[1.45] text-quiet">
-                  {supplier?.details.name ?? "El proveedor"} tiene un anticipo
-                  de {formatPesos(held)} sin aplicar.
-                </p>
-              ) : null}
-            </section>
+                  </div>
+                ) : null}
+                {applicable > 0 ? (
+                  <p className="mt-1.5 text-xs leading-[1.45] text-quiet">
+                    {supplier?.details.name ?? "El proveedor"} tiene un anticipo
+                    de {formatPesos(held)} sin aplicar.
+                  </p>
+                ) : null}
+                {purchase.costsCompleted ? (
+                  <p className="text-xs text-quiet">
+                    Costos completados por{" "}
+                    {userName(purchase.costsCompleted.by)} ·{" "}
+                    {formatBogotaDateTime(purchase.costsCompleted.at)}
+                  </p>
+                ) : null}
+              </section>
+            )}
 
             <section aria-labelledby="received-title">
               <h2
@@ -236,11 +275,13 @@ export function PurchaseDetail({
                           <strong className="block truncate text-sm">
                             {name} × {line.quantity}
                           </strong>
-                          <span className="block text-xs text-quiet">
-                            Costo unitario {formatPesos(line.unitCost)} ·
-                            Subtotal{" "}
-                            {formatPesos(line.quantity * line.unitCost)}
-                          </span>
+                          {isAdministrator && line.unitCost !== null ? (
+                            <span className="block text-xs text-quiet">
+                              Costo unitario {formatPesos(line.unitCost)} ·
+                              Subtotal{" "}
+                              {formatPesos(line.quantity * line.unitCost)}
+                            </span>
+                          ) : null}
                           {line.serials.length > 0 ? (
                             <span className="block font-mono text-xs text-quiet">
                               Seriales: {line.serials.join(", ")}
