@@ -45,6 +45,8 @@ export interface EventStore {
   append(event: NewBusinessEvent): Promise<BusinessEvent>;
   /** Every event of one type, oldest first. */
   ofType(type: string): Promise<BusinessEvent[]>;
+  /** Every event, oldest first. */
+  all(): Promise<BusinessEvent[]>;
 }
 
 export interface Clock {

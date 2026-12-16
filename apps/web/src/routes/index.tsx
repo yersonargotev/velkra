@@ -7,6 +7,7 @@ import { lockSession, useSession } from "../adapters/session";
 import { SyncStatus } from "../features/access/device-status";
 import { RoleLabel } from "../features/access/unlock-session";
 import { ExpenseList } from "../features/cash/expense-list";
+import { PendingReviews } from "../features/oversight/review-list";
 
 export const Route = createFileRoute("/")({
   component: HomeComponent,
@@ -69,6 +70,13 @@ function HomeComponent() {
             <Link to="/telefonos" className={tile}>
               <Icon name="devices" size={22} />
               Teléfonos
+            </Link>
+            <Link to="/revision" className={tile}>
+              <Icon name="clip" size={22} />
+              <span className="flex items-center gap-1.5">
+                Revisión
+                <PendingReviews />
+              </span>
             </Link>
           </>
         ) : null}

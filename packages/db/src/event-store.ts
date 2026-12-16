@@ -48,5 +48,13 @@ export function createEventStore(db: TursoDatabase): EventStore {
         .orderBy(asc(businessEvents.deviceTime), asc(businessEvents.id));
       return rows.map(toEvent);
     },
+
+    async all() {
+      const rows = await db
+        .select()
+        .from(businessEvents)
+        .orderBy(asc(businessEvents.deviceTime), asc(businessEvents.id));
+      return rows.map(toEvent);
+    },
   };
 }

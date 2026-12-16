@@ -233,6 +233,9 @@ export const deviceEvents = {
   async ofType(type) {
     return (await device()).store.ofType(type);
   },
+  async all() {
+    return (await device()).store.all();
+  },
   subscribe(listener: () => void) {
     changeListeners.add(listener);
     return () => {

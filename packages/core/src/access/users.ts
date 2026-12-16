@@ -191,6 +191,28 @@ async function knownUsers({ events }: Pick<Ports, "events">) {
   return users;
 }
 
+/** A User the Store ever had, with when an Administrator removed them, if she did. */
+export type StoreUser = User & { removedAt: Date | null };
+
+/** Every User the Store ever had, removed ones included, by name. */
+export async function listAllUsers({
+  events,
+}: Pick<Ports, "events">): Promise<StoreUser[]> {
+  const users = new Map<string, StoreUser>();
+  for (const event of await events.ofType(USER_CREATED)) {
+    const { name, role } = userCreated(event);
+    users.set(event.id, { id: event.id, name, role, removedAt: null });
+  }
+  // Oldest first, so the earliest removal stands.
+  for (const event of await events.ofType(USER_REMOVED)) {
+    const user = users.get(userRemoved(event).userId);
+    if (user && !user.removedAt) user.removedAt = event.deviceTime;
+  }
+  return [...users.values()].toSorted((a, b) =>
+    a.name.localeCompare(b.name, "es"),
+  );
+}
+
 /** Every User, by name. */
 export async function listUsers(ports: Pick<Ports, "events">): Promise<User[]> {
   return [...(await knownUsers(ports)).values()]

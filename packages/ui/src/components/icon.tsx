@@ -1,6 +1,8 @@
 const PATHS = {
   back: "M15 18l-6-6 6-6",
   backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
+  check: "M5 13l4 4L19 7",
+  clip: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12l2 2 4-4",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   devices:
     "M4 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM17 7h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-3M8 17h1",

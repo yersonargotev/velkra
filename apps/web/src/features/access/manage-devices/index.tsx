@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { recordDeviceRevocation } from "@velkra/core/access";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
+import { devicePorts } from "../../../adapters/device-ports";
 import {
   type DeviceRequestError,
   listDevices,
@@ -12,6 +14,7 @@ import {
   type StoreDevice,
   thisDeviceId,
 } from "../../../adapters/enrollment";
+import { currentActor } from "../../../adapters/session";
 
 const MESSAGES: Record<
   DeviceRequestError["kind"] | RevokeDeviceError["kind"],
@@ -173,8 +176,16 @@ function RevokeDevice({
     setRevoking(true);
     setError(null);
     const result = await revokeDevice(device.deviceId);
-    if (result.ok) await onDone(true);
-    else {
+    if (result.ok) {
+      // Every Device learns of it at its next sync, to flag what the revoked
+      // Device recorded afterwards in the Review List.
+      await recordDeviceRevocation(devicePorts, currentActor(), {
+        deviceId: device.deviceId,
+        receiptPrefix: device.receiptPrefix,
+        revokedAt: result.revokedAt,
+      });
+      await onDone(true);
+    } else {
       setRevoking(false);
       setError(MESSAGES[result.error.kind]);
     }

@@ -8,6 +8,7 @@ Home lists every Expense recorded on this Device under `Desde el último cierre`
 - `list-row` shows `Gasto · <category>`, `<Bogota time> · <description>`, and `− $ <amount>`.
 - `list-order` puts the newest Expense first.
 - `list-persist` keeps every Expense after a reload, offline included.
+- `list-voided` keeps a voided Expense listed, reading `Anulado · <reason>` with its amount struck through ([Void an Expense](./void-expense.md)).
 
 ## How to get to it (user POV)
 

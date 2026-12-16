@@ -1,7 +1,13 @@
 /**
- * Access: Devices and their enrollment, Users with their roles and personal
- * PINs, their removal, and the sessions Users unlock on a Device.
+ * Access: Devices, their enrollment and revocation, Users with their roles and
+ * personal PINs, their removal, and the sessions Users unlock on a Device.
  */
+export {
+  listRevokedDevices,
+  recordDeviceRevocation,
+  type RecordDeviceRevocationError,
+  type RevokedDevice,
+} from "./devices";
 export { PIN_LENGTH } from "./pin";
 export {
   changePin,
@@ -10,11 +16,13 @@ export {
   type CreateFirstAdministratorError,
   createUser,
   type CreateUserError,
+  listAllUsers,
   listUsers,
   removeUser,
   type RemoveUserError,
   type Session,
   sessionIdle,
+  type StoreUser,
   type UnlockError,
   unlockSession,
   type User,
