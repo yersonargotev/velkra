@@ -1,11 +1,18 @@
 /**
  * Sales: Sale Lines at agreed unit prices beside each Reference Price, paid
- * exactly with cash and any Transfer Accounts. So far: recording a Sale and
- * listing Sales.
+ * exactly with cash and any Transfer Accounts, each with a Sales Receipt
+ * numbered in its Device's own sequence. So far: recording a Sale, adding its
+ * Fiscal Document Reference, and listing Sales.
  */
 export {
+  addFiscalDocumentReference,
+  type AddFiscalDocumentReferenceError,
+  type AddFiscalDocumentReferenceResult,
   discountPercent,
+  FISCAL_DOCUMENT_REFERENCE_MAX,
+  type FiscalDocumentReferenceInput,
   listSales,
+  receiptNumber,
   recordSale,
   type RecordSaleError,
   type RecordSaleResult,
