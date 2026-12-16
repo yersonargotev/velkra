@@ -107,15 +107,14 @@ export type DailyClose = ClosePeriod & {
 };
 
 /** What is open for the next close: everything no confirmed close covers yet. */
-export type OpenClose = ClosePeriod & {
-  lastClose: DailyClose | null;
-  /**
-   * Each Device not revoked, with when it made the latest record this Device
-   * holds: one that has not synced in a while may hold records that will
-   * land in a later close.
-   */
-  devices: { deviceId: string; lastRecordAt: Date }[];
-};
+export type OpenClose = ClosePeriod & { lastClose: DailyClose | null };
+
+/**
+ * A Device not revoked, with when it made the latest record this Device holds:
+ * one that has not synced in a while may hold records that will land in a
+ * later close.
+ */
+export type DeviceLastRecord = { deviceId: string; lastRecordAt: Date };
 
 export type ConfirmDailyCloseInput = {
   /** The records the closer saw, as `openDailyClose` listed them. */
@@ -452,8 +451,17 @@ export async function listDailyCloses(
 export async function openDailyClose(
   ports: Pick<Ports, "events">,
 ): Promise<OpenClose> {
-  const [{ open }, all, revoked] = await Promise.all([
-    history(ports),
+  return (await history(ports)).open;
+}
+
+/**
+ * Each Device not revoked, with its latest record here. It reads every
+ * Business Event, so only the close's own screen asks for it.
+ */
+export async function listDeviceLastRecords(
+  ports: Pick<Ports, "events">,
+): Promise<DeviceLastRecord[]> {
+  const [all, revoked] = await Promise.all([
     ports.events.all(),
     listRevokedDevices(ports),
   ]);
@@ -461,13 +469,10 @@ export async function openDailyClose(
   const latest = new Map<string, Date>();
   for (const event of all)
     if (!gone.has(event.deviceId)) latest.set(event.deviceId, event.deviceTime);
-  return {
-    ...open,
-    devices: [...latest].map(([deviceId, lastRecordAt]) => ({
-      deviceId,
-      lastRecordAt,
-    })),
-  };
+  return [...latest].map(([deviceId, lastRecordAt]) => ({
+    deviceId,
+    lastRecordAt,
+  }));
 }
 
 /**

@@ -1,4 +1,8 @@
-import { listDailyCloses, openDailyClose } from "@velkra/core/daily-close";
+import {
+  listDailyCloses,
+  listDeviceLastRecords,
+  openDailyClose,
+} from "@velkra/core/daily-close";
 
 import { deviceEvents } from "./device-ports";
 import { listedCollection } from "./event-collection";
@@ -17,4 +21,20 @@ export const openDailyCloseCollection = listedCollection(
 /** Every confirmed Daily Close, oldest first. None of them ever changes. */
 export const dailyClosesCollection = listedCollection("daily-closes", () =>
   listDailyCloses({ events: deviceEvents }),
+);
+
+/**
+ * Each Device's latest record here, keyed by Device. It reads every Business
+ * Event, so only the close's screen subscribes to it, never Home.
+ */
+export const deviceLastRecordsCollection = listedCollection(
+  "device-last-records",
+  async () =>
+    (await listDeviceLastRecords({ events: deviceEvents })).map(
+      ({ deviceId, lastRecordAt }) => ({
+        id: deviceId,
+        deviceId,
+        lastRecordAt,
+      }),
+    ),
 );

@@ -20,7 +20,10 @@ import {
 } from "@velkra/ui/lib/format";
 import { cn } from "@velkra/ui/lib/utils";
 
-import { openDailyCloseCollection } from "../../../adapters/daily-close-collection";
+import {
+  deviceLastRecordsCollection,
+  openDailyCloseCollection,
+} from "../../../adapters/daily-close-collection";
 import { devicePorts, deviceStatus } from "../../../adapters/device-ports";
 import { devicePrefixes, thisDeviceId } from "../../../adapters/enrollment";
 import { registerDeviceCollection } from "../../../adapters/register-device-collection";
@@ -180,6 +183,9 @@ function Period({ open }: { open: OpenClose }) {
   const { data: registers } = useLiveQuery((q) =>
     q.from({ register: registerDeviceCollection }),
   );
+  const { data: lastRecords } = useLiveQuery((q) =>
+    q.from({ last: deviceLastRecordsCollection }),
+  );
   // The Register Device is named by its designation, even on a phone that
   // never fetched the Store's list of Devices.
   const prefixes = {
@@ -193,7 +199,7 @@ function Period({ open }: { open: OpenClose }) {
     (status.pending ?? 0) > 0 ||
     status.state === "offline" ||
     status.state === "failed";
-  const others = open.devices.filter(({ deviceId }) => deviceId !== self);
+  const others = lastRecords.filter(({ deviceId }) => deviceId !== self);
   return (
     <>
       <CloseReminder />

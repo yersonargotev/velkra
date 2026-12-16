@@ -19,6 +19,7 @@ import {
   type ConfirmDailyCloseInput,
   daysSinceLastClose,
   listDailyCloses,
+  listDeviceLastRecords,
   openDailyClose,
 } from "@velkra/core/daily-close";
 import type { Actor, Ports } from "@velkra/core/events";
@@ -547,7 +548,7 @@ describe("a record that syncs after a confirmed Daily Close", () => {
     expect(open.dates).toEqual([
       { date: "2026-12-15", saleCount: 1, sales: 900_000, movements: 0 },
     ]);
-    expect(open.devices).toEqual([
+    expect(await listDeviceLastRecords(a.ports)).toEqual([
       { deviceId: "device-a", lastRecordAt: new Date("2026-12-15T23:00:00Z") },
       { deviceId: "device-b", lastRecordAt: new Date("2026-12-15T15:00:00Z") },
     ]);
