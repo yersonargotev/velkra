@@ -1,8 +1,10 @@
 /**
- * The search target (#28): with 5,000 Products on the Device, offline, and
- * its CPU slowed to a mid-range phone's, the one search box shows a search's
- * results within 300 ms of typing it. The Products live in a Store of this
- * test's own, so the other tests' Store keeps its small catalog.
+ * The measurable targets (#28, #50): with 5,000 Products on the Device,
+ * offline, and its CPU slowed to a mid-range phone's, the one search box shows
+ * a search's results within 300 ms of typing it, a common Sale records within
+ * 30 seconds, and an Expense within 15. The Products live in a Store of this
+ * test's own, so the other tests' Store keeps its small catalog. A person
+ * confirms the same targets on the reference phone (#50).
  */
 import { execFileSync } from "node:child_process";
 
@@ -20,6 +22,8 @@ const PRODUCTS = 5000;
 /** Chrome's CPU slowdown that Lighthouse uses for a mid-range phone. */
 const MID_RANGE_CPU = 4;
 const TARGET_MS = 300;
+const SALE_TARGET_MS = 30_000;
+const EXPENSE_TARGET_MS = 15_000;
 
 const stores: OwnStore[] = [];
 test.afterEach(async () => {
@@ -112,7 +116,7 @@ async function keystrokeTimes(page: Page, query: string) {
   return (times ?? "").split(" ").map(Number);
 }
 
-test(`a search over ${PRODUCTS} Products shows its results offline within ${TARGET_MS} ms on a mid-range phone`, async ({
+test(`with ${PRODUCTS} Products, offline on a mid-range phone, a search shows within ${TARGET_MS} ms, a Sale records within ${SALE_TARGET_MS / 1000} s, and an Expense within ${EXPENSE_TARGET_MS / 1000} s`, async ({
   browser,
 }) => {
   test.setTimeout(240_000);
@@ -175,6 +179,7 @@ test(`a search over ${PRODUCTS} Products shows its results offline within ${TARG
     type: "search times (ms)",
     description: JSON.stringify(times),
   });
+
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 
   await page
@@ -185,4 +190,37 @@ test(`a search over ${PRODUCTS} Products shows its results offline within ${TARG
   ]);
   for (const [search, ms] of Object.entries(times))
     expect(ms, `${search} search time`).toBeLessThan(TARGET_MS);
+
+  // A common Sale: one Product found by its reference, paid in cash, then an
+  // Expense, each from Home on the same slowed CPU.
+  await page.getByRole("button", { name: "Volver" }).click();
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: MID_RANGE_CPU });
+  const saleStarted = Date.now();
+  await page.getByRole("link", { name: "Nueva venta" }).click();
+  await page.getByLabel("Buscar producto").fill("VK-4321");
+  await page
+    .getByRole("region", { name: "Resultados" })
+    .getByRole("button", { name: /Nevera Haceb M4321/ })
+    .click();
+  await page.getByRole("button", { name: "Cobrar" }).click();
+  await page.getByRole("button", { name: /Confirmar venta/ }).click();
+  await expect(page.getByRole("status")).toContainText("Venta registrada");
+  const saleMs = Date.now() - saleStarted;
+  await page.getByRole("button", { name: "Ir al inicio" }).click();
+
+  const expenseStarted = Date.now();
+  await page.getByRole("link", { name: "Gasto" }).click();
+  await page.getByLabel("Monto del gasto").fill("12000");
+  await page.getByRole("button", { name: "Transporte" }).click();
+  await page.getByLabel("Descripción").fill("Taxi al banco");
+  await page.getByRole("button", { name: /Registrar gasto/ }).click();
+  await expect(page.getByRole("status")).toContainText("Gasto registrado");
+  const expenseMs = Date.now() - expenseStarted;
+  test.info().annotations.push({
+    type: "recording times (ms)",
+    description: JSON.stringify({ sale: saleMs, expense: expenseMs }),
+  });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  expect(saleMs, "Sale time").toBeLessThan(SALE_TARGET_MS);
+  expect(expenseMs, "Expense time").toBeLessThan(EXPENSE_TARGET_MS);
 });

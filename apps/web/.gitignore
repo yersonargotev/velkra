@@ -65,3 +65,5 @@ dev-dist
 # Playwright
 /test-results/
 /playwright-report/
+
+.cloudflare/

@@ -10,7 +10,9 @@
     "check-types": "vite build && bun check",
     "test:e2e": "VITE_SERVER_URL=http://localhost:${VELKRA_E2E_API_PORT:-3173} vite build && playwright test",
     "generate-pwa-assets": "pwa-assets-generator",
-    "env:generate": "varlock codegen"
+    "env:generate": "varlock codegen",
+    "deploy": "VITE_SERVER_URL=https://velkra-api.yersonargotev.workers.dev vite build && cf deploy ./dist",
+    "deploy:staging": "VITE_SERVER_URL=https://velkra-api-staging.yersonargotev.workers.dev vite build && cf deploy ./dist --mode staging"
   },
   "dependencies": {
     "@tanstack/charts": "^1.5.0",
@@ -46,6 +48,7 @@
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "babel-plugin-react-compiler": "^1.0.0",
+    "cf": "^1.1.0",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "^8.3.8",

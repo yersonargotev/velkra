@@ -3,13 +3,13 @@
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "build": "tsdown",
     "check-types": "bun check",
-    "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "bun run --hot src/index.ts",
-    "start": "bun run dist/index.mjs",
     "env:generate": "varlock codegen",
-    "bootstrap-code": "bun run src/devices/bootstrap-code.ts"
+    "bootstrap-code": "bun run src/devices/bootstrap-code.ts",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "deploy:staging": "cf deploy --mode staging"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
@@ -19,9 +19,11 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@types/bun": "catalog:",
     "@velkra/config": "workspace:*",
-    "tsdown": "^0.23.7",
-    "typescript": "catalog:"
+    "cf": "^1.1.0",
+    "typescript": "catalog:",
+    "vite": "^8.3.8"
   }
 }
