@@ -55,6 +55,7 @@ const SOURCE_LABELS: Record<RegisterSource, string> = {
   sales: "Ventas",
   installments: "Abonos",
   expenses: "Gastos",
+  supplierPayments: "Pagos a proveedores",
   ...KIND_LABELS,
 };
 

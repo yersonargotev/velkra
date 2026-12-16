@@ -1,6 +1,10 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
+import {
+  applySupplierAdvance,
+  type ApplySupplierAdvanceError,
+} from "@velkra/core/purchasing";
 import { Icon } from "@velkra/ui/components/icon";
 import {
   formatBogotaDateTime,
@@ -8,17 +12,30 @@ import {
   formatPesos,
 } from "@velkra/ui/lib/format";
 
+import { devicePorts } from "../../../adapters/device-ports";
 import {
   productsCollection,
   stockCollection,
 } from "../../../adapters/products-collection";
 import {
+  payablesCollection,
   purchasesCollection,
+  supplierAdvancesCollection,
   suppliersCollection,
 } from "../../../adapters/purchasing-collection";
-import { useSession } from "../../../adapters/session";
+import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
 import { CompletePurchaseCosts } from "../complete-purchase-costs";
+import { paymentSourceLabel } from "../payable-labels";
+
+const APPLY_MESSAGES: Record<ApplySupplierAdvanceError["kind"], string> = {
+  AdministratorOnly: "Solo un Administrador aplica anticipos.",
+  PayableNotFound: "Esa compra no existe en este teléfono.",
+  PayableSettled: "Esta compra ya está pagada.",
+  AmountNotPositivePesos: "No hay anticipo para aplicar.",
+  AmountAboveBalance: "El saldo cambió. Intenta de nuevo.",
+  AmountAboveAdvance: "El anticipo cambió. Intenta de nuevo.",
+};
 
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
@@ -26,20 +43,29 @@ const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
  * A received Purchase: its Supplier, who received it and when, each Product
  * with its quantity and serials, and the Products that stayed Uncounted, with
  * a way to count them now. The Administrator also sees each unit cost and the
- * Payable with its due date, or completes the costs of a receipt recorded
+ * Payable with its due date and payments, pays it or applies the Supplier's
+ * held Supplier Advance to it, or completes the costs of a receipt recorded
  * without them; a Seller never sees costs.
  */
 export function PurchaseDetail({
   purchaseId,
-  notice,
+  notice: initialNotice,
   onBack,
   onCount,
+  onPay,
 }: {
   purchaseId: string;
   notice: string | undefined;
   onBack: () => void;
   onCount: (productId: string) => void;
+  onPay: (payable: { purchaseId: string; supplierId: string }) => void;
 }) {
+  const { data: payables } = useLiveQuery((q) =>
+    q.from({ payable: payablesCollection }),
+  );
+  const { data: advances } = useLiveQuery((q) =>
+    q.from({ advance: supplierAdvancesCollection }),
+  );
   const { data: purchases, isReady } = useLiveQuery((q) =>
     q.from({ purchase: purchasesCollection }),
   );
@@ -54,12 +80,29 @@ export function PurchaseDetail({
   );
   const userName = useUserName();
   const isAdministrator = useSession()?.actor.role === "administrator";
-  const [completed, setCompleted] = useState<string | null>(null);
-  const status = completed ?? notice;
+  // What the last action here confirmed, or the notice this screen opened with.
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const status = confirmed ?? initialNotice;
   const purchase = purchases.find((candidate) => candidate.id === purchaseId);
   const supplier = suppliers.find((s) => s.id === purchase?.supplierId);
   const byId = new Map(products.map((p) => [p.id, p]));
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
+  const payable = payables.find((p) => p.purchaseId === purchaseId);
+  const held =
+    advances.find((a) => a.supplierId === purchase?.supplierId)?.held ?? 0;
+  const applicable = payable ? Math.min(held, payable.balance) : 0;
+
+  async function applyAdvance() {
+    const result = await applySupplierAdvance(devicePorts, currentActor(), {
+      payableId: purchaseId,
+      amount: applicable,
+    });
+    setConfirmed(
+      result.ok
+        ? `Anticipo aplicado · ${formatPesos(applicable)}`
+        : APPLY_MESSAGES[result.error.kind],
+    );
+  }
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -118,7 +161,7 @@ export function PurchaseDetail({
                 <CompletePurchaseCosts
                   purchase={purchase}
                   onCompleted={(total) =>
-                    setCompleted(
+                    setConfirmed(
                       `Compra completada · Por pagar ${formatPesos(total)}`,
                     )
                   }
@@ -133,13 +176,71 @@ export function PurchaseDetail({
                   Por pagar
                 </h2>
                 <p className="text-xl font-semibold">
-                  {formatPesos(purchase.total ?? 0)}
+                  {formatPesos(payable?.balance ?? purchase.total ?? 0)}
                 </p>
+                {payable && payable.paid > 0 ? (
+                  <p className="text-xs text-quiet">
+                    Valor {formatPesos(payable.amount)} · Pagado{" "}
+                    {formatPesos(payable.paid)}
+                  </p>
+                ) : null}
                 <p className="text-xs text-quiet">
-                  {purchase.dueDate
-                    ? `Vence ${formatCalendarDate(purchase.dueDate)}`
-                    : "Sin fecha de pago"}
+                  {payable?.balance === 0
+                    ? "Pagada"
+                    : purchase.dueDate
+                      ? `Vence ${formatCalendarDate(purchase.dueDate)}`
+                      : "Sin fecha de pago"}
                 </p>
+                {payable && payable.payments.length > 0 ? (
+                  <ul aria-label="Pagos" className="mt-2 flex flex-col gap-1">
+                    {payable.payments.map((payment) => (
+                      <li
+                        key={payment.id}
+                        className="flex gap-2 text-xs text-quiet"
+                      >
+                        <span className="min-w-0 flex-1 truncate">
+                          {paymentSourceLabel(payment.source)} ·{" "}
+                          {userName(payment.by)} ·{" "}
+                          {formatBogotaDateTime(payment.at)}
+                        </span>
+                        <strong className="flex-none text-ink">
+                          {formatPesos(payment.amount)}
+                        </strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {payable && payable.balance > 0 ? (
+                  <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+                    {applicable > 0 ? (
+                      <button
+                        type="button"
+                        className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+                        onClick={() => void applyAdvance()}
+                      >
+                        Aplicar anticipo · {formatPesos(applicable)}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="min-h-9 rounded-full bg-brand px-[13px] text-[13px] font-semibold text-white"
+                      onClick={() =>
+                        onPay({
+                          purchaseId,
+                          supplierId: purchase.supplierId,
+                        })
+                      }
+                    >
+                      Pagar
+                    </button>
+                  </div>
+                ) : null}
+                {applicable > 0 ? (
+                  <p className="mt-1.5 text-xs leading-[1.45] text-quiet">
+                    {supplier?.details.name ?? "El proveedor"} tiene un anticipo
+                    de {formatPesos(held)} sin aplicar.
+                  </p>
+                ) : null}
                 {purchase.costsCompleted ? (
                   <p className="text-xs text-quiet">
                     Costos completados por{" "}

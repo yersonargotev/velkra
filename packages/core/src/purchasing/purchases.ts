@@ -18,7 +18,7 @@ import {
 } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { append, inDeviceTime, invalid, isObject } from "./records";
+import { append, inDeviceTime, invalid, isObject, pesos } from "./records";
 import { knownSuppliers } from "./suppliers";
 
 export const PURCHASE_RECORDED = "PurchaseRecorded";
@@ -104,18 +104,6 @@ export type CompleteCostsInput = {
     /** A new Reference Price, when the Administrator updates it here. */
     referencePrice?: number | null;
   }[];
-};
-
-/** The unpaid balance of one Purchase, with at most one due date. */
-export type Payable = {
-  purchaseId: string;
-  supplierId: string;
-  recordedAt: Date;
-  /** The Purchase's total. */
-  amount: Pesos;
-  /** What is still owed. */
-  balance: Pesos;
-  dueDate: string | null;
 };
 
 export type RecordPurchaseError =
@@ -401,27 +389,6 @@ export async function listPurchases({
     );
 }
 
-/** Each Purchase's Payable, newest first; one pending costs has none yet. */
-export async function listPayables({
-  events,
-}: Pick<Ports, "events">): Promise<Payable[]> {
-  return (await listPurchases({ events })).flatMap(
-    ({ id, supplierId, recordedAt, total, dueDate }) =>
-      total === null
-        ? []
-        : [
-            {
-              purchaseId: id,
-              supplierId,
-              recordedAt,
-              amount: total,
-              balance: total,
-              dueDate,
-            },
-          ],
-  );
-}
-
 /** Each Product's unit cost in its latest Purchase with a known cost. */
 export function lastUnitCosts(purchases: readonly Purchase[]) {
   const costs = new Map<string, Pesos>();
@@ -488,13 +455,6 @@ function newPurchase(
         ? { by: completionEvent.userId, at: completionEvent.deviceTime }
         : null,
   };
-}
-
-/** A whole amount of pesos, as every sum of whole pesos within safe integers is. */
-function pesos(amount: number): Pesos {
-  if (!isPesos(amount))
-    throw new Error(`${amount} is not a whole number of pesos.`);
-  return amount;
 }
 
 /** No new Reference Price, or one of whole pesos above zero. */
