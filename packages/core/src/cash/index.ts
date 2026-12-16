@@ -28,7 +28,7 @@ export {
   type RecordExpenseError,
   type RecordExpenseResult,
 } from "./expenses";
-export type { Named, PaymentMethod } from "./payment-methods";
+export type { PaymentMethod } from "./payment-methods";
 export type {
   CreateNamedError,
   DeactivateNamedError,

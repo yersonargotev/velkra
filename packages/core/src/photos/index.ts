@@ -11,7 +11,7 @@ const PHOTO_TAKEN = "PhotoTaken";
  * The longest photo a record keeps, as a data URL: about 450 KB of image.
  * Devices compress photos well below it before storing them.
  */
-export const MAX_PHOTO_LENGTH = 600_000;
+const MAX_PHOTO_LENGTH = 600_000;
 
 const DATA_URL = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 

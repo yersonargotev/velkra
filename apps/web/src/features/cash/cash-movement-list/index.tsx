@@ -82,9 +82,24 @@ function ExpenseRow({ expense }: { expense: Expense }) {
 }
 
 const LOOKS = {
-  out: { icon: "wallet", badge: "bg-outflow-soft text-outflow", sign: "− " },
-  in: { icon: "inflow", badge: "bg-ok-soft text-ok", sign: "+ " },
-  within: { icon: "transfer", badge: "bg-sunk text-brand", sign: "" },
+  out: {
+    icon: "wallet",
+    badge: "bg-outflow-soft text-outflow",
+    amount: "text-outflow",
+    sign: "− ",
+  },
+  in: {
+    icon: "inflow",
+    badge: "bg-ok-soft text-ok",
+    amount: "text-ok",
+    sign: "+ ",
+  },
+  within: {
+    icon: "transfer",
+    badge: "bg-sunk text-brand",
+    amount: "text-ink",
+    sign: "",
+  },
 } as const;
 
 /** Where the money moved, as Expenses show it: cash goes unsaid, except in a transfer. */
@@ -126,11 +141,7 @@ function MovementRow({ movement }: { movement: CashMovement }) {
         <span
           className={cn(
             "text-sm font-semibold whitespace-nowrap",
-            voided
-              ? "text-faint line-through"
-              : { out: "text-outflow", in: "text-ok", within: "text-ink" }[
-                  flow
-                ],
+            voided ? "text-faint line-through" : look.amount,
           )}
         >
           {look.sign}

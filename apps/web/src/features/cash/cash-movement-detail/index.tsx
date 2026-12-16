@@ -15,7 +15,7 @@ import { cashMovementsCollection } from "../../../adapters/cash-movements-collec
 import { devicePorts } from "../../../adapters/device-ports";
 import { photoById } from "../../../adapters/photo";
 import { currentActor, useSession } from "../../../adapters/session";
-import { usersCollection } from "../../../adapters/users-collection";
+import { useUserName } from "../../../adapters/users-collection";
 import { KIND_LABELS, methodName } from "../record-cash-movement/labels";
 
 const MESSAGES: Record<VoidCashMovementError["kind"], string> = {
@@ -29,15 +29,6 @@ const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
 const card =
   "rounded-xl bg-surface px-3.5 py-3 shadow-[0_0_0_1px_var(--color-line)]";
-
-/** The names of the Users this Device knows, by id. */
-function useUserNames() {
-  const { data: users } = useLiveQuery((q) =>
-    q.from({ user: usersCollection }),
-  );
-  const names = new Map(users.map((user) => [user.id, user.name]));
-  return (userId: string) => names.get(userId) ?? "un usuario quitado";
-}
 
 /**
  * One Cash Movement: what it moved, where, who recorded it and when, its
@@ -54,7 +45,7 @@ export function CashMovementDetail({
     q.from({ movement: cashMovementsCollection }),
   );
   const movement = movements.find(({ id }) => id === cashMovementId);
-  const userName = useUserNames();
+  const userName = useUserName();
   const session = useSession();
   const [notice, setNotice] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);

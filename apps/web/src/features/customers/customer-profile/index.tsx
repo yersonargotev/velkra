@@ -17,7 +17,7 @@ import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 import { customersCollection } from "../../../adapters/customers-collection";
 import { devicePorts } from "../../../adapters/device-ports";
 import { currentActor, useSession } from "../../../adapters/session";
-import { usersCollection } from "../../../adapters/users-collection";
+import { useUserName } from "../../../adapters/users-collection";
 import { CustomerFields, DETAILS_MESSAGES } from "../record-customer";
 
 const MESSAGES: Record<
@@ -42,15 +42,6 @@ const alertClass =
 const card =
   "rounded-xl bg-surface px-3.5 py-3 shadow-[0_0_0_1px_var(--color-line)]";
 
-/** The names of the Users this Device knows, by id. */
-function useUserNames() {
-  const { data: users } = useLiveQuery((q) =>
-    q.from({ user: usersCollection }),
-  );
-  const names = new Map(users.map((user) => [user.id, user.name]));
-  return (userId: string) => names.get(userId) ?? "un usuario quitado";
-}
-
 /**
  * One Customer: their details and Data Consent, their change history, and,
  * for the Administrator, anonymizing them on request.
@@ -66,7 +57,7 @@ export function CustomerProfile({
     q.from({ customer: customersCollection }),
   );
   const customer = customers.find(({ id }) => id === customerId);
-  const userName = useUserNames();
+  const userName = useUserName();
   const session = useSession();
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<"edit" | "anonymize" | null>(null);
