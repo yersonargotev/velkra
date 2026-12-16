@@ -1,7 +1,11 @@
 const PATHS = {
   back: "M15 18l-6-6 6-6",
+  backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
+  lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   phone:
     "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
+  users:
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2",
 } as const;
 
