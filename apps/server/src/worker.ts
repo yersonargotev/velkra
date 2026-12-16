@@ -8,10 +8,11 @@ import { z } from "zod";
 
 import { createServer } from "./app";
 import { createDeviceRegistry } from "./devices/registry";
-import { reusedTokens, tursoPlatformTokens } from "./sync/turso-tokens";
+import { platformTokens } from "./sync/turso-tokens";
 
 const settings = z.object({
-  CORS_ORIGIN: z.url(),
+  // An origin as browsers send it, so a trailing slash or path cannot break CORS.
+  CORS_ORIGIN: z.url().transform((url) => new URL(url).origin),
   ACCESS_DATABASE_URL: z.string().min(1),
   ACCESS_DATABASE_AUTH_TOKEN: z.string().min(1),
   SYNC_URL: z.string().min(1),
@@ -35,15 +36,12 @@ async function start(env: unknown) {
   return createServer({
     corsOrigin: config.CORS_ORIGIN,
     devices,
-    tokens: reusedTokens(
-      tursoPlatformTokens(
-        {
-          organization: config.TURSO_ORGANIZATION,
-          database: config.TURSO_DATABASE,
-          apiToken: config.TURSO_API_TOKEN,
-        },
-        clock,
-      ),
+    tokens: platformTokens(
+      {
+        organization: config.TURSO_ORGANIZATION,
+        database: config.TURSO_DATABASE,
+        apiToken: config.TURSO_API_TOKEN,
+      },
       clock,
     ),
     syncUrl: config.SYNC_URL,

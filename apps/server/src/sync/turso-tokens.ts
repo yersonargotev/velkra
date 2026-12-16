@@ -45,6 +45,14 @@ export function tursoPlatformTokens(
   };
 }
 
+/** Tokens minted through the Turso Platform API, each reused until it nears expiry. */
+export function platformTokens(
+  config: { organization: string; database: string; apiToken: string },
+  clock: Clock,
+): TokenIssuer {
+  return reusedTokens(tursoPlatformTokens(config, clock), clock);
+}
+
 /** A token this close to expiring is not handed out again. */
 const REUSE_MARGIN_MS = 5 * 60_000;
 

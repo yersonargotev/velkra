@@ -58,5 +58,4 @@ next-env.d.ts
 /src/env.ts
 
 .dev.vars*
-!.dev.vars.example
 .cloudflare/

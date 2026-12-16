@@ -116,7 +116,7 @@ async function keystrokeTimes(page: Page, query: string) {
   return (times ?? "").split(" ").map(Number);
 }
 
-test(`with ${PRODUCTS} Products, offline on a mid-range phone, a search shows within ${TARGET_MS} ms, a Sale records within 30 s, and an Expense within 15 s`, async ({
+test(`with ${PRODUCTS} Products, offline on a mid-range phone, a search shows within ${TARGET_MS} ms, a Sale records within ${SALE_TARGET_MS / 1000} s, and an Expense within ${EXPENSE_TARGET_MS / 1000} s`, async ({
   browser,
 }) => {
   test.setTimeout(240_000);
