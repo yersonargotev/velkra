@@ -12,14 +12,14 @@ The Administrator's `Teléfonos` screen lists every Device enrolled in the Store
 ## How to get to it (user POV)
 
 - Tap the `Teléfonos` tile on Home in an Administrator's session.
-- Open `http://localhost:4174/telefonos` directly (Sellers land on Home).
+- Open `$VELKRA_APP_URL/telefonos` directly (Sellers land on Home).
 
 ## Driving it with playwright-cli
 
 Preconditions:
 
 - A sync server and an API that points at it, as in [Device status](./device-status.md); `device-revoked` needs a Device that syncs. Without `SYNC_URL`, `devices-open`, `devices-offline`, and `devices-revoke` are still reachable, but a revoked Device never syncs, so it only sees `Este teléfono fue desvinculado.` as an alert when it asks for an enrollment code.
-- Baseline from [README.md](./README.md), unlocked as `Marta`, plus a second session (`-s=velkra-verify-b`) enrolled with an enrollment code for prefix `B` and unlocked as `Marta`.
+- Baseline from [README.md](./README.md), unlocked as `Marta`, plus a second session (`-s=$VELKRA_SESSION-b`) enrolled with an enrollment code for prefix `B` and unlocked as `Marta`.
 
 - **Open.** On A, click `getByRole('link', { name: 'Teléfonos' })`. The region `Teléfonos de la tienda` lists `Teléfono A` with `Este teléfono · Vinculado · <time>` and `Teléfono B`.
 - **Offline.** On A, `network-state-set offline`, go back Home and reopen `Teléfonos`: the alert reads `Sin conexión. Ver y desvincular teléfonos necesita internet.` Go online and click `Reintentar`: the list returns.

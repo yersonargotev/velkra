@@ -22,18 +22,18 @@ Preconditions:
 
 - Baseline from [README.md](./README.md). The baseline API has no `SYNC_URL`, so only `sync-local` is reachable.
 - For the other sub-features, a sync server and an API that points at it, both started by this run as background tasks with their task ids kept for cleanup:
-  - `bun packages/db/scripts/tursodb.ts $PWD/.verify-artifacts/<run-id>/store.db --sync-server 127.0.0.1:8091` (downloads `tursodb` on first use). It sends permissive CORS headers, so the page can reach it.
-  - The API as in Launch step 3, plus `SYNC_URL=http://127.0.0.1:8091`. Enroll Devices after it starts.
+  - `bun packages/db/scripts/tursodb.ts $PWD/.verify-artifacts/<run-id>/store.db --sync-server 127.0.0.1:$VELKRA_SYNC_PORT` (downloads `tursodb` on first use). It sends permissive CORS headers, so the page can reach it.
+  - The API as in Launch step 3, plus `SYNC_URL=http://127.0.0.1:$VELKRA_SYNC_PORT`. Enroll Devices after it starts.
 
 - **Local.** Snapshot Home. The region `Sincronización` contains `Sin servidor de sincronización` and `Teléfono A · Aún no se ha sincronizado`.
 - **Synced.** Right after enrolling, the region reads `Sincronizado` and `Última sincronización:` with the current Bogota time.
 - **Offline start.** Go offline as in [Offline app](./offline-app.md) and `reload`. Home opens, and the region adds `Sin internet`.
 - **Pending.** Still offline, record an Expense as in [Record an Expense](./record-expense.md). The region reads `1 sin sincronizar`.
 - **Time.** Go online. Within a few seconds (at most 30) the region reads `Sincronizado` and `Última sincronización:` with the current Bogota time.
-- **Exchange.** In a second session (`-s=velkra-verify-b`) enrolled with an enrollment code and unlocked as `Marta` (its first pull brought her), record an Expense offline too, then put both online. After both sync, each Expense list shows both Expenses.
+- **Exchange.** In a second session (`-s=$VELKRA_SESSION-b`) enrolled with an enrollment code and unlocked as `Marta` (its first pull brought her), record an Expense offline too, then put both online. After both sync, each Expense list shows both Expenses.
 - **First pull.** Enroll a third session with a new enrollment code and unlock it as `Marta`. Its first Home already lists every Expense.
-- **Storage warning.** The `velkra-verify` session is an uninstalled site, so Chromium refuses persistent storage: `eval "() => navigator.storage.persisted()"` returns `false`, and the region shows a note starting `Este navegador puede borrar los registros`.
-- **One tab.** `tab-new http://localhost:4174/`. The new tab shows the dialog `Velkra está abierta en otra pestaña`. `tab-close 0` closes the first; the remaining tab drops the dialog, asks `¿Quién usa el teléfono?` (a session belongs to its tab), and after unlocking records an Expense.
+- **Storage warning.** The `$VELKRA_SESSION` session is an uninstalled site, so Chromium refuses persistent storage: `eval "() => navigator.storage.persisted()"` returns `false`, and the region shows a note starting `Este navegador puede borrar los registros`.
+- **One tab.** `tab-new $VELKRA_APP_URL/`. The new tab shows the dialog `Velkra está abierta en otra pestaña`. `tab-close 0` closes the first; the remaining tab drops the dialog, asks `¿Quién usa el teléfono?` (a session belongs to its tab), and after unlocking records an Expense.
 - **Proof.** Snapshot and screenshot the region before and after syncing, and both Expense lists.
 
 ## Gotchas

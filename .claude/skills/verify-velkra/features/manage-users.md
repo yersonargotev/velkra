@@ -13,7 +13,7 @@ The Administrator's `Usuarios` screen lists every User the Device knows, with th
 ## How to get to it (user POV)
 
 - Tap the `Usuarios` tile on Home in an Administrator's session.
-- Open `http://localhost:4174/usuarios` directly (Sellers land on Home).
+- Open `$VELKRA_APP_URL/usuarios` directly (Sellers land on Home).
 
 ## Driving it with playwright-cli
 
