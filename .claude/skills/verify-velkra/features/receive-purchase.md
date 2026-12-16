@@ -1,6 +1,6 @@
 # Receive a Purchase
 
-The Administrator records a Purchase under `Compras` → `Recibir compra` when goods arrive: its Supplier, each Product received (an existing one by search, or a new one with `Crear «<name>»`), its quantity and unit cost beside `Costo anterior` and the `Precio de referencia`, which she may update, each serialized unit's serial or pending, and the Payable's optional `Fecha límite de pago`. `Confirmar recepción` raises Stock at once and opens the Purchase, with its Payable (`Por pagar`). A Product first created in the Purchase starts with known Stock; one already Uncounted stays Uncounted and is suggested for counting. `Compras` lists every Purchase, newest first. Sellers never see costs: no `Compras` tile, and its screens land on Home. Everything works offline.
+The Administrator records a Purchase under `Compras` → `Recibir compra` when goods arrive: its Supplier, each Product received (an existing one by search, or a new one with `Crear «<name>»`), its quantity and unit cost beside `Costo anterior` and the `Precio de referencia`, which she may update, each serialized unit's serial or pending, and the Payable's optional `Fecha límite de pago`. `Confirmar recepción` raises Stock at once and opens the Purchase, with its Payable (`Por pagar`). A Product first created in the Purchase starts with known Stock; one already Uncounted stays Uncounted and is suggested for counting. `Compras` lists every Purchase, newest first. A Seller receives goods from Home's `Recibir compra` with products and quantities only, never seeing costs: Stock rises the same way and the Purchase stays pending costs, with no Payable, until the Administrator completes it from `Revisión`. Sellers see no `Compras` tile, and `/compras` lands on Home. Everything works offline.
 
 ## Sub-features
 
@@ -13,12 +13,16 @@ The Administrator records a Purchase under `Compras` → `Recibir compra` when g
 - `purchase-stock` on `Productos`, a counted Product reads its Stock plus the quantity received, a new Product the quantity received, and an Uncounted one still `Sin contar`; Home's `Conviene contar` lists it. A Serialized Product's `Seriales en Stock` adds the serials received.
 - `purchase-price` a `Nuevo precio de referencia` sets the Product's Reference Price, listed in its change history; the next Purchase of it shows `Costo anterior $ <this cost>`.
 - `purchase-list` `Compras recibidas` lists each Purchase as the Supplier, `<day and Bogota time> · <n> unidades`, `Vence <date>` or `Sin fecha de pago`, and its total; tapping one opens it.
-- `purchase-seller` a Seller sees no `Compras` tile, and `/compras`, `/compras/nueva`, and `/compras/<id>` land on Home.
+- `purchase-seller` a Seller sees no `Compras` tile, and `/compras` lands on Home. `/compras/<id>` shows any Purchase to a Seller without `Por pagar` or any `Costo unitario`.
+- `purchase-seller-receipt` a Seller's Home tile `Recibir compra` opens the same screen without `Costo unitario de <name>`, `Nuevo precio de referencia de <name>`, `Costo anterior`, the `Serializado` checkbox, or `Fecha límite de pago`; once a line is added it reads `No ves costos: la compra queda pendiente de costos para un Administrador.` and the footer only `<n> unidades`. Without Suppliers it reads `Aún no hay proveedores. Pide a un Administrador que lo cree.` `Confirmar recepción` opens `Compra` with `Compra recibida · Stock actualizado` and `Pendiente de costos: un Administrador la completa desde Revisión.`, with no `Por pagar` and no cost on any line; Stock rises as in `purchase-stock`. `Volver` lands on Home.
+- `purchase-complete-costs` the Administrator opens a pending Purchase from `Revisión` (`Completar costos`, see [Review List](./review-list.md)) or `Compras` (it reads `Pendiente de costos` in place of its total): `Pendiente de costos: complétalos para crear lo que se le debe al proveedor.` and the form `Completar costos` with each line as `<name> × <qty>`, `Costo anterior` · `Precio de referencia`, `Costo unitario de <name>`, `Nuevo precio de referencia de <name>`, the optional `Fecha límite de pago`, and `Por pagar $ <total>`. A blank cost reads `Escribe el costo unitario de cada producto.` `Completar compra` reads `Compra completada · Por pagar $ <total>`, then shows `Por pagar` with `Vence <date>` or `Sin fecha de pago` and `Costos completados por <User> · <Bogota time>`, each line's `Costo unitario`, and `Proveedores` adds the amount to `Por pagar`. Stock does not change again.
 
 ## How to get to it (user POV)
 
 - Tap the `Compras` tile on Home in an Administrator's session, then `Recibir compra`.
-- Open `$VELKRA_APP_URL/compras` or `$VELKRA_APP_URL/compras/nueva` directly (Sellers land on Home).
+- Tap the `Recibir compra` tile on Home in a Seller's session.
+- Open `$VELKRA_APP_URL/compras` (Sellers land on Home) or `$VELKRA_APP_URL/compras/nueva` directly.
+- Tap `Completar costos` on a `Compra pendiente de costos` item in `Revisión`.
 
 ## Driving it with playwright-cli
 
@@ -33,13 +37,17 @@ Preconditions:
 - **Stock.** `Productos`: Nevera `5 en Stock`, Microondas `4 en Stock`, Licuadora `Sin contar`. The Microondas reads `$ 390.000`. Home's `Conteo de Stock` lists `Contar Licuadora Oster` under `Conviene contar`.
 - **Previous cost.** `Compras` → `Recibir compra`, add the Nevera again: `Costo anterior $ 1.100.000`. Go back without confirming.
 - **Persist.** `reload` (offline when proving offline), unlock, open `Compras`: `Compras recibidas` lists `Distribuidora Andina`, `9 unidades`, `Vence 15/01/2027`, `$ 5.290.000`; open it and it shows the same. `Proveedores` reads `Por pagar $ 5.290.000`.
-- **Seller.** Switch to a Seller: no `Compras` tile; `goto $VELKRA_APP_URL/compras/nueva` lands on Home.
-- **Proof.** Snapshot and screenshot the empty screen, each refusal, the filled form before confirming, the Purchase after, `Productos` after, the list after the reload, and the Seller's Home.
+- **Seller.** Create the Seller `Beto` (PIN `2580`) as in [Manage Users](./manage-users.md) and switch to him: no `Compras` tile; `goto $VELKRA_APP_URL/compras` lands on Home.
+- **Seller receipt.** As Beto, tap `Recibir compra`, select `Distribuidora Andina`, add `Nevera Haceb 260 L` with `Cantidad` `2` and `Licuadora Oster`: no cost field, no `Fecha límite de pago`, `No ves costos…`, footer `3 unidades`. `Confirmar recepción`: `Pendiente de costos: un Administrador la completa desde Revisión.`, no `Por pagar`. `Productos`: Nevera `7 en Stock`.
+- **Complete.** Switch to Marta. `Revisión` lists `Compra pendiente de costos` with `Compra · Distribuidora Andina · 3 unidades` and `Beto · <Bogota time>`, no `Marcar revisado`. `Completar costos` opens the Purchase: the Nevera reads `Costo anterior $ 1.100.000`. Click `Completar compra` blank: `Escribe el costo unitario de cada producto.` Fill `1150000` and `95000` and `Fecha límite de pago` `2027-02-01`: `Compra completada · Por pagar $ 2.395.000`, `Vence 01/02/2027`, `Costos completados por Marta`. `Revisión` no longer lists it; `Compras` lists it at `$ 2.395.000`; `Productos` still reads Nevera `7 en Stock`.
+- **Proof.** Snapshot and screenshot the empty screen, each refusal, the filled form before confirming, the Purchase after, `Productos` after, the list after the reload, the Seller's Home, the Seller's receipt before and after confirming, the Review List item, and the Purchase before and after completing its costs.
 
 ## Gotchas
 
-- Only the Administrator records Purchases so far; a Seller's receipt without costs, pending costs, is #43. Supplier Payments, Advances, and the Payables view are #45; returns and voids #46.
+- A Seller's receipt never carries costs; the Administrator's `Recibir compra` always asks for them, so only a Seller's Purchase is pending costs. Completing costs fills Sale Lines' unknown Product Cost once Product Cost exists (#44). Supplier Payments, Advances, and the Payables view are #45; returns and voids #46.
+- A pending Purchase's Payable appears only once its costs are completed, with the Purchase's receipt date and the due date set on completion.
+- Two Administrators completing the same Purchase offline: the first completion in Device time stands.
 - A Product appears once per Purchase: a search hides those already added.
 - A new Product is created only when the Purchase is confirmed, with just its name (and `Serializado` when checked); edit it afterwards under `Productos`.
 - "Known Stock from a Purchase" holds only for a Product created in it: an existing Product that was never counted stays `Sin contar` however many arrive.
-- `apps/web/e2e/purchases.e2e.ts` drives `purchase-lines`, `purchase-confirm`, `purchase-stock`, and `purchase-seller` on every CI build.
+- `apps/web/e2e/purchases.e2e.ts` drives `purchase-lines`, `purchase-confirm`, `purchase-stock`, `purchase-seller`, `purchase-seller-receipt`, and `purchase-complete-costs` on every CI build.

@@ -84,6 +84,12 @@ function HomeComponent() {
           <Icon name="lock" size={22} />
           Cierre
         </Link>
+        {isAdministrator ? null : (
+          <Link to="/compras/nueva" className={tile}>
+            <Icon name="inflow" size={22} />
+            Recibir compra
+          </Link>
+        )}
         {isAdministrator ? (
           <>
             <Link to="/nuevo-telefono" className={tile}>
