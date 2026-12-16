@@ -7,6 +7,7 @@ import { SyncStatus } from "../features/access/device-status";
 import { RoleLabel } from "../features/access/unlock-session";
 import { CashMovementList } from "../features/cash/cash-movement-list";
 import { CloseReminder } from "../features/daily-close/close-reminder";
+import { OpeningStateCard } from "../features/opening-state/record-opening-state";
 import { PendingReviews } from "../features/oversight/review-list";
 import { CountingProgress } from "../features/stock/counting-progress";
 
@@ -50,6 +51,9 @@ function HomeComponent() {
         <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
           {notice}
         </output>
+      ) : null}
+      {isAdministrator ? (
+        <OpeningStateCard onOpen={() => void navigate({ to: "/arranque" })} />
       ) : null}
       <CloseReminder link />
       <Link

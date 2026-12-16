@@ -16,7 +16,7 @@ import {
 import { listCustomers } from "../customers";
 import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { listPurchases } from "../purchasing";
+import { listOpeningCosts, listPurchases } from "../purchasing";
 import { nextReceiptSeq, SALE_RECORDED } from "../receipts";
 import { discountAuthorization } from "./discount-limit";
 import {
@@ -382,13 +382,14 @@ export async function recordLayawaySale(
 
 /**
  * Fixes the Product Cost of a new Sale's lines, one line after another, from
- * the Purchases and Sales this Device knows; `completed` reads the costs of
- * Purchases completed since.
+ * the Purchases, the Opening State's unit costs, and the Sales this Device
+ * knows; `completed` reads the costs of Purchases completed since.
  */
 async function productCosts(ports: Pick<Ports, "events">) {
-  const [purchases, sales] = await Promise.all([
+  const [purchases, sales, openingCosts] = await Promise.all([
     listPurchases(ports),
     ports.events.ofType(SALE_RECORDED),
+    listOpeningCosts(ports),
   ]);
   return {
     costLine: lineCoster(
@@ -398,6 +399,7 @@ async function productCosts(ports: Pick<Ports, "events">) {
         id: event.id,
         lines: saleRecorded(event).lines,
       })),
+      openingCosts,
     ),
     completed: purchaseCosts(purchases),
   };

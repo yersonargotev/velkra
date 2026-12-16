@@ -6,7 +6,7 @@
  * replace a line at Reference Price, and a Layaway paid in full converts into
  * a Sale. Active, Expired, Paid in full, and Completed are derived. So far:
  * opening, renewing, changing, and converting a Layaway, recording
- * Installments, and listing Layaways.
+ * Installments, listing Layaways, and those the Opening State brings.
  */
 export {
   changeLayawayProduct,
@@ -29,6 +29,8 @@ export {
   layawayState,
   layawayTotal,
   listLayaways,
+  OPENING_LAYAWAY_RECORDED,
+  type OpeningLayawayRecorded,
   openLayaway,
   type OpenLayawayError,
   type OpenLayawayInput,

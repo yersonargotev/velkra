@@ -96,7 +96,7 @@ export function RecordSupplierPayment({
   const open = payablesOverview(payables, [], now).payables.filter(
     (p) => p.supplierId === supplierId,
   );
-  const payable = open.find((p) => p.purchaseId === toward);
+  const payable = open.find((p) => p.id === toward);
   const typed = Number(amount || 0);
   const excess = payable ? Math.max(0, typed - payable.balance) : 0;
   const methods = [{ id: CASH, name: "Efectivo" }, ...accounts];
@@ -183,17 +183,19 @@ export function RecordSupplierPayment({
             <div className="flex flex-col gap-1.5">
               {open.map((candidate) => (
                 <button
-                  key={candidate.purchaseId}
+                  key={candidate.id}
                   type="button"
-                  aria-pressed={toward === candidate.purchaseId}
+                  aria-pressed={toward === candidate.id}
                   className={choice}
                   onClick={() => {
-                    setToward(candidate.purchaseId);
+                    setToward(candidate.id);
                     clearError();
                   }}
                 >
                   <strong className="text-sm">
-                    Compra del {formatBogotaDateTime(candidate.recordedAt)}
+                    {candidate.purchaseId === null
+                      ? "Saldo inicial del arranque"
+                      : `Compra del ${formatBogotaDateTime(candidate.recordedAt)}`}
                   </strong>
                   <span className="text-xs text-quiet">
                     Saldo {formatPesos(candidate.balance)}

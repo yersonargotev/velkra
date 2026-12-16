@@ -5,7 +5,9 @@
  * hold ends, a Renewal sets a new hold date and possibly new prices; at any
  * time, a Product Change replaces a line at the new product's Reference
  * Price. Once paid in full, it converts into a Sale its Installments paid.
- * Its state is derived from its records and hold date, never stored.
+ * Its state is derived from its records and hold date, never stored. The
+ * Opening State brings the Layaways active when the Store started, with
+ * their hold dates and what was paid on them before.
  */
 import { accountsById, isRecord } from "../cash";
 import { listProducts } from "../catalog";
@@ -33,6 +35,7 @@ import {
 export const LAYAWAY_OPENED = "LayawayOpened";
 export const LAYAWAY_RENEWED = "LayawayRenewed";
 export const LAYAWAY_PRODUCT_CHANGED = "LayawayProductChanged";
+export const OPENING_LAYAWAY_RECORDED = "OpeningLayawayRecorded";
 export { INSTALLMENT_RECORDED };
 
 /** How long a Layaway holds its prices, in calendar months. */
@@ -136,6 +139,12 @@ export type Layaway = {
   pendingRefund: Pesos;
   /** The Sale it was converted into, which completed it; null until then. */
   saleId: string | null;
+  /**
+   * What was paid on it before the Store used Velkra, for a Layaway the
+   * Opening State brought: it has no Installment Receipt, and no Daily Close
+   * counts it. Null for a Layaway opened in Velkra.
+   */
+  openingPaid: Pesos | null;
   openedAt: Date;
   openedBy: string;
   deviceId: string;
@@ -218,6 +227,12 @@ type LayawayOpened = {
   lines: LayawayLine[];
   holdUntil: string;
 };
+
+/**
+ * A Layaway active when the Store started, as the Opening State records it:
+ * its hold date as agreed then, and what was paid on it before.
+ */
+export type OpeningLayawayRecorded = LayawayOpened & { paid: Pesos };
 type LayawayRenewed = {
   layawayId: string;
   lines: LayawayLine[];
@@ -590,9 +605,10 @@ async function stored(ports: Pick<Ports, "events">, layawayId: string) {
 export async function listLayaways(
   ports: Pick<Ports, "events">,
 ): Promise<Layaway[]> {
-  const [opened, recorded, renewed, changed, sales, accounts] =
+  const [opened, brought, recorded, renewed, changed, sales, accounts] =
     await Promise.all([
       ports.events.ofType(LAYAWAY_OPENED),
+      ports.events.ofType(OPENING_LAYAWAY_RECORDED),
       ports.events.ofType(INSTALLMENT_RECORDED),
       ports.events.ofType(LAYAWAY_RENEWED),
       ports.events.ofType(LAYAWAY_PRODUCT_CHANGED),
@@ -600,7 +616,7 @@ export async function listLayaways(
       accountsById(ports),
     ]);
   const layaways = new Map(
-    opened.map((event) => [event.id, newLayaway(event)]),
+    [...opened, ...brought].map((event) => [event.id, newLayaway(event)]),
   );
   // Devices share no other clock; records made offline elsewhere fall into
   // place by when they were made.
@@ -710,24 +726,28 @@ function settle(layaway: Layaway) {
 
 function newLayaway(event: BusinessEvent): Layaway {
   const { customerId, lines, holdUntil } = layawayOpened(event);
-  const total = pesos(layawayTotal(lines));
-  return {
+  const openingPaid =
+    event.type === OPENING_LAYAWAY_RECORDED ? openingPaidOf(event) : null;
+  const layaway: Layaway = {
     id: event.id,
     customerId,
     lines,
-    total,
+    total: pesos(0),
     holdUntil,
     installments: [],
     changes: [],
-    paid: pesos(0),
-    balance: total,
+    paid: openingPaid ?? pesos(0),
+    balance: pesos(0),
     pendingRefund: pesos(0),
     saleId: null,
+    openingPaid,
     openedAt: event.deviceTime,
     openedBy: event.userId,
     deviceId: event.deviceId,
     authorization: event.authorization,
   };
+  settle(layaway);
+  return layaway;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -769,6 +789,15 @@ function layawayOpened(event: BusinessEvent): LayawayOpened {
       holdUntil: payload.holdUntil,
     };
   throw new Error(`Business Event ${event.id} is not a valid Layaway.`);
+}
+
+function openingPaidOf(event: BusinessEvent): Pesos {
+  const { payload } = event;
+  if (isRecord(payload) && isPesos(payload.paid) && payload.paid >= 0)
+    return payload.paid;
+  throw new Error(
+    `Business Event ${event.id} is not a valid Opening State Layaway.`,
+  );
 }
 
 function layawayRenewed(event: BusinessEvent): LayawayRenewed {
