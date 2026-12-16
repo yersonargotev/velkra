@@ -11,6 +11,7 @@ import {
   enroll,
   expenseList,
   recordExpense,
+  syncRegion,
   unlockAs,
 } from "./support";
 
@@ -57,6 +58,10 @@ test("Expenses above the threshold and a Seller's void are flagged; marking revi
     amount: "450000",
     category: "Servicios",
     description: `Nevera ${run}`,
+  });
+  // A record waits while the Device takes in a sync from the busy shared Store.
+  await expect(syncRegion(page)).toContainText("Sincronizado", {
+    timeout: 20_000,
   });
   await recordExpense(page, {
     amount: "5000",
