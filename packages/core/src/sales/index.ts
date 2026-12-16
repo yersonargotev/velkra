@@ -6,8 +6,8 @@
  * authorized in person. So far: recording a Sale, adding its Fiscal Document
  * Reference, listing Sales, finding a sold unit by its serial, the Discount
  * Limit, handing over its Pending Deliveries, recording the Sale a Layaway
- * paid in full becomes, and each Sale Line's Product Cost and Estimated
- * Margin.
+ * paid in full becomes, each Sale Line's Product Cost and Estimated Margin,
+ * reversing Sales, and paying the Refunds they owe.
  */
 export {
   DELIVERY_RECORDED,
@@ -38,6 +38,19 @@ export {
   type StoredPayment,
 } from "./payments";
 export {
+  appendRefundPayment,
+  listRefundPayments,
+  REFUND_PAID,
+  type RefundPayment,
+} from "./refunds";
+export {
+  payRefund,
+  type PayRefundError,
+  reverseSale,
+  type ReverseSaleError,
+  type ReverseSaleInput,
+} from "./reversals";
+export {
   addFiscalDocumentReference,
   type AddFiscalDocumentReferenceError,
   type AddFiscalDocumentReferenceResult,
@@ -52,14 +65,22 @@ export {
   recordSale,
   type RecordSaleError,
   type RecordSaleResult,
+  refundPending,
+  type ReversedLine,
+  reversedLines,
+  reversedUnits,
   type Sale,
   SALE_RECORDED,
+  SALE_REVERSED,
   type SaleInput,
   type SaleLine,
   type SaleLineInput,
+  type SaleReversal,
   saleTotal,
   type SerialSoldTwice,
   serialsSoldTwice,
   type SoldSerial,
   soldUnits,
+  standingLines,
+  wholeSaleReversed,
 } from "./sales";

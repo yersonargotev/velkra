@@ -6,7 +6,7 @@
  */
 import { isRecord } from "../cash";
 import type { Actor, BusinessEvent, Ports } from "../events";
-import { listSales } from "./sales";
+import { listSales, reversedLines } from "./sales";
 
 export const DELIVERY_RECORDED = "DeliveryRecorded";
 
@@ -65,7 +65,8 @@ export async function recordDelivery(
 
 /**
  * Every Pending Delivery, delivered or not, by age: the oldest Sale first.
- * None expires.
+ * None expires, but a Sale Reversal of a line not yet delivered settles it:
+ * nothing is left to hand over.
  */
 export async function listPendingDeliveries(
   ports: Pick<Ports, "events">,
@@ -84,9 +85,12 @@ export async function listPendingDeliveries(
       delivered.set(key, { by: event.userId, at: event.deviceTime });
   }
   return sales
-    .flatMap((sale) =>
-      sale.lines.flatMap((saleLine, line): PendingDelivery[] =>
-        saleLine.pendingDelivery
+    .flatMap((sale) => {
+      const undone = reversedLines(sale);
+      return sale.lines.flatMap((saleLine, line): PendingDelivery[] => {
+        const handed =
+          delivered.get(deliveryKey({ saleId: sale.id, line })) ?? null;
+        return saleLine.pendingDelivery && (handed || !undone.has(line))
           ? [
               {
                 saleId: sale.id,
@@ -98,13 +102,12 @@ export async function listPendingDeliveries(
                 receiptSeq: sale.receiptSeq,
                 deviceId: sale.deviceId,
                 soldAt: sale.recordedAt,
-                delivered:
-                  delivered.get(deliveryKey({ saleId: sale.id, line })) ?? null,
+                delivered: handed,
               },
             ]
-          : [],
-      ),
-    )
+          : [];
+      });
+    })
     .toSorted((a, b) => a.soldAt.getTime() - b.soldAt.getTime());
 }
 

@@ -1,6 +1,6 @@
 # Sale
 
-A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Productos vendidos` with each line's quantity, agreed and Reference Price, line total, and the serial of each serialized unit (`Serial <serial>`), `Pago` with each payment method and the `Total`, `Vendida por <name> · <Bogota time>`, and its [Sales Receipt](./sales-receipt.md), the region `Recibo de venta <number>`, with each unit's `Serial <serial>`, to print or share again. The header reads `Recibo <number> · <Bogota time>`. The Administrator also sees each line's Product Cost and Estimated Margin, fixed when the Sale was made; a Seller never does. It opens from a sold serial in the search on `Productos`, from a `Serial vendido dos veces` item in `Revisión`, and from the Administrator's `Ver costo y margen` right after a Sale. Everything works offline.
+A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Productos vendidos` with each line's quantity, agreed and Reference Price, line total, and the serial of each serialized unit (`Serial <serial>`), `Pago` with each payment method and the `Total`, `Vendida por <name> · <Bogota time>`, and its [Sales Receipt](./sales-receipt.md), the region `Recibo de venta <number>`, with each unit's `Serial <serial>`, to print or share again. The header reads `Recibo <number> · <Bogota time>`. The Administrator also sees each line's Product Cost and Estimated Margin, fixed when the Sale was made; a Seller never does. It opens from the Administrator's `Ventas`, a sold serial in the search on `Productos`, a `Serial vendido dos veces` or `Reembolso pendiente` item in `Revisión`, and the Administrator's `Ver costo y margen` right after a Sale. Its Sale Reversals and their Refunds show beside it, and the Administrator reverses it from here, as in [Reverse Sales and pay Refunds](./reverse-sale.md). Everything works offline.
 
 ## Sub-features
 
@@ -10,10 +10,12 @@ A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Pr
 - `sale-detail-receipt` `Recibo de venta` shows the region `Recibo de venta <number>` with `Imprimir` and `PDF`, as in [Sales Receipt](./sales-receipt.md), each serialized unit's `Serial <serial>` under its line.
 - `sale-detail-payment` `Pago` lists `Efectivo` and each Transfer Account with its amount, then `Total`. A Sale converted from a Layaway lists `Abonos del separado` with its total instead, as its Sales Receipt does; it opens from the Layaway's `Ver venta`, as in [Layaways](./layaways.md).
 - `sale-detail-missing` an unknown id reads `Esa venta no existe en este teléfono.`
+- `sale-detail-reversals` a reversed Sale reads `Venta reversada` or `Venta reversada en parte`, each reversed line `Reversada · Volvió al Stock` or `Reversada · No volvió al Stock`, and `Reversiones` lists each with its reason and Refund; the Administrator's footer shows `Reversar venta` until every line is reversed. Driven in [Reverse Sales and pay Refunds](./reverse-sale.md).
 
 ## How to get to it (user POV)
 
 - On `Productos`, type three or more characters of a sold serial and tap its `Seriales vendidos` item.
+- As the Administrator, tap `Ventas` on Home and a Sale.
 - As the Administrator, tap `Ver esta venta` on a `Serial vendido dos veces` item in `Revisión`.
 - As the Administrator, tap `Ver costo y margen` on `Venta confirmada` right after a Sale (see [Record a Sale](./record-sale.md)): it replaces the finished Sale, so `Volver` returns Home.
 - Open `$VELKRA_APP_URL/ventas/<sale id>` directly.

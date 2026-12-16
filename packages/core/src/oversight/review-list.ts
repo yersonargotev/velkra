@@ -7,9 +7,16 @@ import { type Expense, listExpenses, type Named } from "../cash";
 import { listProducts, type Product } from "../catalog";
 import { listDailyCloses } from "../daily-close";
 import type { Actor, BusinessEvent, Ports } from "../events";
+import { type Layaway, listLayaways } from "../layaways";
 import { isPesos, type Pesos } from "../money";
 import { listPurchases, type Purchase } from "../purchasing";
-import { listSales, type Sale, serialsSoldTwice } from "../sales";
+import {
+  listRefundPayments,
+  listSales,
+  refundPending,
+  type Sale,
+  serialsSoldTwice,
+} from "../sales";
 import {
   listStock,
   listStockCounts,
@@ -45,6 +52,16 @@ export type ReviewFlag =
       discrepancies: { method: "cash" | Named; amount: number }[];
       explanation: string;
     }
+  /**
+   * Money owed back to a Customer, by a Sale Reversal or a Layaway paid
+   * beyond its total, until the Administrator records the Refund paid.
+   */
+  | { reason: "RefundPending"; amount: Pesos }
+  /**
+   * A Sale Reversal's Refund paid again, as two Devices offline can: the
+   * money left the Register twice.
+   */
+  | { reason: "RefundPaidTwice"; amount: Pesos }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -74,8 +91,10 @@ export type ReviewItem = {
   product: Product | null;
   /** The Stock Count the record is; null for any other record. */
   stockCount: StockCount | null;
-  /** The Sale the record is; null for any other record. */
+  /** The Sale the record is or reverses; null for any other record. */
   sale: Sale | null;
+  /** The Layaway the record is; null for any other record. */
+  layaway: Layaway | null;
   /** The Purchase the record is; null for any other record. */
   purchase: Purchase | null;
   /** Who marked the item reviewed, and when; null while it awaits her. */
@@ -99,7 +118,9 @@ export type MarkReviewedError =
   /** Negative Stock leaves the list once a count or an adjustment raises it. */
   | { kind: "CountOrAdjustStockInstead" }
   /** A Purchase pending costs leaves the list once she completes its costs. */
-  | { kind: "CompleteCostsInstead" };
+  | { kind: "CompleteCostsInstead" }
+  /** A pending Refund leaves the list once she records it paid. */
+  | { kind: "PayRefundInstead" };
 
 type ExpenseThresholdSet = { amount: Pesos };
 type ReviewItemReviewed = { itemId: string };
@@ -151,6 +172,8 @@ export async function expenseThreshold({
  *   discards them;
  * - a Product with negative Stock, until a count or an adjustment raises it;
  * - a Sale of a serial an earlier Sale sold;
+ * - a Refund a Sale Reversal or a Layaway owes, until it is paid, and a Sale
+ *   Reversal's Refund paid twice;
  * - a Daily Close with any Cash Discrepancy;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
@@ -167,7 +190,9 @@ export async function reviewList({
     stock,
     counts,
     sales,
+    refunds,
     purchases,
+    layaways,
     closes,
     limits,
     reviews,
@@ -180,7 +205,9 @@ export async function reviewList({
     listStock({ events }),
     listStockCounts({ events }),
     listSales({ events }),
+    listRefundPayments({ events }),
     listPurchases({ events }),
+    listLayaways({ events }),
     listDailyCloses({ events }),
     thresholds(events),
     events.ofType(REVIEW_ITEM_REVIEWED),
@@ -196,7 +223,13 @@ export async function reviewList({
   }
   // A Product's id is the id of the event that created it.
   const productOf = new Map(products.map((product) => [product.id, product]));
-  const saleOf = new Map(sales.map((sale) => [sale.id, sale]));
+  // The Sale each record is or reverses.
+  const saleOf = new Map<string, Sale>();
+  for (const sale of sales) {
+    saleOf.set(sale.id, sale);
+    for (const reversal of sale.reversals) saleOf.set(reversal.id, sale);
+  }
+  const layawayOf = new Map(layaways.map((layaway) => [layaway.id, layaway]));
   const purchaseOf = new Map(
     purchases.map((purchase) => [purchase.id, purchase]),
   );
@@ -239,6 +272,7 @@ export async function reviewList({
       product: about.product ?? productOf.get(eventId) ?? null,
       stockCount: about.stockCount ?? null,
       sale: saleOf.get(eventId) ?? null,
+      layaway: layawayOf.get(eventId) ?? null,
       purchase: purchaseOf.get(eventId) ?? null,
       reviewed: reviewed.get(id) ?? null,
     });
@@ -284,6 +318,30 @@ export async function reviewList({
         { product },
       );
   }
+  for (const sale of sales)
+    for (const reversal of sale.reversals)
+      if (refundPending(reversal))
+        flag(reversal.id, { reason: "RefundPending", amount: reversal.refund });
+  // The first payment of a Sale Reversal's Refund paid it; any other paid it again.
+  const reversalOf = new Map(
+    sales.flatMap((sale) =>
+      sale.reversals.map(
+        (reversal) => [reversal.id, { sale, reversal }] as const,
+      ),
+    ),
+  );
+  for (const refund of refunds) {
+    const owed = reversalOf.get(refund.owedBy);
+    if (!owed || owed.reversal.refundPaid?.id === refund.id) continue;
+    saleOf.set(refund.id, owed.sale);
+    flag(refund.id, { reason: "RefundPaidTwice", amount: refund.amount });
+  }
+  for (const layaway of layaways)
+    if (layaway.pendingRefund > 0)
+      flag(layaway.id, {
+        reason: "RefundPending",
+        amount: layaway.pendingRefund,
+      });
   for (const close of closes) {
     const discrepancies = close.counts
       .filter(({ discrepancy }) => discrepancy !== 0)
@@ -335,6 +393,8 @@ export async function markReviewed(
     return { ok: false, error: { kind: "CountOrAdjustStockInstead" } };
   if (item.flag.reason === "PurchasePendingCosts")
     return { ok: false, error: { kind: "CompleteCostsInstead" } };
+  if (item.flag.reason === "RefundPending")
+    return { ok: false, error: { kind: "PayRefundInstead" } };
 
   const payload: ReviewItemReviewed = { itemId: item.id };
   await ports.events.append({

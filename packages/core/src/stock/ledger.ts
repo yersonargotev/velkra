@@ -6,9 +6,10 @@
  * was noted. A Sale takes known Stock down, below zero too, a Purchase raises
  * it, and a Supplier Return or a void takes its units back out; all leave an Uncounted
  * Product unknown, but a Product first created in a Purchase starts with the
- * Stock received. A Serialized Product's units in Stock keep their serials,
- * as the count that set its Stock recorded them, plus the serials received
- * and less the serials sold since.
+ * Stock received. A Sale Reversal returns a line's units to Stock, as a
+ * movement, only when they came back sellable. A Serialized Product's units
+ * in Stock keep their serials, as the count that set its Stock recorded them,
+ * plus the serials received or returned and less the serials sold since.
  */
 import { isStoredSerials, listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
@@ -21,7 +22,12 @@ import {
   SUPPLIER_RETURN_RECORDED,
   type UnitsOut,
 } from "../purchasing";
-import { SALE_RECORDED, soldUnits } from "../sales";
+import {
+  reversedUnits,
+  SALE_RECORDED,
+  SALE_REVERSED,
+  soldUnits,
+} from "../sales";
 
 export const STOCK_COUNT_RECORDED = "StockCountRecorded";
 export const STOCK_COUNT_CONFIRMED = "StockCountConfirmed";
@@ -114,7 +120,7 @@ export type LedgerSource = {
   /** The Products whose units are identified by their serials. */
   serializedIds: Set<string>;
   counts: BusinessEvent[];
-  /** Confirmations, discards, adjustments, Sales, Purchases, Supplier Returns, and voids, oldest first in Device time. */
+  /** Confirmations, discards, adjustments, Sales, Sale Reversals, Purchases, Supplier Returns, and voids, oldest first in Device time. */
   timeline: BusinessEvent[];
   /** What each Supplier Return and standing void took out, by its event's id. */
   removed: ReadonlyMap<string, UnitsOut[]>;
@@ -130,6 +136,7 @@ export async function readLedgerSource({
     discarded,
     adjusted,
     sold,
+    reversed,
     received,
     returned,
     voided,
@@ -141,6 +148,7 @@ export async function readLedgerSource({
     events.ofType(STOCK_COUNT_LINE_DISCARDED),
     events.ofType(STOCK_ADJUSTED),
     events.ofType(SALE_RECORDED),
+    events.ofType(SALE_REVERSED),
     events.ofType(PURCHASE_RECORDED),
     events.ofType(SUPPLIER_RETURN_RECORDED),
     events.ofType(PURCHASE_VOIDED),
@@ -159,6 +167,7 @@ export async function readLedgerSource({
       ...discarded,
       ...adjusted,
       ...sold,
+      ...reversed,
       ...received,
       ...returned,
       ...voided,
@@ -186,6 +195,8 @@ export function fold(source: LedgerSource, until?: Date) {
     ]),
   );
   const counts = new Map<string, StockCount>();
+  // Sale Lines already reversed: two Devices offline may reverse one twice.
+  const reversedLines = new Set<string>();
   for (const event of source.counts)
     if (!until || event.deviceTime <= until)
       counts.set(event.id, newCount(event));
@@ -217,7 +228,25 @@ export function fold(source: LedgerSource, until?: Date) {
   for (const event of source.timeline) {
     if (until && event.deviceTime > until) break;
     if (event.type === SALE_RECORDED) takeOut(event, soldUnits(event));
-    else if (
+    else if (event.type === SALE_REVERSED) {
+      // A movement back in, for the units that came back sellable.
+      for (const unit of reversedUnits(event)) {
+        const key = `${unit.saleId}:${unit.line}`;
+        const product = stock.get(unit.productId);
+        if (reversedLines.has(key) || !product) continue;
+        reversedLines.add(key);
+        if (!unit.restock) continue;
+        product.movements.push({
+          at: event.deviceTime,
+          delta: unit.quantity,
+          serials: unit.serials,
+        });
+        for (const serial of unit.serials) product.serials.add(serial);
+        if (product.quantity === null)
+          product.movedWhileUncounted += unit.quantity;
+        else setQuantity(product, product.quantity + unit.quantity, event);
+      }
+    } else if (
       event.type === SUPPLIER_RETURN_RECORDED ||
       event.type === PURCHASE_VOIDED
     )

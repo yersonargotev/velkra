@@ -5,7 +5,8 @@
  * changes through confirmed counts, reasoned Stock Adjustments, Sales, which
  * take known Stock down, below zero too, and never refuse a Sale, and
  * Purchases, which raise it; a Product first created in a Purchase starts
- * with the Stock received.
+ * with the Stock received. A Sale Reversal returns units to Stock only when
+ * they came back sellable.
  * A Serialized Product's units carry their serials, which may stay pending
  * until a unit is sold.
  */

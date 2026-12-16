@@ -31,6 +31,7 @@ Preconditions: the baseline from [README.md](./README.md), enrolled with prefix 
 
 ## Gotchas
 
+- A Sale Reversal of a line not yet delivered takes it off `Entregas`: nothing is left to hand over. A line already delivered stays listed with who delivered it. See [Reverse Sales and pay Refunds](./reverse-sale.md).
 - A Pending Delivery is a whole Sale Line: its units are delivered together.
 - Ages count Bogota dates, so a Sale at 11 p.m. Bogota is `Vendido ayer` a few hours later. None expires; an old one only shows a larger age.
 - A Serialized Product's line needs each unit's serial before the Sale confirms (see [Record a Sale](./record-sale.md)); that specific unit leaves Stock at Sale time, and its `Por entregar` item reads `Serial <serial>`.
