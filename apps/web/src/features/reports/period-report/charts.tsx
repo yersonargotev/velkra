@@ -10,17 +10,22 @@ import { formatPesos } from "@velkra/ui/lib/format";
 /** One bar: what it names and its amount in pesos; null draws none. */
 export type Bar = { label: string; value: number | null };
 
-const compact = new Intl.NumberFormat("es-CO", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 
-/** The axis of amounts, as in "1,5 M". */
+/** An amount on an axis, as in "1,5 M" or "500 mil". */
+function axisPesos(value: number) {
+  const size = Math.abs(value);
+  if (size >= 1_000_000) return `${decimal.format(value / 1_000_000)} M`;
+  if (size >= 1_000) return `${decimal.format(value / 1_000)} mil`;
+  return decimal.format(value);
+}
+
+/** The axis of amounts. */
 const pesosAxis = {
   scale: scaleLinear,
   nice: true,
   grid: true,
-  axis: { ticks: { format: (value: number) => compact.format(value) } },
+  axis: { ticks: { format: axisPesos } },
 };
 
 /** A bar's tooltip, as in "15 dic: $ 85.000". */

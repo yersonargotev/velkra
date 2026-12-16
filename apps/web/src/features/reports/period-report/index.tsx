@@ -135,14 +135,19 @@ function soldColumns(nameHeader: string, unnamed: string) {
     }),
     soldColumn.accessor("margin", {
       header: "Margen",
-      cell: (c) => (
-        <>
-          {marginAmount(c.getValue())}
-          <span className="block text-xs text-quiet">
-            {marginPercent(c.getValue())}
-          </span>
-        </>
-      ),
+      cell: (c) => {
+        const figure = c.getValue();
+        return figure ? (
+          <>
+            {formatPesos(figure.amount)}
+            <span className="block text-xs text-quiet">
+              {formatPercent(figure.percent)}
+            </span>
+          </>
+        ) : (
+          "—"
+        );
+      },
     }),
   ]);
 }
@@ -241,7 +246,7 @@ export function Reports({ onBack }: { onBack: () => void }) {
 
       <div className="flex flex-1 flex-col gap-6 px-4 pt-1 pb-8">
         <fieldset
-          aria-label="Periodo"
+          aria-label="Fechas del reporte"
           className="grid grid-cols-2 gap-x-2.5 gap-y-3"
         >
           <label className="col-span-2 block">
