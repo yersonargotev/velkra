@@ -1,10 +1,18 @@
 /**
  * Sales: Sale Lines at agreed unit prices beside each Reference Price, paid
  * exactly with cash and any Transfer Accounts, each unit of a Serialized
- * Product with its serial, and each Sale with a Sales Receipt numbered in its
- * Device's own sequence. So far: recording a Sale, adding its Fiscal Document
- * Reference, listing Sales, and finding a sold unit by its serial.
+ * Product with its serial, each Sale with a Sales Receipt numbered in its
+ * Device's own sequence, and a Seller's Discounts beyond the Discount Limit
+ * authorized in person. So far: recording a Sale, adding its Fiscal Document
+ * Reference, listing Sales, finding a sold unit by its serial, and the
+ * Discount Limit.
  */
+export {
+  beyondDiscountLimit,
+  discountLimit,
+  setDiscountLimit,
+  type SetDiscountLimitError,
+} from "./discount-limit";
 export {
   addFiscalDocumentReference,
   type AddFiscalDocumentReferenceError,

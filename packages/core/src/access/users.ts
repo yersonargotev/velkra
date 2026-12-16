@@ -2,7 +2,13 @@
  * Users, their roles, and their personal PINs, recorded as Business Events so
  * they sync to every Device (ADR 0002), and the sessions they unlock offline.
  */
-import type { Actor, BusinessEvent, Ports, Role } from "../events";
+import type {
+  Actor,
+  Authorization,
+  BusinessEvent,
+  Ports,
+  Role,
+} from "../events";
 import { hashPin, isPin, isPinHash, type PinHash, pinMatches } from "./pin";
 
 const USER_CREATED = "UserCreated";
@@ -239,6 +245,41 @@ export async function unlockSession(
       actor: { userId: user.id, role: user.role, deviceId },
       name: user.name,
     },
+  };
+}
+
+export type AuthorizeError =
+  { kind: "ReasonMissing" } | { kind: "PinIncorrect" };
+
+/**
+ * An Administrator approves one restricted action in person, inside another
+ * User's session: her PIN is checked offline against the hashes this Device
+ * last synced, so a new Administrator or a changed PIN counts only once the
+ * Device has synced it. Nothing is recorded until the action is.
+ */
+export async function authorize(
+  ports: Pick<Ports, "events">,
+  input: { pin: string; reason: string },
+): Promise<
+  | { ok: true; authorization: Authorization; administrator: User }
+  | { ok: false; error: AuthorizeError }
+> {
+  const reason = input.reason.trim();
+  if (!reason) return { ok: false, error: { kind: "ReasonMissing" } };
+  const administrators = [...(await knownUsers(ports)).values()]
+    .filter((user) => user.role === "administrator")
+    .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
+  // Checked together: each check is deliberately slow.
+  const matches = await Promise.all(
+    administrators.map((user) => pinMatches(input.pin, user.pin)),
+  );
+  const administrator = administrators.find((_, i) => matches[i]);
+  if (!administrator) return { ok: false, error: { kind: "PinIncorrect" } };
+  const { id, name, role } = administrator;
+  return {
+    ok: true,
+    authorization: { authorizedBy: id, reason },
+    administrator: { id, name, role },
   };
 }
 

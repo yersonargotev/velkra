@@ -8,7 +8,7 @@ The Administrator's `Actividad` screen lists every Business Event the Device hol
 - `activity-row` shows, for each record, its kind (`Gasto registrado`, `Usuario creado`, `Cliente registrado`…), `<User> · Teléfono <prefix>`, `Registrado: <Bogota day and time>`, and `Sincronizado: <Bogota day and time>` or `Sincronización sin confirmar`.
 - `activity-arrival` turns `Sincronización sin confirmar` into `Sincronizado: <time>` once the Device syncs with a Store that stamps arrivals.
 - `activity-filter` narrows the list by `Persona`, `Tipo`, and `Fecha`, together, offline too; `Quitar filtros` shows everything again.
-- `activity-corrections` shows `Corrige: <corrected record's kind>, <its time> · Motivo: <reason>` and `Autorizó: <Administrator> · Motivo: <reason>`. A voided Cash Movement ([Void a Cash Movement](./void-cash-movement.md)) shows as `Movimiento de caja anulado` correcting `Movimiento de caja registrado`. A discarded count line ([Review List](./review-list.md)) shows as `Ajuste de conteo descartado` correcting `Conteo de Stock registrado`, with its reason; counts and adjustments read `Conteo de Stock registrado`, `Conteo de Stock confirmado`, and `Stock ajustado`.
+- `activity-corrections` shows `Corrige: <corrected record's kind>, <its time> · Motivo: <reason>` and `Autorizó: <Administrator> · Motivo: <reason>`. A Seller's Sale beyond the Discount Limit ([Record a Sale](./record-sale.md)) shows as `Venta registrada` by the Seller with `Autorizó: <Administrator> · Motivo: <reason>`, and filtering by that Administrator under `Persona` keeps it. Setting the Discount Limit reads `Tope de descuento fijado`. A voided Cash Movement ([Void a Cash Movement](./void-cash-movement.md)) shows as `Movimiento de caja anulado` correcting `Movimiento de caja registrado`. A discarded count line ([Review List](./review-list.md)) shows as `Ajuste de conteo descartado` correcting `Conteo de Stock registrado`, with its reason; counts and adjustments read `Conteo de Stock registrado`, `Conteo de Stock confirmado`, and `Stock ajustado`.
 - `activity-seller` hides the tile from Sellers and sends `/actividad` to Home.
 
 ## How to get to it (user POV)
@@ -32,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- No screen records a correction or an Authorization yet, so `activity-corrections` is not reachable in the browser; `packages/db/test/oversight.test.ts` proves it. Once a screen records one, drive it here.
+- A Seller's Sale beyond the Discount Limit is the screen that records an Authorization: drive it as in [Record a Sale](./record-sale.md), then check its row here. `packages/db/test/oversight.test.ts` and `packages/db/test/sales.test.ts` prove the rule.
 - A Device names another Device by its receipt prefix from the Store's list, fetched online on this screen or on `Teléfonos`; offline, a Device never listed reads `Teléfono sin identificar`.
 - Events that reached the Store before it stamped arrivals, or on a Store without the stamp, keep `Sincronización sin confirmar` for good.
 - The arrival rule (the Store's clock at the push, not the Device's) is proven by `packages/db/test/arrival.test.ts`.

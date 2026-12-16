@@ -4,6 +4,7 @@
  * Price, and the payments that settle it exactly, in cash and any Transfer
  * Accounts. Stock never blocks a Sale: it only moves Stock (see stock).
  */
+import { listUsers } from "../access";
 import {
   accountsById,
   isPaymentMethod,
@@ -22,9 +23,10 @@ import {
   unitSerials,
   type UnitSerialsError,
 } from "../catalog";
-import type { Actor, BusinessEvent, Ports } from "../events";
+import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { isPhoto, storePhoto } from "../photos";
+import { beyondDiscountLimit, discountLimit } from "./discount-limit";
 
 export const SALE_RECORDED = "SaleRecorded";
 export const FISCAL_DOCUMENT_REFERENCE_ADDED = "FiscalDocumentReferenceAdded";
@@ -90,6 +92,8 @@ export type Sale = {
   recordedAt: Date;
   recordedBy: string;
   deviceId: string;
+  /** An Administrator's Authorization of a Discount beyond the Discount Limit, if one was needed. */
+  authorization: Authorization | null;
 };
 
 export type RecordSaleError =
@@ -99,6 +103,11 @@ export type RecordSaleError =
   | { kind: "ProductNotFound" }
   /** A Product is sold only once the Administrator sets its Reference Price. */
   | { kind: "ReferencePriceMissing"; productId: string }
+  /**
+   * A Seller's line gives more Discount than the Discount Limit, and no
+   * Administrator authorized it.
+   */
+  | { kind: "DiscountBeyondLimit"; limit: number; productIds: string[] }
   /** Each unit of a Serialized Product is sold with its serial. */
   | { kind: "SerialRequired"; productId: string }
   /** A serial repeated within one line, or across the Sale's lines. */
@@ -241,6 +250,8 @@ export async function recordSale(
     }
     saleLines.push({ productId, quantity, referencePrice, unitPrice, serials });
   }
+  const approved = await discountAuthorization(ports, actor, saleLines);
+  if (!approved.ok) return approved;
 
   if (payments.length === 0)
     return { ok: false, error: { kind: "NoPayments" } };
@@ -292,7 +303,7 @@ export async function recordSale(
     userId: actor.userId,
     deviceId: actor.deviceId,
     deviceTime: ports.clock.now(),
-    authorization: null,
+    authorization: approved.authorization,
   });
   return { ok: true, sale: toSale(event, accounts, null) };
 }
@@ -343,6 +354,39 @@ export async function addFiscalDocumentReference(
   return {
     ok: true,
     sale: toSale(sale, await accountsById(ports), reference),
+  };
+}
+
+/**
+ * A Seller's lines beyond the Discount Limit need an Administrator's
+ * Authorization, which the Sale then records; the Administrator's own never do.
+ */
+async function discountAuthorization(
+  ports: Pick<Ports, "events">,
+  actor: Actor,
+  lines: SaleLinePayload[],
+): Promise<
+  | { ok: true; authorization: Authorization | null }
+  | { ok: false; error: RecordSaleError }
+> {
+  if (actor.role === "administrator") return { ok: true, authorization: null };
+  const limit = await discountLimit(ports);
+  const productIds = lines
+    .filter((line) =>
+      beyondDiscountLimit(line.referencePrice, line.unitPrice, limit),
+    )
+    .map((line) => line.productId);
+  if (productIds.length === 0) return { ok: true, authorization: null };
+  const reason = actor.authorization?.reason.trim();
+  const authorizedBy = actor.authorization?.authorizedBy;
+  const byAdministrator = (await listUsers(ports)).some(
+    (user) => user.id === authorizedBy && user.role === "administrator",
+  );
+  if (reason && authorizedBy && byAdministrator)
+    return { ok: true, authorization: { authorizedBy, reason } };
+  return {
+    ok: false,
+    error: { kind: "DiscountBeyondLimit", limit, productIds },
   };
 }
 
@@ -477,6 +521,7 @@ function toSale(
     recordedAt: event.deviceTime,
     recordedBy: event.userId,
     deviceId: event.deviceId,
+    authorization: event.authorization,
   };
 }
 
