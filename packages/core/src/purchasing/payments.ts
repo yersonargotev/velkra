@@ -10,7 +10,9 @@
  * Purchase's Payable by what the products sent back cost, never below zero:
  * money the Supplier hands back beyond it enters only when received, as Other
  * Income. A Purchase's void closes its Payable, and what was paid toward it
- * is held as the Supplier's advance, for the Purchase recorded again.
+ * is held as the Supplier's advance, for the Purchase recorded again. The
+ * Opening State brings Opening Payables, paid down like any other, and the
+ * Supplier Advances Suppliers held when the Store started.
  */
 import {
   accountsById,
@@ -23,6 +25,12 @@ import {
 } from "../cash";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
+import {
+  OPENING_PAYABLE_RECORDED,
+  OPENING_SUPPLIER_ADVANCE_RECORDED,
+  openingPayableRecorded,
+  openingSupplierAdvanceRecorded,
+} from "./opening";
 import {
   listPurchases,
   type Purchase,
@@ -95,13 +103,15 @@ export type PayableReturn = {
   credited: Pesos;
 };
 
-/** The unpaid balance of one Purchase, with at most one due date. */
+/** The unpaid balance of one Purchase, or an Opening Payable, with at most one due date. */
 export type Payable = {
-  /** The Purchase's id, which is the Payable's too. */
-  purchaseId: string;
+  /** Its Purchase's id, or the id of the event that recorded the Opening Payable. */
+  id: string;
+  /** Null for an Opening Payable, which has no Purchase lines. */
+  purchaseId: string | null;
   supplierId: string;
   recordedAt: Date;
-  /** The Purchase's total. */
+  /** The Purchase's total, or the Opening Payable's balance when the Store started. */
   amount: Pesos;
   /** What has been paid toward it. */
   paid: Pesos;
@@ -247,14 +257,17 @@ export async function applySupplierAdvance(
     return { ok: false, error: { kind: "AmountAboveAdvance", held } };
 
   const payload: SupplierAdvanceApplied = {
-    payableId: payable.purchaseId,
+    payableId: payable.id,
     amount: input.amount,
   };
   await append(ports, actor, SUPPLIER_ADVANCE_APPLIED, payload);
   return { ok: true };
 }
 
-/** Each Purchase's Payable, newest first, with what has paid it down, voided ones included. */
+/**
+ * Each Purchase's Payable, newest first, then each Opening Payable, with what
+ * has paid it down, voided ones included.
+ */
 export async function listPayables(
   ports: Pick<Ports, "events">,
 ): Promise<Payable[]> {
@@ -285,13 +298,21 @@ export async function listSupplierAdvances(
  * never takes more than is held.
  */
 export async function ledger(ports: Pick<Ports, "events">) {
-  const [purchases, paymentEvents, applicationEvents, accounts] =
-    await Promise.all([
-      listPurchases(ports),
-      ports.events.ofType(SUPPLIER_PAYMENT_RECORDED),
-      ports.events.ofType(SUPPLIER_ADVANCE_APPLIED),
-      accountsById(ports),
-    ]);
+  const [
+    purchases,
+    paymentEvents,
+    applicationEvents,
+    openingPayables,
+    openingAdvances,
+    accounts,
+  ] = await Promise.all([
+    listPurchases(ports),
+    ports.events.ofType(SUPPLIER_PAYMENT_RECORDED),
+    ports.events.ofType(SUPPLIER_ADVANCE_APPLIED),
+    ports.events.ofType(OPENING_PAYABLE_RECORDED),
+    ports.events.ofType(OPENING_SUPPLIER_ADVANCE_RECORDED),
+    accountsById(ports),
+  ]);
   // A Purchase pending costs has no Payable until its costs are completed.
   const payables = new Map<string, Payable>(
     purchases.flatMap(({ id, supplierId, recordedAt, total, dueDate }) =>
@@ -301,6 +322,7 @@ export async function ledger(ports: Pick<Ports, "events">) {
             [
               id,
               {
+                id,
                 purchaseId: id,
                 supplierId,
                 recordedAt,
@@ -317,6 +339,23 @@ export async function ledger(ports: Pick<Ports, "events">) {
           ],
     ),
   );
+  for (const event of openingPayables) {
+    const { supplierId, balance, dueDate } = openingPayableRecorded(event);
+    payables.set(event.id, {
+      id: event.id,
+      purchaseId: null,
+      supplierId,
+      recordedAt: event.deviceTime,
+      amount: balance,
+      paid: pesos(0),
+      returned: pesos(0),
+      balance,
+      dueDate,
+      payments: [],
+      returns: [],
+      voided: null,
+    });
+  }
   const advances = new Map<string, Pesos>();
   const hold = (supplierId: string, amount: number) =>
     advances.set(supplierId, pesos((advances.get(supplierId) ?? 0) + amount));
@@ -391,6 +430,15 @@ export async function ledger(ports: Pick<Ports, "events">) {
         id: purchase.voided.id,
         correct: () => voidPayable(purchase),
       });
+  }
+  // A Supplier Advance held when the Store started is there from its Opening State on.
+  for (const event of openingAdvances) {
+    const { supplierId, amount } = openingSupplierAdvanceRecorded(event);
+    timeline.push({
+      at: event.deviceTime,
+      id: event.id,
+      correct: () => hold(supplierId, amount),
+    });
   }
   timeline.sort(
     (a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id),

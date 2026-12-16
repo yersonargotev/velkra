@@ -94,6 +94,11 @@ const FLAGS: {
     headline: "Serial vendido dos veces",
     detail: (flag) => `Serial ${flag.serial} · también en otra venta`,
   },
+  OpeningStateConfirmedTwice: {
+    headline: "Arranque confirmado dos veces",
+    detail: () =>
+      "Otro teléfono ya lo había confirmado · lo que trajo cada uno quedó registrado",
+  },
   RecordedAfterUserRemoved: {
     headline: "Registrado después de quitar al usuario",
     detail: (flag) => `Quitado el ${formatBogotaDateTime(flag.removedAt)}`,

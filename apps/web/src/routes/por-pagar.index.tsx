@@ -18,9 +18,11 @@ function PayablesScreen() {
         onPay={(payable) =>
           void navigate({
             to: "/por-pagar/pago",
-            search: payable
-              ? { proveedor: payable.supplierId, compra: payable.purchaseId }
-              : {},
+            search: !payable
+              ? {}
+              : payable.purchaseId === null
+                ? { proveedor: payable.supplierId, cuenta: payable.id }
+                : { proveedor: payable.supplierId, compra: payable.purchaseId },
           })
         }
         onOpen={(purchaseId) =>
