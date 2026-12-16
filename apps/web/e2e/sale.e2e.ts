@@ -143,6 +143,21 @@ test("a Seller records a Sale offline with a Discount the Administrator authoriz
   );
   await expect(page.getByText(`Efectivo + ${nequi}`)).toBeVisible();
   await expect(page.getByText("Entregar vuelto")).toBeVisible();
+  const receipt = page.getByRole("region", {
+    name: /^Recibo de venta [A-Z]{1,3}-000001$/,
+  });
+  await expect(receipt).toContainText("Comprobante interno");
+  await expect(receipt).toContainText(
+    "No es factura de venta ni documento equivalente DIAN",
+  );
+  await page.getByLabel("Documento fiscal (opcional)").fill("FE-1043");
+  await page.getByRole("button", { name: "Anotar" }).click();
+  await expect(receipt).toContainText("Documento fiscal: FE-1043");
+  const pdf = page.waitForEvent("download");
+  await receipt.getByRole("button", { name: "PDF" }).click();
+  expect((await pdf).suggestedFilename()).toMatch(
+    /^Recibo [A-Z]{1,3}-000001\.pdf$/,
+  );
   await page.getByRole("button", { name: "Nueva venta" }).click();
   await expect(
     page.getByText("Busca los productos que se llevan."),
@@ -167,6 +182,9 @@ test("a Seller records a Sale offline with a Discount the Administrator authoriz
   await expect(page.getByRole("status")).toContainText(
     "Venta registrada · $ 1.500.000",
   );
+  await expect(
+    page.getByRole("region", { name: /^Recibo de venta [A-Z]{1,3}-000002$/ }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Ir al inicio" }).click();
   await page.getByRole("button", { name: "Cambiar usuario" }).click();
   await unlockAs(page, ADMINISTRATOR);

@@ -30,6 +30,18 @@ export function formatBogotaTime(date: Date) {
   return bogotaTime.format(date);
 }
 
+const bogotaDate = new Intl.DateTimeFormat("es-CO", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "America/Bogota",
+});
+
+/** A date in America/Bogota, as in "15/12/2026". */
+export function formatBogotaDate(date: Date) {
+  return bogotaDate.format(date);
+}
+
 const bogotaDateTime = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
   month: "short",
