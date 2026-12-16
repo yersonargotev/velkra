@@ -76,6 +76,10 @@ function HomeComponent() {
           <Icon name="clip" size={22} />
           Contar
         </Link>
+        <Link to="/entregas" className={tile}>
+          <Icon name="truck" size={22} />
+          Entregas
+        </Link>
         <Link to="/cierre" className={tile}>
           <Icon name="lock" size={22} />
           Cierre

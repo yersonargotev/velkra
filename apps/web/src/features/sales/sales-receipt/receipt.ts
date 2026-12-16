@@ -68,6 +68,9 @@ export function receiptRows(
         kind: "text",
         text: `Serial ${serial}`,
       })),
+      ...(line.pendingDelivery
+        ? [{ kind: "text", text: "* Pendiente de entrega" } as const]
+        : []),
     ]),
     { kind: "rule" },
     { kind: "pair", left: "TOTAL", right: formatPesos(sale.total), bold: true },
