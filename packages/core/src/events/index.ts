@@ -5,17 +5,21 @@
 
 export type Role = "administrator" | "seller";
 
-/** Who performs a command, and on which Device. */
-export type Actor = {
-  userId: string;
-  role: Role;
-  deviceId: string;
-};
-
 /** An Administrator's in-person approval of one restricted action. */
 export type Authorization = {
   authorizedBy: string;
   reason: string;
+};
+
+/**
+ * Who performs a command, and on which Device, with the Authorization an
+ * Administrator granted in person for it, when one was.
+ */
+export type Actor = {
+  userId: string;
+  role: Role;
+  deviceId: string;
+  authorization?: Authorization;
 };
 
 /** A Business Event as a command records it, before the EventStore numbers it. */

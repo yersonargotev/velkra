@@ -1,6 +1,12 @@
 import { normalizeSerial } from "@velkra/core/catalog";
-import { type SaleInput, saleTotal } from "@velkra/core/sales";
+import {
+  beyondDiscountLimit,
+  type SaleInput,
+  saleTotal,
+} from "@velkra/core/sales";
 import { formatPesos } from "@velkra/ui/lib/format";
+
+import type { GrantedAuthorization } from "../../access/authorize";
 
 /** A payment method in the draft: cash, or a Transfer Account's id. */
 export const CASH = "cash";
@@ -34,6 +40,8 @@ export type Draft = {
   payments: DraftPayment[];
   /** The cash the Customer hands over, as digits; only to show the change. */
   received: string;
+  /** An Administrator's Authorization of the lines beyond the Discount Limit, until they change. */
+  authorization: GrantedAuthorization | null;
 };
 
 export const emptyDraft: Draft = {
@@ -41,11 +49,19 @@ export const emptyDraft: Draft = {
   lines: [],
   payments: [],
   received: "",
+  authorization: null,
 };
 
 /** The lines to hand over later, as Pending Deliveries. */
 export function pendingLines(draft: Draft) {
   return draft.lines.filter((line) => line.pendingDelivery);
+}
+
+const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
+/** A percentage as shown, as "6,7". */
+export function formatPercent(value: number) {
+  return percent.format(value);
 }
 
 /** The line with another quantity: a Serialized Product keeps one serial per unit. */
@@ -78,6 +94,15 @@ export function draftTotal(lines: DraftLine[]) {
       quantity: line.quantity,
       unitPrice: linePrice(line),
     })),
+  );
+}
+
+/** The lines whose Discount goes beyond the Discount Limit. */
+export function linesBeyondLimit(lines: DraftLine[], limit: number) {
+  return lines.filter(
+    (line) =>
+      linePrice(line) > 0 &&
+      beyondDiscountLimit(line.referencePrice, linePrice(line), limit),
   );
 }
 

@@ -97,6 +97,15 @@ export function PaymentStep({
           <small className="text-xs text-quiet">{summary}</small>
         </p>
 
+        {draft.authorization ? (
+          <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-3.5 py-2.5 text-[13px] font-medium text-ok">
+            <Icon name="shield" size={18} />
+            Descuento autorizado por {
+              draft.authorization.administratorName
+            } · {draft.authorization.authorization.reason}
+          </p>
+        ) : null}
+
         {payments.map((payment, index) => {
           const name = nameOf(payment.method);
           return (

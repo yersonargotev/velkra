@@ -11,6 +11,8 @@ import { RoleLabel } from "./role-label";
 
 export { PinField } from "./pin-field";
 
+export { PinKeys } from "./pin-pad";
+
 export { RoleLabel } from "./role-label";
 
 /** Shows the app only to an unlocked session; otherwise asks who is using the Device. */
