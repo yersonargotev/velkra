@@ -10,7 +10,13 @@ import type { Actor, BusinessEvent, Ports } from "../events";
 import { type Layaway, listLayaways } from "../layaways";
 import { isPesos, type Pesos } from "../money";
 import { listPurchases, type Purchase } from "../purchasing";
-import { listSales, type Sale, serialsSoldTwice } from "../sales";
+import {
+  listRefundPayments,
+  listSales,
+  refundPending,
+  type Sale,
+  serialsSoldTwice,
+} from "../sales";
 import {
   listStock,
   listStockCounts,
@@ -51,6 +57,11 @@ export type ReviewFlag =
    * beyond its total, until the Administrator records the Refund paid.
    */
   | { reason: "RefundPending"; amount: Pesos }
+  /**
+   * A Sale Reversal's Refund paid again, as two Devices offline can: the
+   * money left the Register twice.
+   */
+  | { reason: "RefundPaidTwice"; amount: Pesos }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -161,7 +172,8 @@ export async function expenseThreshold({
  *   discards them;
  * - a Product with negative Stock, until a count or an adjustment raises it;
  * - a Sale of a serial an earlier Sale sold;
- * - a Refund a Sale Reversal or a Layaway owes, until it is paid;
+ * - a Refund a Sale Reversal or a Layaway owes, until it is paid, and a Sale
+ *   Reversal's Refund paid twice;
  * - a Daily Close with any Cash Discrepancy;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
@@ -178,6 +190,7 @@ export async function reviewList({
     stock,
     counts,
     sales,
+    refunds,
     purchases,
     layaways,
     closes,
@@ -192,6 +205,7 @@ export async function reviewList({
     listStock({ events }),
     listStockCounts({ events }),
     listSales({ events }),
+    listRefundPayments({ events }),
     listPurchases({ events }),
     listLayaways({ events }),
     listDailyCloses({ events }),
@@ -305,9 +319,23 @@ export async function reviewList({
       );
   }
   for (const sale of sales)
-    for (const { id, refund, refundPaid } of sale.reversals)
-      if (refund > 0 && !refundPaid)
-        flag(id, { reason: "RefundPending", amount: refund });
+    for (const reversal of sale.reversals)
+      if (refundPending(reversal))
+        flag(reversal.id, { reason: "RefundPending", amount: reversal.refund });
+  // The first payment of a Sale Reversal's Refund paid it; any other paid it again.
+  const reversalOf = new Map(
+    sales.flatMap((sale) =>
+      sale.reversals.map(
+        (reversal) => [reversal.id, { sale, reversal }] as const,
+      ),
+    ),
+  );
+  for (const refund of refunds) {
+    const owed = reversalOf.get(refund.owedBy);
+    if (!owed || owed.reversal.refundPaid?.id === refund.id) continue;
+    saleOf.set(refund.id, owed.sale);
+    flag(refund.id, { reason: "RefundPaidTwice", amount: refund.amount });
+  }
   for (const layaway of layaways)
     if (layaway.pendingRefund > 0)
       flag(layaway.id, {

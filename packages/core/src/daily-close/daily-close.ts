@@ -25,7 +25,7 @@ import type { Actor, BusinessEvent, Ports } from "../events";
 import { listLayaways } from "../layaways";
 import { isPesos } from "../money";
 import { listSupplierPayments } from "../purchasing";
-import { listRefundPayments, listSales } from "../sales";
+import { listRefundPayments, listSales, refundPending } from "../sales";
 
 const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
@@ -346,7 +346,7 @@ function pendingRefunds(
   const owed = [
     ...sales
       .flatMap((sale) => sale.reversals)
-      .filter((reversal) => reversal.refund > 0 && !reversal.refundPaid)
+      .filter(refundPending)
       .map((reversal) => reversal.refund),
     ...layaways
       .map((layaway) => layaway.pendingRefund)

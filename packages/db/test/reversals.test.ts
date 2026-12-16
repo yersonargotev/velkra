@@ -528,7 +528,7 @@ describe("a Refund", () => {
       ok: true,
       refund: {
         id: expect.any(String),
-        refundId: reversalId,
+        owedBy: reversalId,
         method: { id: s.nequi.transferAccountId, name: "Nequi" },
         amount: 400_000,
         recordedAt: new Date("2026-12-15T18:00:00Z"),
@@ -543,6 +543,45 @@ describe("a Refund", () => {
     expect(
       await payRefund(s.ports, s.marta, { reversalId, method: "cash" }),
     ).toEqual({ ok: false, error: { kind: "RefundAlreadyPaid" } });
+  });
+
+  test("paid on two Devices offline leaves the Register twice and is flagged", async () => {
+    const s = await store();
+    const sold = await sale(s);
+    const reversed = await reverseSale(s.ports, s.marta, {
+      saleId: sold.id,
+      reason: "Devuelto",
+      lines: [{ line: 1, restock: true }],
+    });
+    if (!reversed.ok) throw new Error("The Sale Reversal was refused.");
+    const b = await inMemoryCore(s.clock, sequentialIds(2));
+    await exchange(s.device, b);
+    const reversalId = reversed.reversal.id;
+
+    await payRefund(s.ports, s.marta, { reversalId, method: "cash" });
+    s.clock.set("2026-12-15T15:00:00Z");
+    const again = await payRefund(
+      b.ports,
+      { ...s.marta, deviceId: "device-b" },
+      {
+        reversalId,
+        method: "cash",
+      },
+    );
+    await exchange(b, s.device);
+
+    const cashSources = (await openDailyClose(s.ports)).methods[0]?.sources;
+    expect(cashSources).toContainEqual({ source: "refunds", amount: -800_000 });
+    const twice = (await reviewList(s.ports)).filter(
+      ({ flag }) => flag.reason === "RefundPaidTwice",
+    );
+    expect(twice).toMatchObject([
+      {
+        flag: { reason: "RefundPaidTwice", amount: 400_000 },
+        record: { eventId: again.ok ? again.refund.id : "" },
+        sale: { id: sold.id },
+      },
+    ]);
   });
 
   test("is paid only from cash or an active Transfer Account", async () => {
@@ -692,7 +731,7 @@ describe("a Refund", () => {
       paid: 200_000,
       balance: 0,
       pendingRefund: 0,
-      refunds: [{ refundId: layawayId, amount: 400_000, method: "cash" }],
+      refunds: [{ owedBy: layawayId, amount: 400_000, method: "cash" }],
     });
     expect(
       await payLayawayRefund(s.ports, s.marta, { layawayId, method: "cash" }),

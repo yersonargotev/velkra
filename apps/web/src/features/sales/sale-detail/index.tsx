@@ -16,6 +16,7 @@ import { productsCollection } from "../../../adapters/products-collection";
 import { salesCollection } from "../../../adapters/sales-collection";
 import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { methodName } from "../../cash/cash-movement-labels";
 import { PayRefund } from "../pay-refund";
 import { SalesReceipt } from "../sales-receipt";
 import { salesReceiptNumber } from "../sales-receipt/receipt";
@@ -304,7 +305,7 @@ function Reversal({
         <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-3 py-2 text-[13px] font-medium text-ok">
           <Icon name="check" size={16} />
           Reembolso pagado · {formatPesos(refundPaid.amount)} ·{" "}
-          {refundPaid.method === "cash" ? "Efectivo" : refundPaid.method.name} ·{" "}
+          {methodName(refundPaid.method)} ·{" "}
           {formatBogotaDateTime(refundPaid.recordedAt)}
         </p>
       ) : (

@@ -203,7 +203,7 @@ type SaleRecorded = {
   layawayId?: string;
 };
 type FiscalDocumentReferenceAdded = { saleId: string; reference: string };
-type SaleReversedLine = {
+export type SaleReversedLine = {
   line: number;
   /** The line's units, so Stock reads them without the Sale. */
   productId: string;
@@ -211,7 +211,8 @@ type SaleReversedLine = {
   serials: string[];
   restock: boolean;
 };
-type SaleReversed = {
+/** A Sale Reversal's payload, as reverseSale records it. */
+export type SaleReversed = {
   saleId: string;
   reason: string;
   lines: SaleReversedLine[];
@@ -342,7 +343,7 @@ export async function recordSale(
     deviceTime: ports.clock.now(),
     authorization: approved.authorization,
   });
-  return { ok: true, sale: toSale(event, accounts, null, []) };
+  return { ok: true, sale: toSale(event, accounts, null) };
 }
 
 /**
@@ -398,7 +399,7 @@ export async function recordLayawaySale(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  return { ok: true, sale: toSale(event, accounts, null, []) };
+  return { ok: true, sale: toSale(event, accounts, null) };
 }
 
 /**
@@ -494,9 +495,9 @@ export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
   // Two Devices offline may each pay the same Refund: the first one paid it.
   const paidFor = new Map<string, RefundPayment>();
   for (const refund of refunds)
-    if (!paidFor.has(refund.refundId)) paidFor.set(refund.refundId, refund);
+    if (!paidFor.has(refund.owedBy)) paidFor.set(refund.owedBy, refund);
   return events.map((event) => {
-    const sale = toSale(event, accounts, references.get(event.id) ?? null, []);
+    const sale = toSale(event, accounts, references.get(event.id) ?? null);
     sale.reversals = saleReversals(
       sale,
       reversalsOf.get(event.id) ?? [],
@@ -551,6 +552,13 @@ export function reversedLines(sale: Pick<Sale, "reversals">) {
       reversal.lines.map(({ line }) => line),
     ),
   );
+}
+
+/** Whether the Sale Reversal still owes its Customer a Refund. */
+export function refundPending(
+  reversal: Pick<SaleReversal, "refund" | "refundPaid">,
+) {
+  return reversal.refund > 0 && reversal.refundPaid === null;
 }
 
 /** Whether Sale Reversals undid every line of the Sale. */
@@ -699,7 +707,6 @@ function toSale(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
-  reversals: SaleReversal[],
 ): Sale {
   const { customerId, lines, payments, receiptSeq, layawayId } =
     saleRecorded(event);
@@ -718,7 +725,8 @@ function toSale(
     recordedBy: event.userId,
     deviceId: event.deviceId,
     authorization: event.authorization,
-    reversals,
+    // listSales adds them; a Sale just recorded has none.
+    reversals: [],
   };
 }
 

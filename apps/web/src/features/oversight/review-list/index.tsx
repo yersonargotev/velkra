@@ -85,6 +85,11 @@ const FLAGS: {
     detail: (flag) =>
       `${formatPesos(flag.amount)} · regístralo cuando entregues el dinero`,
   },
+  RefundPaidTwice: {
+    headline: "Reembolso pagado dos veces",
+    detail: (flag) =>
+      `${formatPesos(flag.amount)} · otro teléfono ya lo había pagado`,
+  },
   SerialSoldTwice: {
     headline: "Serial vendido dos veces",
     detail: (flag) => `Serial ${flag.serial} · también en otra venta`,

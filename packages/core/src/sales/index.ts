@@ -63,6 +63,7 @@ export {
   recordSale,
   type RecordSaleError,
   type RecordSaleResult,
+  refundPending,
   type ReversedLine,
   reversedLines,
   reversedUnits,

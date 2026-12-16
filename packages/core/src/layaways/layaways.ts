@@ -609,7 +609,7 @@ export async function payLayawayRefund(
   if (layaway.pendingRefund <= 0)
     return { ok: false, error: { kind: "NoRefundPending" } };
   const paid = await appendRefundPayment(ports, actor, {
-    refundId: layaway.id,
+    owedBy: layaway.id,
     amount: layaway.pendingRefund,
     method: input.method,
   });
@@ -686,7 +686,7 @@ export async function listLayaways(
   for (const record of inDeviceTime) {
     if ("refund" in record) {
       const { refund } = record;
-      const layaway = layaways.get(refund.refundId);
+      const layaway = layaways.get(refund.owedBy);
       if (!layaway) continue;
       layaway.refunds.push(refund);
       layaway.paid = pesos(layaway.paid - refund.amount);

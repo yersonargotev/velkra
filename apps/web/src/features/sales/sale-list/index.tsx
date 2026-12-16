@@ -1,6 +1,10 @@
 import { useLiveQuery } from "@tanstack/react-db";
 
-import { reversedLines, wholeSaleReversed } from "@velkra/core/sales";
+import {
+  refundPending,
+  reversedLines,
+  wholeSaleReversed,
+} from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime, formatPesos } from "@velkra/ui/lib/format";
 
@@ -60,9 +64,7 @@ export function SaleList({
             {sales.map((sale) => {
               const number = salesReceiptNumber(sale);
               const reversed = reversedLines(sale).size > 0;
-              const pending = sale.reversals.some(
-                (reversal) => reversal.refund > 0 && !reversal.refundPaid,
-              );
+              const pending = sale.reversals.some(refundPending);
               return (
                 <li key={sale.id}>
                   <button

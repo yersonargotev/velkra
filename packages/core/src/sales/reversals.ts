@@ -15,6 +15,7 @@ import {
   type Sale,
   SALE_REVERSED,
   type SaleReversal,
+  type SaleReversed,
 } from "./sales";
 
 export type ReverseSaleInput = {
@@ -71,34 +72,28 @@ export async function reverseSale(
   if (input.lines.length === 0)
     return { ok: false, error: { kind: "NoLines" } };
   const undone = reversedLines(sale);
-  const chosen = new Set<number>();
-  for (const { line } of input.lines) {
-    if (!Number.isSafeInteger(line) || !sale.lines[line])
-      return { ok: false, error: { kind: "LineNotFound" } };
-    if (chosen.has(line)) return { ok: false, error: { kind: "LineRepeated" } };
+  const payload: SaleReversed = { saleId: sale.id, reason, lines: [] };
+  for (const { line, restock } of input.lines) {
+    const saleLine = Number.isSafeInteger(line) ? sale.lines[line] : undefined;
+    if (!saleLine) return { ok: false, error: { kind: "LineNotFound" } };
+    if (payload.lines.some((chosen) => chosen.line === line))
+      return { ok: false, error: { kind: "LineRepeated" } };
     if (undone.has(line))
       return { ok: false, error: { kind: "LineAlreadyReversed" } };
-    chosen.add(line);
+    const { productId, quantity, serials } = saleLine;
+    payload.lines.push({ line, productId, quantity, serials, restock });
   }
-  if (sale.layawayId !== null && chosen.size + undone.size < sale.lines.length)
+  if (
+    sale.layawayId !== null &&
+    payload.lines.length + undone.size < sale.lines.length
+  )
     return { ok: false, error: { kind: "LayawaySaleReversedWhole" } };
 
   const event = await ports.events.append({
     id: ports.ids.next(),
     type: SALE_REVERSED,
     domain: "sales",
-    payload: {
-      saleId: sale.id,
-      reason,
-      lines: input.lines.map(({ line, restock }) => {
-        const { productId, quantity, serials } = sale.lines[line] ?? {
-          productId: "",
-          quantity: 0,
-          serials: [],
-        };
-        return { line, productId, quantity, serials, restock };
-      }),
-    },
+    payload,
     corrects: sale.id,
     userId: actor.userId,
     deviceId: actor.deviceId,
@@ -134,7 +129,7 @@ export async function payRefund(
   if (reversal.refundPaid)
     return { ok: false, error: { kind: "RefundAlreadyPaid" } };
   return appendRefundPayment(ports, actor, {
-    refundId: reversal.id,
+    owedBy: reversal.id,
     amount: reversal.refund,
     method: input.method,
   });

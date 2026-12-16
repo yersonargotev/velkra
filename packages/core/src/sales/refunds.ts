@@ -23,8 +23,8 @@ export const REFUND_PAID = "RefundPaid";
 /** A Refund handed over: from which payment method, how much, and when. */
 export type RefundPayment = {
   id: string;
-  /** The record that owed it: a Sale Reversal, or a Layaway. */
-  refundId: string;
+  /** The id of the record that owed it: a Sale Reversal, or a Layaway. */
+  owedBy: string;
   method: "cash" | Named;
   amount: Pesos;
   recordedAt: Date;
@@ -32,7 +32,7 @@ export type RefundPayment = {
   deviceId: string;
 };
 
-type RefundPaid = { refundId: string; method: PaymentMethod; amount: Pesos };
+type RefundPaid = { owedBy: string; method: PaymentMethod; amount: Pesos };
 
 /** Every Refund paid, oldest first in Device time, naming Transfer Accounts as they are named now. */
 export async function listRefundPayments(
@@ -43,18 +43,7 @@ export async function listRefundPayments(
     accountsById(ports),
   ]);
   return events
-    .map((event) => {
-      const { refundId, method, amount } = refundPaid(event);
-      return {
-        id: event.id,
-        refundId,
-        method: namedMethod(method, accounts, event.id),
-        amount,
-        recordedAt: event.deviceTime,
-        recordedBy: event.userId,
-        deviceId: event.deviceId,
-      };
-    })
+    .map((event) => toRefundPayment(event, accounts))
     .toSorted(
       (a, b) =>
         a.recordedAt.getTime() - b.recordedAt.getTime() ||
@@ -70,7 +59,7 @@ export async function listRefundPayments(
 export async function appendRefundPayment(
   ports: Ports,
   actor: Actor,
-  input: { refundId: string; amount: Pesos; method: PaymentMethod },
+  input: { owedBy: string; amount: Pesos; method: PaymentMethod },
 ): Promise<
   | { ok: true; refund: RefundPayment }
   | { ok: false; error: { kind: "TransferAccountUnavailable" } }
@@ -79,7 +68,7 @@ export async function appendRefundPayment(
   if (!isPaymentMethod(input.method) || !usable(input.method, accounts))
     return { ok: false, error: { kind: "TransferAccountUnavailable" } };
   const payload: RefundPaid = {
-    refundId: input.refundId,
+    owedBy: input.owedBy,
     method: storedMethod(input.method),
     amount: input.amount,
   };
@@ -94,17 +83,22 @@ export async function appendRefundPayment(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
+  return { ok: true, refund: toRefundPayment(event, accounts) };
+}
+
+function toRefundPayment(
+  event: BusinessEvent,
+  accounts: Awaited<ReturnType<typeof accountsById>>,
+): RefundPayment {
+  const { owedBy, method, amount } = refundPaid(event);
   return {
-    ok: true,
-    refund: {
-      id: event.id,
-      refundId: payload.refundId,
-      method: namedMethod(payload.method, accounts, event.id),
-      amount: payload.amount,
-      recordedAt: event.deviceTime,
-      recordedBy: event.userId,
-      deviceId: event.deviceId,
-    },
+    id: event.id,
+    owedBy,
+    method: namedMethod(method, accounts, event.id),
+    amount,
+    recordedAt: event.deviceTime,
+    recordedBy: event.userId,
+    deviceId: event.deviceId,
   };
 }
 
@@ -113,12 +107,12 @@ function refundPaid(event: BusinessEvent): RefundPaid {
   const { payload } = event;
   if (
     isRecord(payload) &&
-    typeof payload.refundId === "string" &&
+    typeof payload.owedBy === "string" &&
     isPaymentMethod(payload.method) &&
     isPesos(payload.amount)
   )
     return {
-      refundId: payload.refundId,
+      owedBy: payload.owedBy,
       method: storedMethod(payload.method),
       amount: payload.amount,
     };
