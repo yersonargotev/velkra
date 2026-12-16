@@ -1,4 +1,5 @@
-import { receiptNumber, type Sale } from "@velkra/core/sales";
+import { receiptNumber } from "@velkra/core/receipts";
+import type { Sale } from "@velkra/core/sales";
 import {
   formatBogotaDate,
   formatBogotaTime,

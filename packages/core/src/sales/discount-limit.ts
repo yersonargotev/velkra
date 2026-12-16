@@ -3,7 +3,8 @@
  * Reference Price, that a Seller gives without an Authorization. The
  * Administrator sets one for the whole Store; until then it is zero.
  */
-import type { Actor, BusinessEvent, Ports } from "../events";
+import { listUsers } from "../access";
+import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 
 export const DISCOUNT_LIMIT_SET = "DiscountLimitSet";
 
@@ -66,6 +67,51 @@ export function beyondDiscountLimit(
   limit: number,
 ) {
   return (referencePrice - unitPrice) * 100 > limit * referencePrice;
+}
+
+/** A Seller's lines give more Discount than the Discount Limit, and no Administrator authorized them. */
+export type DiscountBeyondLimit = {
+  kind: "DiscountBeyondLimit";
+  limit: number;
+  productIds: string[];
+};
+
+/**
+ * A Seller's lines beyond the Discount Limit, on a Sale or a Layaway, need an
+ * Administrator's Authorization, which the record then keeps; the
+ * Administrator's own never do.
+ */
+export async function discountAuthorization(
+  ports: Pick<Ports, "events">,
+  actor: Actor,
+  lines: readonly {
+    productId: string;
+    referencePrice: number;
+    unitPrice: number;
+  }[],
+): Promise<
+  | { ok: true; authorization: Authorization | null }
+  | { ok: false; error: DiscountBeyondLimit }
+> {
+  if (actor.role === "administrator") return { ok: true, authorization: null };
+  const limit = await discountLimit(ports);
+  const productIds = lines
+    .filter((line) =>
+      beyondDiscountLimit(line.referencePrice, line.unitPrice, limit),
+    )
+    .map((line) => line.productId);
+  if (productIds.length === 0) return { ok: true, authorization: null };
+  const reason = actor.authorization?.reason.trim();
+  const authorizedBy = actor.authorization?.authorizedBy;
+  const byAdministrator = (await listUsers(ports)).some(
+    (user) => user.id === authorizedBy && user.role === "administrator",
+  );
+  if (reason && authorizedBy && byAdministrator)
+    return { ok: true, authorization: { authorizedBy, reason } };
+  return {
+    ok: false,
+    error: { kind: "DiscountBeyondLimit", limit, productIds },
+  };
 }
 
 function discountLimitSet(event: BusinessEvent): DiscountLimitSet {

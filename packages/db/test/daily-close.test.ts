@@ -328,8 +328,20 @@ describe("the open Daily Close", () => {
     const open = await openDailyClose(a.ports);
 
     expect(open.dates).toEqual([
-      { date: "2026-12-14", saleCount: 1, sales: 900_000, movements: 0 },
-      { date: "2026-12-16", saleCount: 1, sales: 900_000, movements: -12_000 },
+      {
+        date: "2026-12-14",
+        saleCount: 1,
+        sales: 900_000,
+        installments: 0,
+        movements: 0,
+      },
+      {
+        date: "2026-12-16",
+        saleCount: 1,
+        sales: 900_000,
+        installments: 0,
+        movements: -12_000,
+      },
     ]);
     // Two days after the oldest record waiting for a close, in Bogota.
     expect(daysSinceLastClose(open, new Date("2026-12-16T15:00:00Z"))).toBe(2);
@@ -546,7 +558,13 @@ describe("a record that syncs after a confirmed Daily Close", () => {
       },
     ]);
     expect(open.dates).toEqual([
-      { date: "2026-12-15", saleCount: 1, sales: 900_000, movements: 0 },
+      {
+        date: "2026-12-15",
+        saleCount: 1,
+        sales: 900_000,
+        installments: 0,
+        movements: 0,
+      },
     ]);
     expect(await listDeviceLastRecords(a.ports)).toEqual([
       { deviceId: "device-a", lastRecordAt: new Date("2026-12-15T23:00:00Z") },
