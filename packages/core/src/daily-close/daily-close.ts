@@ -2,8 +2,8 @@
  * The Daily Close: on the Register Device, a User reconciles everything the
  * Register received since the previous close, possibly over several days.
  * Each record that moves money through the Register (Sales, Installments,
- * Expenses, the Administrator's Cash Movements, their voids, and Supplier
- * Payments from the Register) belongs to exactly one close, as does each
+ * Refunds paid, Expenses, the Administrator's Cash Movements, their voids, and
+ * Supplier Payments from the Register) belongs to exactly one close, as does each
  * Layaway converted into a Sale, which moves none and is only informational:
  * the first confirmed after it reached the Register Device. A
  * confirmed close never changes; a record that syncs after it lands in the
@@ -25,19 +25,21 @@ import type { Actor, BusinessEvent, Ports } from "../events";
 import { listLayaways } from "../layaways";
 import { isPesos } from "../money";
 import { listSupplierPayments } from "../purchasing";
-import { listSales } from "../sales";
+import { listRefundPayments, listSales } from "../sales";
 
 const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
 /**
  * Where a record's money comes from: Sales, Installments on Layaways,
- * Expenses, Supplier Payments, or another kind of Cash Movement. A Layaway
+ * Refunds handed back, Expenses, Supplier Payments, or another kind of Cash
+ * Movement. A Layaway
  * converted into a Sale is listed as `conversions`, with no money: its
  * Installments brought it.
  */
 export type RegisterSource =
   | "sales"
   | "installments"
+  | "refunds"
   | "expenses"
   | "supplierPayments"
   | CashMovementKind
@@ -47,6 +49,7 @@ export type RegisterSource =
 const REGISTER_SOURCES: readonly RegisterSource[] = [
   "sales",
   "installments",
+  "refunds",
   "expenses",
   "supplierPayments",
   ...CASH_MOVEMENT_KINDS,
@@ -128,8 +131,14 @@ export type DailyClose = ClosePeriod & {
   explanation: string | null;
 };
 
-/** What is open for the next close: everything no confirmed close covers yet. */
-export type OpenClose = ClosePeriod & { lastClose: DailyClose | null };
+/**
+ * What is open for the next close: everything no confirmed close covers yet,
+ * and the Refunds still owed, which are only informational until paid.
+ */
+export type OpenClose = ClosePeriod & {
+  lastClose: DailyClose | null;
+  pendingRefunds: { count: number; total: number };
+};
 
 /**
  * A Device not revoked, with when it made the latest record this Device holds:
@@ -223,10 +232,11 @@ function key(method: "cash" | PaymentMethod | Named) {
 
 /** Every record that moves money through the Register, oldest first. */
 async function registerEntries(ports: Pick<Ports, "events">) {
-  const [sales, layaways, expenses, movements, supplierPayments] =
+  const [sales, layaways, refunds, expenses, movements, supplierPayments] =
     await Promise.all([
       listSales(ports),
       listLayaways(ports),
+      listRefundPayments(ports),
       listExpenses(ports),
       listCashMovements(ports),
       listSupplierPayments(ports),
@@ -267,6 +277,13 @@ async function registerEntries(ports: Pick<Ports, "events">) {
         installment.recordedAt,
         installment.payments.map(({ method, amount }) => ({ method, amount })),
       ),
+    );
+  // A Refund leaves the Register only once it is paid.
+  for (const refund of refunds)
+    entries.push(
+      entry(refund.id, "refunds", refund.recordedAt, [
+        { method: refund.method, amount: 0 - refund.amount },
+      ]),
     );
   for (const expense of expenses) {
     const { paidWith: method, amount } = expense;
@@ -311,14 +328,37 @@ async function registerEntries(ports: Pick<Ports, "events">) {
           { method: payment.source.method, amount: 0 - payment.amount },
         ]),
       );
-  return entries.toSorted(
-    (a, b) =>
-      a.recordedAt.getTime() - b.recordedAt.getTime() ||
-      a.id.localeCompare(b.id),
-  );
+  return {
+    entries: entries.toSorted(
+      (a, b) =>
+        a.recordedAt.getTime() - b.recordedAt.getTime() ||
+        a.id.localeCompare(b.id),
+    ),
+    pendingRefunds: pendingRefunds(sales, layaways),
+  };
 }
 
-type Entries = Awaited<ReturnType<typeof registerEntries>>;
+/** The Refunds Sale Reversals and Layaways still owe: how many, and how much. */
+function pendingRefunds(
+  sales: Awaited<ReturnType<typeof listSales>>,
+  layaways: Awaited<ReturnType<typeof listLayaways>>,
+) {
+  const owed = [
+    ...sales
+      .flatMap((sale) => sale.reversals)
+      .filter((reversal) => reversal.refund > 0 && !reversal.refundPaid)
+      .map((reversal) => reversal.refund),
+    ...layaways
+      .map((layaway) => layaway.pendingRefund)
+      .filter((amount) => amount > 0),
+  ];
+  return {
+    count: owed.length,
+    total: owed.reduce((sum, amount) => sum + amount, 0),
+  };
+}
+
+type Entries = Awaited<ReturnType<typeof registerEntries>>["entries"];
 
 /** An entry without the Sale it carries for counting. */
 function asEntry({
@@ -421,11 +461,12 @@ function period(
 
 /** The Store's whole history of closes, and what remains open after them. */
 async function history(ports: Pick<Ports, "events">) {
-  const [events, entries, accounts] = await Promise.all([
-    ports.events.ofType(DAILY_CLOSE_CONFIRMED),
-    registerEntries(ports),
-    listTransferAccounts(ports),
-  ]);
+  const [events, { entries, pendingRefunds: owed }, accounts] =
+    await Promise.all([
+      ports.events.ofType(DAILY_CLOSE_CONFIRMED),
+      registerEntries(ports),
+      listTransferAccounts(ports),
+    ]);
   const accountsById = new Map(accounts.map((a) => [a.id, a]));
   const active = accounts
     .filter((account) => account.active)
@@ -483,6 +524,7 @@ async function history(ports: Pick<Ports, "events">) {
       openingCashAfter(lastClose),
     ),
     lastClose,
+    pendingRefunds: owed,
   };
   return { closes, open };
 }

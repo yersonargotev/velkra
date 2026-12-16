@@ -29,6 +29,7 @@ const MESSAGES: Record<MarkReviewedError["kind"], string> = {
   ConfirmOrDiscardCountInstead: "Confirma o descarta sus ajustes.",
   CountOrAdjustStockInstead: "Cuéntalo o ajusta su Stock.",
   CompleteCostsInstead: "Completa sus costos.",
+  PayRefundInstead: "Registra el reembolso cuando lo entregues.",
 };
 
 const alertClass =
@@ -79,6 +80,11 @@ const FLAGS: {
         )
         .join(" · ")} · ${flag.explanation}`,
   },
+  RefundPending: {
+    headline: "Reembolso pendiente",
+    detail: (flag) =>
+      `${formatPesos(flag.amount)} · regístralo cuando entregues el dinero`,
+  },
   SerialSoldTwice: {
     headline: "Serial vendido dos veces",
     detail: (flag) => `Serial ${flag.serial} · también en otra venta`,
@@ -101,7 +107,8 @@ function flagDetail<R extends ReviewFlag["reason"]>(
 }
 
 function summary(item: ReviewItem, supplierName: string | undefined) {
-  const { expense, product, purchase, record, stockCount } = item;
+  const { expense, layaway, product, purchase, record, stockCount } = item;
+  if (layaway) return "Separado · abonado más que su total";
   if (purchase) {
     const units = purchase.lines.reduce((sum, line) => sum + line.quantity, 0);
     return [
@@ -152,11 +159,13 @@ export function ReviewList({
   onOpenProduct,
   onOpenSale,
   onOpenPurchase,
+  onOpenLayaway,
 }: {
   onBack: () => void;
   onOpenProduct: (productId: string) => void;
   onOpenSale: (saleId: string) => void;
   onOpenPurchase: (purchaseId: string) => void;
+  onOpenLayaway: (layawayId: string) => void;
 }) {
   const { data: items } = useLiveQuery((q) =>
     q
@@ -225,6 +234,7 @@ export function ReviewList({
                   onOpenProduct={onOpenProduct}
                   onOpenSale={onOpenSale}
                   onOpenPurchase={onOpenPurchase}
+                  onOpenLayaway={onOpenLayaway}
                 />
               ))}
             </ul>
@@ -267,6 +277,7 @@ function Item({
   onOpenProduct,
   onOpenSale,
   onOpenPurchase,
+  onOpenLayaway,
 }: {
   item: ReviewItem;
   supplierName: string | undefined;
@@ -275,6 +286,7 @@ function Item({
   onOpenProduct?: (productId: string) => void;
   onOpenSale: (saleId: string) => void;
   onOpenPurchase?: (purchaseId: string) => void;
+  onOpenLayaway?: (layawayId: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
@@ -363,6 +375,18 @@ function Item({
             onNotice={(notice) => onNotice?.(notice)}
           />
         </div>
+      ) : item.flag.reason === "RefundPending" ? (
+        // Recording the Refund paid resolves the item, which then leaves the list.
+        <button
+          type="button"
+          className="mt-2 ml-[46px] min-h-9 rounded-full bg-brand px-[13px] text-[13px] font-semibold text-white"
+          onClick={() => {
+            if (item.layaway) onOpenLayaway?.(item.layaway.id);
+            else if (item.sale) onOpenSale(item.sale.id);
+          }}
+        >
+          {item.layaway ? "Ver separado" : "Ver venta"}
+        </button>
       ) : item.purchase && item.flag.reason === "PurchasePendingCosts" ? (
         // Completing its costs resolves the item, which then leaves the list.
         <button

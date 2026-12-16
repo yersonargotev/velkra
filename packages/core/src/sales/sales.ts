@@ -28,9 +28,11 @@ import {
   type StoredPayment,
   storePayments,
 } from "./payments";
+import { listRefundPayments, type RefundPayment } from "./refunds";
 
 export { SALE_RECORDED };
 export const FISCAL_DOCUMENT_REFERENCE_ADDED = "FiscalDocumentReferenceAdded";
+export const SALE_REVERSED = "SaleReversed";
 
 /** The longest Fiscal Document Reference, in characters. */
 export const FISCAL_DOCUMENT_REFERENCE_MAX = 60;
@@ -68,6 +70,34 @@ export type SaleLine = {
   pendingDelivery: boolean;
 };
 
+/** A Sale Line a Sale Reversal undid, and whether its units came back to Stock. */
+export type ReversedLine = {
+  /** The line's place in the Sale. */
+  line: number;
+  /** Whether its units came back sellable and returned to Stock. */
+  restocked: boolean;
+};
+
+/**
+ * The Administrator's reasoned undoing of some or all of a Sale's lines,
+ * recorded beside the Sale.
+ */
+export type SaleReversal = {
+  id: string;
+  reason: string;
+  lines: ReversedLine[];
+  /**
+   * What it owes the Customer: its lines at their agreed prices. Nothing for
+   * a Sale from a Layaway, whose Installments stay on the Layaway.
+   */
+  refund: Pesos;
+  /** The Refund handed over for it; null while it is pending or owes nothing. */
+  refundPaid: RefundPayment | null;
+  recordedAt: Date;
+  recordedBy: string;
+  deviceId: string;
+};
+
 export type Sale = {
   id: string;
   /** The Customer who bought it; null for a walk-in Sale. */
@@ -94,6 +124,8 @@ export type Sale = {
   deviceId: string;
   /** An Administrator's Authorization of a Discount beyond the Discount Limit, if one was needed. */
   authorization: Authorization | null;
+  /** Its Sale Reversals, oldest first in Device time; none for most Sales. */
+  reversals: SaleReversal[];
 };
 
 export type RecordSaleError =
@@ -171,6 +203,19 @@ type SaleRecorded = {
   layawayId?: string;
 };
 type FiscalDocumentReferenceAdded = { saleId: string; reference: string };
+type SaleReversedLine = {
+  line: number;
+  /** The line's units, so Stock reads them without the Sale. */
+  productId: string;
+  quantity: number;
+  serials: string[];
+  restock: boolean;
+};
+type SaleReversed = {
+  saleId: string;
+  reason: string;
+  lines: SaleReversedLine[];
+};
 
 export type FiscalDocumentReferenceInput = {
   saleId: string;
@@ -297,7 +342,7 @@ export async function recordSale(
     deviceTime: ports.clock.now(),
     authorization: approved.authorization,
   });
-  return { ok: true, sale: toSale(event, accounts, null) };
+  return { ok: true, sale: toSale(event, accounts, null, []) };
 }
 
 /**
@@ -353,18 +398,18 @@ export async function recordLayawaySale(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  return { ok: true, sale: toSale(event, accounts, null) };
+  return { ok: true, sale: toSale(event, accounts, null, []) };
 }
 
 /**
  * Checks the serials typed for one Sale's units, one line after another: a
  * Serialized Product's units each need one, none repeats within the Sale, and
- * none was sold by a Sale this Device knows.
+ * none was sold by a Sale this Device knows, unless a Sale Reversal undid it.
  */
 async function serialChecker(ports: Pick<Ports, "events">) {
   const sold = new Set(
-    (await ports.events.ofType(SALE_RECORDED)).flatMap((event) =>
-      saleRecorded(event).lines.flatMap((line) =>
+    (await listSales(ports)).flatMap((sale) =>
+      standingLines(sale).flatMap((line) =>
         line.serials.map((serial) => unitKey(line.productId, serial)),
       ),
     ),
@@ -408,9 +453,8 @@ export async function addFiscalDocumentReference(
   if (reference === "") return { ok: false, error: { kind: "ReferenceEmpty" } };
   if (reference.length > FISCAL_DOCUMENT_REFERENCE_MAX)
     return { ok: false, error: { kind: "ReferenceTooLong" } };
-  const sale = await ports.events.byId(input.saleId);
-  if (sale?.type !== SALE_RECORDED)
-    return { ok: false, error: { kind: "SaleNotFound" } };
+  const sale = (await listSales(ports)).find(({ id }) => id === input.saleId);
+  if (!sale) return { ok: false, error: { kind: "SaleNotFound" } };
   const payload: FiscalDocumentReferenceAdded = {
     saleId: sale.id,
     reference,
@@ -426,22 +470,98 @@ export async function addFiscalDocumentReference(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  return {
-    ok: true,
-    sale: toSale(sale, await accountsById(ports), reference),
-  };
+  return { ok: true, sale: { ...sale, fiscalDocumentReference: reference } };
 }
 
-/** Every Sale, oldest first, naming its Transfer Accounts as they are named now. */
+/**
+ * Every Sale, oldest first, with its Sale Reversals and their Refunds,
+ * naming its Transfer Accounts as they are named now.
+ */
 export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
-  const [events, accounts, references] = await Promise.all([
+  const [events, accounts, references, reversed, refunds] = await Promise.all([
     ports.events.ofType(SALE_RECORDED),
     accountsById(ports),
     fiscalDocumentReferences(ports),
+    ports.events.ofType(SALE_REVERSED),
+    listRefundPayments(ports),
   ]);
-  return events.map((event) =>
-    toSale(event, accounts, references.get(event.id) ?? null),
+  const reversalsOf = new Map<string, BusinessEvent[]>();
+  // Devices share no other clock; reversals fall into place by when they were made.
+  for (const event of reversed.toSorted(byDeviceTime)) {
+    const { saleId } = saleReversed(event);
+    reversalsOf.set(saleId, [...(reversalsOf.get(saleId) ?? []), event]);
+  }
+  // Two Devices offline may each pay the same Refund: the first one paid it.
+  const paidFor = new Map<string, RefundPayment>();
+  for (const refund of refunds)
+    if (!paidFor.has(refund.refundId)) paidFor.set(refund.refundId, refund);
+  return events.map((event) => {
+    const sale = toSale(event, accounts, references.get(event.id) ?? null, []);
+    sale.reversals = saleReversals(
+      sale,
+      reversalsOf.get(event.id) ?? [],
+      paidFor,
+    );
+    return sale;
+  });
+}
+
+/**
+ * A Sale's reversals as they stand: a line two Devices offline both reversed
+ * counts once, for the first, and a reversal left with no line is dropped.
+ */
+function saleReversals(
+  sale: Sale,
+  events: readonly BusinessEvent[],
+  paidFor: ReadonlyMap<string, RefundPayment>,
+): SaleReversal[] {
+  const undone = new Set<number>();
+  const reversals: SaleReversal[] = [];
+  for (const event of events) {
+    const { reason, lines } = saleReversed(event);
+    const undoneNow: ReversedLine[] = [];
+    let refund = 0;
+    for (const { line, restock } of lines) {
+      const saleLine = sale.lines[line];
+      if (!saleLine || undone.has(line)) continue;
+      undone.add(line);
+      undoneNow.push({ line, restocked: restock });
+      refund += saleLine.quantity * saleLine.unitPrice;
+    }
+    if (undoneNow.length === 0) continue;
+    const owed = sale.layawayId === null ? pesos(refund) : pesos(0);
+    reversals.push({
+      id: event.id,
+      reason,
+      lines: undoneNow,
+      refund: owed,
+      refundPaid: owed > 0 ? (paidFor.get(event.id) ?? null) : null,
+      recordedAt: event.deviceTime,
+      recordedBy: event.userId,
+      deviceId: event.deviceId,
+    });
+  }
+  return reversals;
+}
+
+/** The places of the Sale's lines its Sale Reversals undid. */
+export function reversedLines(sale: Pick<Sale, "reversals">) {
+  return new Set(
+    sale.reversals.flatMap((reversal) =>
+      reversal.lines.map(({ line }) => line),
+    ),
   );
+}
+
+/** Whether Sale Reversals undid every line of the Sale. */
+export function wholeSaleReversed(sale: Pick<Sale, "lines" | "reversals">) {
+  return reversedLines(sale).size === sale.lines.length;
+}
+
+/** The Sale's lines no Sale Reversal undid. */
+export function standingLines(sale: Pick<Sale, "lines" | "reversals">) {
+  const undone = reversedLines(sale);
+  return sale.lines.filter((_, line) => !undone.has(line));
 }
 
 /** Each Sale's Fiscal Document Reference as last added, by Sale id. */
@@ -475,6 +595,30 @@ export function soldUnits(
     productId,
     quantity,
     serials,
+  }));
+}
+
+/**
+ * The units a Sale Reversal's Business Event undid, by their Sale and line,
+ * and whether they returned to Stock. A line two Devices offline both
+ * reversed appears in both; Stock counts it once.
+ */
+export function reversedUnits(event: BusinessEvent): {
+  saleId: string;
+  line: number;
+  productId: string;
+  quantity: number;
+  serials: string[];
+  restock: boolean;
+}[] {
+  const { saleId, lines } = saleReversed(event);
+  return lines.map(({ line, productId, quantity, serials, restock }) => ({
+    saleId,
+    line,
+    productId,
+    quantity,
+    serials,
+    restock,
   }));
 }
 
@@ -517,7 +661,8 @@ export type SerialSoldTwice = {
 
 /**
  * Every Sale of a unit an earlier Sale already sold, in Device time, as two
- * Devices offline can record: one for each Sale after the first.
+ * Devices offline can record: one for each Sale after the first. A line a
+ * Sale Reversal undid no longer sells its units.
  */
 export function serialsSoldTwice(sales: readonly Sale[]): SerialSoldTwice[] {
   const first = new Map<string, Sale>();
@@ -528,7 +673,7 @@ export function serialsSoldTwice(sales: readonly Sale[]): SerialSoldTwice[] {
       a.id.localeCompare(b.id),
   );
   for (const sale of inDeviceTime)
-    for (const { productId, serials } of sale.lines)
+    for (const { productId, serials } of standingLines(sale))
       for (const serial of serials) {
         const unit = unitKey(productId, serial);
         const earlier = first.get(unit);
@@ -543,10 +688,18 @@ function unitKey(productId: string, serial: string) {
   return `${productId}\n${serial}`;
 }
 
+/** Oldest first in Device time. */
+function byDeviceTime(a: BusinessEvent, b: BusinessEvent) {
+  return (
+    a.deviceTime.getTime() - b.deviceTime.getTime() || a.id.localeCompare(b.id)
+  );
+}
+
 function toSale(
   event: BusinessEvent,
   accounts: Awaited<ReturnType<typeof accountsById>>,
   fiscalDocumentReference: string | null,
+  reversals: SaleReversal[],
 ): Sale {
   const { customerId, lines, payments, receiptSeq, layawayId } =
     saleRecorded(event);
@@ -565,6 +718,7 @@ function toSale(
     recordedBy: event.userId,
     deviceId: event.deviceId,
     authorization: event.authorization,
+    reversals,
   };
 }
 
@@ -636,4 +790,41 @@ function saleRecorded(event: BusinessEvent): StoredSale {
       layawayId: payload.layawayId ?? null,
     };
   throw new Error(`Business Event ${event.id} is not a valid Sale.`);
+}
+
+function isReversedLine(value: unknown): value is SaleReversedLine {
+  return (
+    isRecord(value) &&
+    Number.isSafeInteger(value.line) &&
+    typeof value.productId === "string" &&
+    Number.isSafeInteger(value.quantity) &&
+    Array.isArray(value.serials) &&
+    value.serials.every((serial) => typeof serial === "string") &&
+    typeof value.restock === "boolean"
+  );
+}
+
+function saleReversed(event: BusinessEvent): SaleReversed {
+  const { payload } = event;
+  if (
+    isRecord(payload) &&
+    typeof payload.saleId === "string" &&
+    typeof payload.reason === "string" &&
+    Array.isArray(payload.lines) &&
+    payload.lines.every(isReversedLine)
+  )
+    return {
+      saleId: payload.saleId,
+      reason: payload.reason,
+      lines: payload.lines.map(
+        ({ line, productId, quantity, serials, restock }) => ({
+          line,
+          productId,
+          quantity,
+          serials,
+          restock,
+        }),
+      ),
+    };
+  throw new Error(`Business Event ${event.id} is not a valid Sale Reversal.`);
 }

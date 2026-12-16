@@ -5,14 +5,20 @@
  * still adds what they moved since it was noted. A Sale takes known Stock
  * down, below zero too, and a Purchase raises it; both leave an Uncounted
  * Product unknown, but a Product first created in a Purchase starts with the
- * Stock received. A Serialized Product's units in Stock keep their serials,
- * as the count that set its Stock recorded them, plus the serials received
- * and less the serials sold since.
+ * Stock received. A Sale Reversal returns a line's units to Stock, as a
+ * movement, only when they came back sellable. A Serialized Product's units
+ * in Stock keep their serials, as the count that set its Stock recorded them,
+ * plus the serials received or returned and less the serials sold since.
  */
 import { isStoredSerials, listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
 import { PURCHASE_RECORDED, receivedUnits } from "../purchasing";
-import { SALE_RECORDED, soldUnits } from "../sales";
+import {
+  reversedUnits,
+  SALE_RECORDED,
+  SALE_REVERSED,
+  soldUnits,
+} from "../sales";
 
 export const STOCK_COUNT_RECORDED = "StockCountRecorded";
 export const STOCK_COUNT_CONFIRMED = "StockCountConfirmed";
@@ -105,23 +111,32 @@ export type LedgerSource = {
   /** The Products whose units are identified by their serials. */
   serializedIds: Set<string>;
   counts: BusinessEvent[];
-  /** Confirmations, discards, adjustments, Sales, and Purchases, oldest first in Device time. */
+  /** Confirmations, discards, adjustments, Sales, Sale Reversals, and Purchases, oldest first in Device time. */
   timeline: BusinessEvent[];
 };
 
 export async function readLedgerSource({
   events,
 }: Pick<Ports, "events">): Promise<LedgerSource> {
-  const [products, counts, confirmed, discarded, adjusted, sold, received] =
-    await Promise.all([
-      listProducts({ events }),
-      events.ofType(STOCK_COUNT_RECORDED),
-      events.ofType(STOCK_COUNT_CONFIRMED),
-      events.ofType(STOCK_COUNT_LINE_DISCARDED),
-      events.ofType(STOCK_ADJUSTED),
-      events.ofType(SALE_RECORDED),
-      events.ofType(PURCHASE_RECORDED),
-    ]);
+  const [
+    products,
+    counts,
+    confirmed,
+    discarded,
+    adjusted,
+    sold,
+    reversed,
+    received,
+  ] = await Promise.all([
+    listProducts({ events }),
+    events.ofType(STOCK_COUNT_RECORDED),
+    events.ofType(STOCK_COUNT_CONFIRMED),
+    events.ofType(STOCK_COUNT_LINE_DISCARDED),
+    events.ofType(STOCK_ADJUSTED),
+    events.ofType(SALE_RECORDED),
+    events.ofType(SALE_REVERSED),
+    events.ofType(PURCHASE_RECORDED),
+  ]);
   return {
     productIds: products.map((product) => product.id),
     serializedIds: new Set(
@@ -135,6 +150,7 @@ export async function readLedgerSource({
       ...discarded,
       ...adjusted,
       ...sold,
+      ...reversed,
       ...received,
     ].toSorted(inDeviceTime),
   };
@@ -159,6 +175,8 @@ export function fold(source: LedgerSource, until?: Date) {
     ]),
   );
   const counts = new Map<string, StockCount>();
+  // Sale Lines already reversed: two Devices offline may reverse one twice.
+  const reversedLines = new Set<string>();
   for (const event of source.counts)
     if (!until || event.deviceTime <= until)
       counts.set(event.id, newCount(event));
@@ -179,6 +197,24 @@ export function fold(source: LedgerSource, until?: Date) {
         for (const serial of serials) product.serials.delete(serial);
         if (product.quantity === null) product.movedWhileUncounted += quantity;
         else setQuantity(product, product.quantity - quantity, event);
+      }
+    } else if (event.type === SALE_REVERSED) {
+      // A movement back in, for the units that came back sellable.
+      for (const unit of reversedUnits(event)) {
+        const key = `${unit.saleId}:${unit.line}`;
+        const product = stock.get(unit.productId);
+        if (reversedLines.has(key) || !product) continue;
+        reversedLines.add(key);
+        if (!unit.restock) continue;
+        product.movements.push({
+          at: event.deviceTime,
+          delta: unit.quantity,
+          serials: unit.serials,
+        });
+        for (const serial of unit.serials) product.serials.add(serial);
+        if (product.quantity === null)
+          product.movedWhileUncounted += unit.quantity;
+        else setQuantity(product, product.quantity + unit.quantity, event);
       }
     } else if (event.type === PURCHASE_RECORDED) {
       // A movement: known Stock goes up. A Product first created in this
