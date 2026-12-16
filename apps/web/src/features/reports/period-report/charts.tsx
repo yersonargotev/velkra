@@ -7,24 +7,37 @@ import { useMemo } from "react";
 
 import { formatPesos } from "@velkra/ui/lib/format";
 
-/** One bar: what it names and its amount in pesos. */
-export type Bar = { label: string; value: number };
+/** One bar: what it names and its amount in pesos; null draws none. */
+export type Bar = { label: string; value: number | null };
 
 const compact = new Intl.NumberFormat("es-CO", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
 
-/** Amounts on an axis, as in "1,5 M". */
-function axisPesos(value: number) {
-  return compact.format(value);
-}
+/** The axis of amounts, as in "1,5 M". */
+const pesosAxis = {
+  scale: scaleLinear,
+  nice: true,
+  grid: true,
+  axis: { ticks: { format: (value: number) => compact.format(value) } },
+};
+
+/** A bar's tooltip, as in "15 dic: $ 85.000". */
+const pesosTooltip = {
+  use: tooltip,
+  format: (point: { datum: Bar }) =>
+    `${point.datum.label}: ${formatPesos(point.datum.value ?? 0)}`,
+};
 
 /** The brand color for every bar, set where the chart inherits its palette. */
 const palette = {
   "--ts-chart-1": "var(--color-brand)",
   color: "var(--color-quiet)",
 } as React.CSSProperties;
+
+/** The most bars a ranking shows. */
+const RANKED_MAX = 8;
 
 /** The longest name a horizontal bar shows before cutting it. */
 const LABEL_MAX = 16;
@@ -35,7 +48,8 @@ function shortLabel(label: string) {
 
 /**
  * Amounts per day or month, as vertical bars in order: what the period's
- * figures do over time. A negative Estimated Margin goes below the line.
+ * figures do over time. A negative Estimated Margin goes below the line, and
+ * an unknown one draws no bar.
  */
 export function PeriodBars({
   bars,
@@ -50,18 +64,9 @@ export function PeriodBars({
         marks: [barY(bars, { x: "label", y: "value", radius: { end: 3 } })],
         scales: {
           x: { scale: () => scaleBand().padding(0.2) },
-          y: {
-            scale: scaleLinear,
-            nice: true,
-            grid: true,
-            axis: { ticks: { format: axisPesos } },
-          },
+          y: pesosAxis,
         },
-        tooltip: {
-          use: tooltip,
-          format: (point) =>
-            `${point.datum.label}: ${formatPesos(point.datum.value)}`,
-        },
+        tooltip: pesosTooltip,
       }),
     [bars],
   );
@@ -72,27 +77,22 @@ export function PeriodBars({
   );
 }
 
-/**
- * Amounts per Product, Category, or kind, as horizontal bars, largest first,
- * at most `limit` of them.
- */
+/** Amounts per Product, Category, or kind, as horizontal bars, the largest first. */
 export function RankedBars({
   bars,
   ariaLabel,
-  limit = 8,
 }: {
   bars: readonly Bar[];
   ariaLabel: string;
-  limit?: number;
 }) {
   const shown = useMemo(
     () =>
-      bars.slice(0, limit).map(({ label, value }) => ({
+      bars.slice(0, RANKED_MAX).map(({ label, value }) => ({
         label,
         value,
         short: shortLabel(label),
       })),
-    [bars, limit],
+    [bars],
   );
   const definition = useMemo(
     () =>
@@ -106,19 +106,10 @@ export function RankedBars({
           }),
         ],
         scales: {
-          x: {
-            scale: scaleLinear,
-            nice: true,
-            grid: true,
-            axis: { ticks: { format: axisPesos } },
-          },
+          x: pesosAxis,
           y: { scale: () => scaleBand().padding(0.25) },
         },
-        tooltip: {
-          use: tooltip,
-          format: (point) =>
-            `${point.datum.label}: ${formatPesos(point.datum.value)}`,
-        },
+        tooltip: pesosTooltip,
       }),
     [shown],
   );

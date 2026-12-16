@@ -4,8 +4,8 @@
  * Movements over a period of Bogota dates. Administrators only.
  */
 export {
-  bogotaDate,
   type ExpenseCategoryRow,
+  type Granularity,
   type MarginFigure,
   type MovementKind,
   type MovementRow,

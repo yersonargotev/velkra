@@ -5,7 +5,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 
-import { features } from "./columns";
+import { reportFeatures } from "./columns";
 
 /**
  * A compact report table that fits a phone: its first column names the row,
@@ -18,11 +18,11 @@ export function ReportTable<TRow extends RowData>({
   empty,
 }: {
   label: string;
-  columns: ReturnType<ColumnHelper<typeof features, TRow>["columns"]>;
+  columns: ReturnType<ColumnHelper<typeof reportFeatures, TRow>["columns"]>;
   rows: TRow[];
   empty: string;
 }) {
-  const table = useTable({ features, columns, data: rows });
+  const table = useTable({ features: reportFeatures, columns, data: rows });
   if (rows.length === 0)
     return (
       <p className="px-3 py-4 text-center text-[13px] text-quiet">{empty}</p>

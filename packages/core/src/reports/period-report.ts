@@ -19,6 +19,9 @@ import { listSales, type SaleLine } from "../sales";
 /** Bogota dates, both included, as `2026-12-15`. */
 export type Period = { from: string; to: string };
 
+/** Days for a period up to a month long, months beyond. */
+export type Granularity = "day" | "month";
+
 /** The periods offered ready-made. */
 export type PeriodPreset = "today" | "last7Days" | "thisMonth" | "lastMonth";
 
@@ -87,8 +90,7 @@ export type MovementRow = {
 
 export type PeriodReport = {
   period: Period;
-  /** Days for a period up to a month long, months beyond. */
-  granularity: "day" | "month";
+  granularity: Granularity;
   sales: SalesFigures;
   margin: {
     figure: MarginFigure;
@@ -127,7 +129,7 @@ const bogotaDateFormat = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** The instant's date in America/Bogota, as `2026-12-15`. */
-export function bogotaDate(at: Date) {
+function bogotaDate(at: Date) {
   return bogotaDateFormat.format(at);
 }
 
@@ -170,7 +172,8 @@ export async function periodReport(
     const date = bogotaDate(at);
     return date >= from && date <= to;
   };
-  const granularity = daysBetween(from, to) < DAYS_BY_DAY ? "day" : "month";
+  const granularity: Granularity =
+    daysBetween(from, to) < DAYS_BY_DAY ? "day" : "month";
   const bucketOf = (at: Date) =>
     granularity === "day" ? bogotaDate(at) : bogotaDate(at).slice(0, 7);
 
@@ -210,29 +213,22 @@ export async function periodReport(
     kind: MovementKind,
     direction: MovementRow["direction"],
     amount: Pesos,
-  ) => {
-    const row = movementRows.get(kind) ?? {
+  ) =>
+    addTo(movementRows, kind, amount, () => ({
       kind,
       direction,
       amount: pesos(0),
       count: 0,
-    };
-    row.amount = pesos(row.amount + amount);
-    row.count += 1;
-    movementRows.set(kind, row);
-  };
+    }));
   for (const expense of expenses) {
     if (expense.voided || !within(expense.recordedAt)) continue;
     const { id, name } = expense.category;
-    const row = expenseRows.get(id) ?? {
+    addTo(expenseRows, id, expense.amount, () => ({
       id,
       name,
       amount: pesos(0),
       count: 0,
-    };
-    row.amount = pesos(row.amount + expense.amount);
-    row.count += 1;
-    expenseRows.set(id, row);
+    }));
     move("expense", "out", expense.amount);
   }
   for (const movement of movements) {
@@ -355,6 +351,19 @@ class MarginTally {
   }
 }
 
+/** Adds one record's amount to the row for `key`, which `start` begins. */
+function addTo<K, R extends { amount: Pesos; count: number }>(
+  rows: Map<K, R>,
+  key: K,
+  amount: Pesos,
+  start: () => R,
+) {
+  const row = rows.get(key) ?? start();
+  row.amount = pesos(row.amount + amount);
+  row.count += 1;
+  rows.set(key, row);
+}
+
 /** The row for `id`, started on its first line. */
 function tally(
   rows: Map<string | null, SoldTally>,
@@ -379,7 +388,7 @@ function soldRows(rows: Map<string | null, SoldTally>) {
 }
 
 /** Every day, or every month, from the period's start to its end. */
-function bucketKeys({ from, to }: Period, granularity: "day" | "month") {
+function bucketKeys({ from, to }: Period, granularity: Granularity) {
   const keys: string[] = [];
   if (granularity === "day")
     for (let day = from; day <= to; day = addDays(day, 1)) keys.push(day);

@@ -1,12 +1,13 @@
 import { useState } from "react";
 
 import {
+  type ExpenseCategoryRow,
   type MarginFigure,
   type MovementKind,
   type MovementRow,
   type Period,
   type PeriodPreset,
-  type PeriodReport as Report,
+  type PeriodReport,
   presetPeriod,
   type ReportBucket,
   type SoldRow,
@@ -69,6 +70,8 @@ function bucketTick(key: string) {
     : `${month} ${key.slice(2, 4)}`;
 }
 
+const NO_SALES = "No hay ventas en este periodo.";
+
 const MOVEMENT_LABELS: Record<MovementKind, string> = {
   ...KIND_LABELS,
   expense: "Gastos",
@@ -81,59 +84,62 @@ const DIRECTION_LABELS: Record<MovementRow["direction"], string> = {
   within: "Entre cuentas",
 };
 
-const buckets = columnHelper<ReportBucket>();
-const salesColumns = buckets.columns([
-  buckets.accessor("key", {
+const bucketColumn = columnHelper<ReportBucket>();
+const salesColumns = bucketColumn.columns([
+  bucketColumn.accessor("key", {
     header: "Fecha",
     cell: (c) => bucketName(c.getValue()),
   }),
-  buckets.accessor((row) => row.sales.count, { id: "count", header: "Ventas" }),
-  buckets.accessor((row) => row.sales.total, {
+  bucketColumn.accessor((row) => row.sales.count, {
+    id: "count",
+    header: "Ventas",
+  }),
+  bucketColumn.accessor((row) => row.sales.total, {
     id: "total",
     header: "Total",
     cell: (c) => formatPesos(c.getValue()),
   }),
-  buckets.accessor((row) => row.sales.discounts, {
+  bucketColumn.accessor((row) => row.sales.discounts, {
     id: "discounts",
     header: "Descuentos",
     cell: (c) => formatPesos(c.getValue()),
   }),
 ]);
-const marginColumns = buckets.columns([
-  buckets.accessor("key", {
+const marginColumns = bucketColumn.columns([
+  bucketColumn.accessor("key", {
     header: "Fecha",
     cell: (c) => bucketName(c.getValue()),
   }),
-  buckets.accessor("margin", {
+  bucketColumn.accessor("margin", {
     header: "Margen",
-    cell: (c) => <MarginAmount figure={c.getValue()} />,
+    cell: (c) => marginAmount(c.getValue()),
   }),
-  buckets.accessor("margin", {
+  bucketColumn.accessor("margin", {
     id: "percent",
     header: "%",
-    cell: (c) => <MarginPercent figure={c.getValue()} />,
+    cell: (c) => marginPercent(c.getValue()),
   }),
 ]);
 
-const sold = columnHelper<SoldRow>();
+const soldColumn = columnHelper<SoldRow>();
 function soldColumns(nameHeader: string, unnamed: string) {
-  return sold.columns([
-    sold.accessor("name", {
+  return soldColumn.columns([
+    soldColumn.accessor("name", {
       header: nameHeader,
       cell: (c) => c.getValue() ?? unnamed,
     }),
-    sold.accessor("units", { header: "Unid." }),
-    sold.accessor("total", {
+    soldColumn.accessor("units", { header: "Unid." }),
+    soldColumn.accessor("total", {
       header: "Total",
       cell: (c) => formatPesos(c.getValue()),
     }),
-    sold.accessor("margin", {
+    soldColumn.accessor("margin", {
       header: "Margen",
       cell: (c) => (
         <>
-          <MarginAmount figure={c.getValue()} />
+          {marginAmount(c.getValue())}
           <span className="block text-xs text-quiet">
-            <MarginPercent figure={c.getValue()} />
+            {marginPercent(c.getValue())}
           </span>
         </>
       ),
@@ -143,19 +149,19 @@ function soldColumns(nameHeader: string, unnamed: string) {
 const productColumns = soldColumns("Producto", "Producto");
 const categoryColumns = soldColumns("Categoría", "Sin categoría");
 
-const expenses = columnHelper<Report["expenses"]["categories"][number]>();
-const expenseColumns = expenses.columns([
-  expenses.accessor("name", { header: "Categoría" }),
-  expenses.accessor("count", { header: "Gastos" }),
-  expenses.accessor("amount", {
+const expenseColumn = columnHelper<ExpenseCategoryRow>();
+const expenseColumns = expenseColumn.columns([
+  expenseColumn.accessor("name", { header: "Categoría" }),
+  expenseColumn.accessor("count", { header: "Gastos" }),
+  expenseColumn.accessor("amount", {
     header: "Total",
     cell: (c) => formatPesos(c.getValue()),
   }),
 ]);
 
-const movements = columnHelper<MovementRow>();
-const movementColumns = movements.columns([
-  movements.accessor("kind", {
+const movementColumn = columnHelper<MovementRow>();
+const movementColumns = movementColumn.columns([
+  movementColumn.accessor("kind", {
     header: "Tipo",
     cell: (c) => (
       <>
@@ -166,8 +172,8 @@ const movementColumns = movements.columns([
       </>
     ),
   }),
-  movements.accessor("count", { header: "Cant." }),
-  movements.accessor("amount", {
+  movementColumn.accessor("count", { header: "Cant." }),
+  movementColumn.accessor("amount", {
     header: "Total",
     cell: (c) => formatPesos(c.getValue()),
   }),
@@ -178,11 +184,21 @@ function soldBars(rows: SoldRow[], unnamed: string): Bar[] {
   return rows.map((row) => ({ label: row.name ?? unnamed, value: row.total }));
 }
 
-function MarginAmount({ figure }: { figure: MarginFigure }) {
+/** How many Sales Estimated Margin leaves out; null for none. */
+function excludedNote(excludedSales: number) {
+  if (excludedSales === 0) return null;
+  return excludedSales === 1
+    ? "1 venta con costo desconocido no se incluye."
+    : `${excludedSales} ventas con costo desconocido no se incluyen.`;
+}
+
+/** A margin in pesos, or "—" while unknown. */
+function marginAmount(figure: MarginFigure) {
   return figure ? formatPesos(figure.amount) : "—";
 }
 
-function MarginPercent({ figure }: { figure: MarginFigure }) {
+/** A margin's percentage of the Sales it covers, or "—" while unknown. */
+function marginPercent(figure: MarginFigure) {
   return figure ? formatPercent(figure.percent) : "—";
 }
 
@@ -192,7 +208,7 @@ function MarginPercent({ figure }: { figure: MarginFigure }) {
  * Expenses by category, and Cash Movements by kind, each as a chart and a
  * table. Everything comes from this Device's events, so it works offline.
  */
-export function PeriodReport({ onBack }: { onBack: () => void }) {
+export function Reports({ onBack }: { onBack: () => void }) {
   const [preset, setPreset] = useState<PeriodPreset | "custom">("thisMonth");
   // Ready-made periods count from when the screen opened.
   const [now] = useState(() => new Date());
@@ -277,7 +293,9 @@ export function PeriodReport({ onBack }: { onBack: () => void }) {
           ) : null}
           <p className="col-span-2 text-[13px] text-quiet">
             {invalid
-              ? "La fecha final debe ser igual o posterior a la inicial."
+              ? period.from && period.to
+                ? "La fecha final debe ser igual o posterior a la inicial."
+                : "Elige las dos fechas."
               : `Del ${formatCalendarDate(period.from)} al ${formatCalendarDate(period.to)}, en hora de Bogotá`}
           </p>
         </fieldset>
@@ -288,8 +306,8 @@ export function PeriodReport({ onBack }: { onBack: () => void }) {
   );
 }
 
-function ReportSections({ report }: { report: Report }) {
-  const per = report.granularity === "day" ? "día" : "mes";
+function ReportSections({ report }: { report: PeriodReport }) {
+  const perBucket = report.granularity === "day" ? "día" : "mes";
   const withSales = report.buckets.filter(({ sales }) => sales.count > 0);
   const salesBars: Bar[] = report.buckets.map(({ key, sales }) => ({
     label: bucketTick(key),
@@ -297,7 +315,7 @@ function ReportSections({ report }: { report: Report }) {
   }));
   const marginBars: Bar[] = report.buckets.map(({ key, margin }) => ({
     label: bucketTick(key),
-    value: margin?.amount ?? 0,
+    value: margin?.amount ?? null,
   }));
   const { figure, excludedSales } = report.margin;
 
@@ -315,12 +333,12 @@ function ReportSections({ report }: { report: Report }) {
             value={formatPesos(report.sales.discounts)}
           />
         </dl>
-        <PeriodBars bars={salesBars} ariaLabel={`Ventas por ${per}`} />
+        <PeriodBars bars={salesBars} ariaLabel={`Ventas por ${perBucket}`} />
         <ReportTable
-          label={`Ventas por ${per}`}
+          label={`Ventas por ${perBucket}`}
           columns={salesColumns}
           rows={withSales}
-          empty="No hay ventas en este periodo."
+          empty={NO_SALES}
         />
       </section>
 
@@ -329,32 +347,23 @@ function ReportSections({ report }: { report: Report }) {
           Margen estimado
         </h2>
         <dl className="grid grid-cols-2 gap-2">
-          <Stat
-            label="Margen"
-            value={figure ? formatPesos(figure.amount) : "—"}
-          />
-          <Stat
-            label="Sobre las ventas"
-            value={figure ? formatPercent(figure.percent) : "—"}
-          />
+          <Stat label="Margen" value={marginAmount(figure)} />
+          <Stat label="Sobre las ventas" value={marginPercent(figure)} />
         </dl>
         <p className="text-[13px] leading-[1.45] text-quiet">
           Antes de gastos, fletes y otros costos.{" "}
-          {excludedSales === 1
-            ? "1 venta con costo desconocido no se incluye."
-            : excludedSales > 1
-              ? `${excludedSales} ventas con costo desconocido no se incluyen.`
-              : "Todas las ventas tienen costo conocido."}
+          {excludedNote(excludedSales) ??
+            "Todas las ventas tienen costo conocido."}
         </p>
         <PeriodBars
           bars={marginBars}
-          ariaLabel={`Margen estimado por ${per}`}
+          ariaLabel={`Margen estimado por ${perBucket}`}
         />
         <ReportTable
-          label={`Margen estimado por ${per}`}
+          label={`Margen estimado por ${perBucket}`}
           columns={marginColumns}
           rows={withSales}
-          empty="No hay ventas en este periodo."
+          empty={NO_SALES}
         />
       </section>
 
@@ -370,8 +379,9 @@ function ReportSections({ report }: { report: Report }) {
           label="Ventas y margen por producto"
           columns={productColumns}
           rows={report.products}
-          empty="No hay ventas en este periodo."
+          empty={NO_SALES}
         />
+        <ExcludedFromMargin excludedSales={excludedSales} />
       </section>
 
       <section
@@ -389,8 +399,9 @@ function ReportSections({ report }: { report: Report }) {
           label="Ventas y margen por categoría"
           columns={categoryColumns}
           rows={report.categories}
-          empty="No hay ventas en este periodo."
+          empty={NO_SALES}
         />
+        <ExcludedFromMargin excludedSales={excludedSales} />
       </section>
 
       <section aria-labelledby="expenses-title" className="flex flex-col gap-3">
@@ -429,7 +440,6 @@ function ReportSections({ report }: { report: Report }) {
             value: row.amount,
           }))}
           ariaLabel="Movimientos de caja por tipo"
-          limit={report.movements.length}
         />
         <ReportTable
           label="Movimientos de caja por tipo"
@@ -440,6 +450,14 @@ function ReportSections({ report }: { report: Report }) {
       </section>
     </>
   );
+}
+
+/** Notes, under a table's margins, the Sales they leave out. */
+function ExcludedFromMargin({ excludedSales }: { excludedSales: number }) {
+  const note = excludedNote(excludedSales);
+  return note ? (
+    <p className="text-xs leading-[1.45] text-quiet">Margen: {note}</p>
+  ) : null;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
