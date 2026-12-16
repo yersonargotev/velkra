@@ -4,8 +4,7 @@
  * database, check its Business Events, point an API at it, and enroll a
  * replacement phone, which recovers the Store as it was at the backup.
  */
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { createServer } from "node:net";
+import { type ChildProcess, execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -15,9 +14,11 @@ import {
   bootstrapCode,
   enroll,
   expenseList,
+  freePort,
   newPhone,
   recordExpense,
   runDir,
+  startServer,
   syncRegion,
   uniquePrefix,
   unlockAs,
@@ -55,32 +56,13 @@ function backupCommand(...args: string[]) {
 const eventCount = (summary: string) =>
   Number(/Business Events: (\d+)/.exec(summary)?.[1]);
 
-async function freePort() {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  if (!address || typeof address === "string") throw new Error("No port.");
-  return address.port;
-}
-
-/** Starts a process and waits until `url` answers. */
+/** Starts a process this test stops, and waits until `url` answers. */
 async function serve(
   command: string[],
   url: string,
   options: { cwd: string; env?: Record<string, string> },
 ) {
-  const [executable = "", ...args] = command;
-  started.push(
-    spawn(executable, args, {
-      cwd: options.cwd,
-      env: { ...process.env, ...options.env },
-      stdio: "ignore",
-    }),
-  );
-  await expect(async () => {
-    await fetch(url);
-  }).toPass({ timeout: 15_000 });
+  started.push(await startServer(command, url, options));
   return url;
 }
 

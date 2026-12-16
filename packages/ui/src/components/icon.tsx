@@ -20,6 +20,7 @@ const PATHS = {
   transfer: "M4 8h15l-4-4M20 16H5l4 4",
   box: "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
 } as const;
 
 /** A decorative stroke icon from the Variant A prototype. */

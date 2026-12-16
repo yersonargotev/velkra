@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { join } from "node:path";
 
 import { type Browser, expect, type Page, test } from "@playwright/test";
@@ -46,6 +47,34 @@ export function bootstrapCode(
  * Devices that raced to an empty Store each created one, all with this PIN.
  */
 export const ADMINISTRATOR = { name: "Administradora", pin: "1234" };
+
+/** A port nothing listens on, for a server a test starts on its own. */
+export async function freePort() {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  if (!address || typeof address === "string") throw new Error("No port.");
+  return address.port;
+}
+
+/** Starts a process, such as a Store database or an API of a test's own, and waits until `url` answers. */
+export async function startServer(
+  command: string[],
+  url: string,
+  options: { cwd: string; env?: Record<string, string> },
+): Promise<ChildProcess> {
+  const [executable = "", ...args] = command;
+  const child = spawn(executable, args, {
+    cwd: options.cwd,
+    env: { ...process.env, ...options.env },
+    stdio: "ignore",
+  });
+  await expect(async () => {
+    await fetch(url);
+  }).toPass({ timeout: 15_000 });
+  return child;
+}
 
 /** Another phone: a new browser context, so a Device of its own. */
 export async function newPhone(browser: Browser) {

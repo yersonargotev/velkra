@@ -13,7 +13,10 @@ export const productsCollection = listedCollection("products", () =>
   listProducts({ events: deviceEvents }),
 );
 
-/** Each Product's Stock, by Product id: a null quantity is an Uncounted Product. */
+/**
+ * Each Product's Stock and the serials of its units, by Product id: a null
+ * quantity is an Uncounted Product.
+ */
 export const stockCollection = listedCollection("stock", async () =>
   (await listStock({ events: deviceEvents })).map((stock) =>
     Object.assign(stock, { id: stock.productId }),

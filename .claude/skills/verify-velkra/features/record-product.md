@@ -36,5 +36,5 @@ Preconditions:
 
 - Only the name is required; Category, brand, reference, color, and attributes are optional. Tapping the chosen Category again leaves the Product without one.
 - The submit button stays tappable while the name is blank, on purpose: the tap explains what is missing.
-- There is no search yet (#28) and no Stock Count yet (#29): every Product reads `Sin contar`.
+- There is no Stock Count yet (#29): every Product reads `Sin contar`.
 - `apps/web/e2e/catalog.e2e.ts` drives `product-create`, `product-duplicate`, and `product-admin-fields` on every CI build.
