@@ -51,6 +51,11 @@ test("an Expense without a description is refused with a reason", async ({
 }) => {
   await enroll(page);
   await page.goto("/gasto");
+  // A fresh load picks the first category once the categories load.
+  await expect(page.getByRole("button", { name: "Servicios" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   await page.getByLabel("Monto del gasto").fill("5000");
   await page.getByRole("button", { name: /Registrar gasto/ }).click();
