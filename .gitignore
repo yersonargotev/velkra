@@ -14,6 +14,8 @@ local.db
 local.db-*
 access.db
 access.db-*
+sync.db
+sync.db-*
 
 # Environment variables
 .env

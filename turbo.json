@@ -39,6 +39,10 @@
     "db:local": {
       "cache": false,
       "persistent": true
+    },
+    "db:sync": {
+      "cache": false,
+      "persistent": true
     }
   },
   "globalEnv": [

@@ -47,7 +47,15 @@ An enrolled Device then issues single-use enrollment codes, valid for 10 minutes
 
 With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
 
-`turso dev` (`bun run db:local`) does not speak the Turso Sync protocol, so local development leaves `SYNC_URL` unset and each Device keeps its records local. Syncing two phones needs Turso Cloud or a local `tursodb` sync server ([local sync server](https://docs.turso.tech/sync/local-sync-server)). Devices apply the schema migrations to their local database and Turso Sync replicates them; do not run `db:migrate` against the synced database. The two-device proof on real phones ([#23](https://github.com/yersonargotev/velkra/issues/23)) confirms this end to end.
+`turso dev` (`bun run db:local`) does not speak the Turso Sync protocol. To sync phones locally, install `tursodb` once and run its sync server:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/tursodatabase/turso/releases/download/v0.8.4/turso_cli-installer.sh | sh
+bun run db:sync                                # sync server on http://127.0.0.1:8081, data in packages/db/sync.db
+SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sync through it
+```
+
+The local sync server checks no tokens and allows any origin. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
 
 ## Formatting and linting
 
