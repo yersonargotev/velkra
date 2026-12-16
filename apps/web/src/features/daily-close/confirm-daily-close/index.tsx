@@ -8,11 +8,9 @@ import {
   type DailyClose,
   type MethodTotals,
   type OpenClose,
-  type RegisterSource,
 } from "@velkra/core/daily-close";
 import { Icon } from "@velkra/ui/components/icon";
 import {
-  formatBogotaDate,
   formatBogotaDateTime,
   formatBogotaTime,
   formatDigits,
@@ -28,8 +26,10 @@ import { devicePorts, deviceStatus } from "../../../adapters/device-ports";
 import { devicePrefixes, thisDeviceId } from "../../../adapters/enrollment";
 import { registerDeviceCollection } from "../../../adapters/register-device-collection";
 import { currentActor } from "../../../adapters/session";
-import { KIND_LABELS, methodName } from "../../cash/cash-movement-labels";
+import { methodName } from "../../cash/cash-movement-labels";
 import { CloseReminder } from "../close-reminder";
+import { Breakdown, Counts, Informative, PeriodDates } from "../close-view";
+import { signed, SOURCE_LABELS } from "../close-view/labels";
 
 const MESSAGES: Record<
   Exclude<ConfirmDailyCloseError["kind"], "NotRegisterDevice">,
@@ -50,18 +50,6 @@ function message(error: ConfirmDailyCloseError) {
     : MESSAGES[error.kind];
 }
 
-/** What each source of money is called in the close. */
-const SOURCE_LABELS: Record<RegisterSource, string> = {
-  sales: "Ventas",
-  installments: "Abonos",
-  refunds: "Reembolsos",
-  expenses: "Gastos",
-  supplierPayments: "Pagos a proveedores",
-  ...KIND_LABELS,
-  reversals: "Reversiones",
-  conversions: "Separado convertido en venta",
-};
-
 /** How long the confirm button must be held. */
 const HOLD_MS = 1200;
 
@@ -69,13 +57,8 @@ const card =
   "flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--color-line)]";
 const cardTitle = "text-[13px] font-semibold text-quiet";
 const banner = "flex gap-2 rounded-xl px-3.5 py-2.5 text-[13px] leading-[1.45]";
-const kv = "flex items-baseline justify-between gap-3 text-[13px]";
 const amountBox =
   "flex min-h-[52px] items-center gap-1 rounded-[10px] bg-sunk px-3";
-
-function signed(amount: number) {
-  return amount < 0 ? `− ${formatPesos(-amount)}` : `+ ${formatPesos(amount)}`;
-}
 
 /** "Cuadra exacto", "Faltan $ X", or "Sobran $ X". */
 function Difference({ amount }: { amount: number }) {
@@ -171,7 +154,7 @@ export function ConfirmDailyClose({ onBack }: { onBack: () => void }) {
                 <Breakdown totals={totals} />
               </section>
             ))}
-            <Informative open={open} />
+            <Informative period={open} pendingRefunds={open.pendingRefunds} />
           </div>
         )
       ) : null}
@@ -243,31 +226,10 @@ function Period({ open }: { open: OpenClose }) {
       ) : null}
       <section aria-label="Período" className={card}>
         <h2 className={cardTitle}>Período</h2>
-        {open.dates.length === 0 ? (
-          <p className="text-[13px] text-quiet">
-            Nada registrado desde el último cierre.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {open.dates.map((day) => (
-              <li key={day.date} className={kv}>
-                <span className="font-semibold">
-                  {formatBogotaDate(new Date(`${day.date}T12:00:00-05:00`))}
-                </span>
-                <span className="text-right text-quiet">
-                  {day.saleCount === 1 ? "1 venta" : `${day.saleCount} ventas`}{" "}
-                  {formatPesos(day.sales)}
-                  {day.installments
-                    ? ` · Abonos ${formatPesos(day.installments)}`
-                    : ""}
-                  {day.movements
-                    ? ` · Movimientos ${signed(day.movements)}`
-                    : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PeriodDates
+          dates={open.dates}
+          empty="Nada registrado desde el último cierre."
+        />
         {others.length > 0 ? (
           <div className="mt-1 flex flex-col gap-0.5 text-xs text-quiet">
             <span className="font-semibold">Último registro recibido</span>
@@ -287,86 +249,6 @@ function Period({ open }: { open: OpenClose }) {
         ) : null}
       </section>
     </>
-  );
-}
-
-/** How a payment method's expected total adds up. */
-function Breakdown({ totals }: { totals: MethodTotals }) {
-  return (
-    <>
-      <p className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] text-quiet">Esperado</span>
-        <strong className="text-[22px] tracking-[-0.01em]">
-          {formatPesos(totals.expected)}
-        </strong>
-      </p>
-      <div className="flex flex-col gap-0.5">
-        {totals.method === "cash" ? (
-          <p className={kv}>
-            <span className="text-quiet">Apertura</span>
-            <span>{formatPesos(totals.opening)}</span>
-          </p>
-        ) : null}
-        {totals.sources.map(({ source, amount }) => (
-          <p key={source} className={kv}>
-            <span className="text-quiet">{SOURCE_LABELS[source]}</span>
-            <span>{signed(amount)}</span>
-          </p>
-        ))}
-        {totals.method !== "cash" && totals.sources.length === 0 ? (
-          <p className="text-[13px] text-quiet">Sin movimientos</p>
-        ) : null}
-      </div>
-    </>
-  );
-}
-
-/**
- * What is only informative: how many Sales, the Discounts given, the
- * Layaways converted into Sales, which bring no money, and the Refunds still
- * owed, which leave the Register only once paid.
- */
-function Informative({ open }: { open: OpenClose }) {
-  return (
-    <section aria-label="Para tener en cuenta" className={card}>
-      <h2 className={cardTitle}>Para tener en cuenta</h2>
-      <p className={kv}>
-        <span className="text-quiet">Ventas</span>
-        <span>{open.saleCount}</span>
-      </p>
-      <p className={kv}>
-        <span className="text-quiet">Descuentos dados</span>
-        <span>{formatPesos(open.discountTotal)}</span>
-      </p>
-      <p className={kv}>
-        <span className="text-quiet">Separados convertidos en venta</span>
-        <span>
-          {open.conversions.count}
-          {open.conversions.count > 0
-            ? ` · ${formatPesos(open.conversions.total)}`
-            : ""}
-        </span>
-      </p>
-      {open.conversions.count > 0 ? (
-        <p className="text-xs leading-[1.45] text-quiet">
-          Los pagaron sus abonos: no suman dinero a este cierre.
-        </p>
-      ) : null}
-      <p className={kv}>
-        <span className="text-quiet">Reembolsos pendientes</span>
-        <span>
-          {open.pendingRefunds.count}
-          {open.pendingRefunds.count > 0
-            ? ` · ${formatPesos(open.pendingRefunds.total)}`
-            : ""}
-        </span>
-      </p>
-      {open.pendingRefunds.count > 0 ? (
-        <p className="text-xs leading-[1.45] text-quiet">
-          Aún no salen de la caja: entran al cierre cuando se pagan.
-        </p>
-      ) : null}
-    </section>
   );
 }
 
@@ -619,7 +501,10 @@ function CloseForm({
                   </section>
                 ) : null}
 
-                <Informative open={open} />
+                <Informative
+                  period={open}
+                  pendingRefunds={open.pendingRefunds}
+                />
               </div>
 
               <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
@@ -758,39 +643,7 @@ function Confirmed({
             Apertura del próximo periodo: {formatPesos(cash?.counted ?? 0)}.
           </span>
         </output>
-        <section aria-label="Conteo" className={card}>
-          {close.counts.map(({ method, expected, counted, discrepancy }) => (
-            <div
-              key={method === "cash" ? "cash" : method.id}
-              className="flex flex-col gap-0.5"
-            >
-              <strong className="text-sm">{methodName(method)}</strong>
-              <p className={kv}>
-                <span className="text-quiet">Esperado</span>
-                <span>{formatPesos(expected)}</span>
-              </p>
-              <p className={kv}>
-                <span className="text-quiet">
-                  {method === "cash" ? "Contado" : "Confirmado"}
-                </span>
-                <span>{formatPesos(counted)}</span>
-              </p>
-              {discrepancy === 0 ? null : (
-                <p
-                  className={cn(kv, discrepancy < 0 ? "text-bad" : "text-warn")}
-                >
-                  <span>{discrepancy < 0 ? "Faltan" : "Sobran"}</span>
-                  <span>{formatPesos(Math.abs(discrepancy))}</span>
-                </p>
-              )}
-            </div>
-          ))}
-          {close.explanation ? (
-            <p className="text-[13px] text-quiet">
-              Explicación: {close.explanation}
-            </p>
-          ) : null}
-        </section>
+        <Counts close={close} />
       </div>
       <footer className="sticky bottom-0 border-t border-line bg-surface px-4 pt-3 pb-4">
         <button

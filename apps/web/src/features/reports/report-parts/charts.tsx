@@ -7,8 +7,11 @@ import { useMemo } from "react";
 
 import { formatPesos } from "@velkra/ui/lib/format";
 
-/** One bar: what it names and its amount in pesos; null draws none. */
+/** One bar: what it names and its amount; null draws none. */
 export type Bar = { label: string; value: number | null };
+
+/** What the bars measure: amounts in pesos, or how many of something. */
+export type BarUnit = "pesos" | "count";
 
 const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 
@@ -20,20 +23,33 @@ function axisPesos(value: number) {
   return decimal.format(value);
 }
 
-/** The axis of amounts. */
-const pesosAxis = {
-  scale: scaleLinear,
-  nice: true,
-  grid: true,
-  axis: { ticks: { format: axisPesos } },
-};
+/** A count on an axis: whole numbers only, so no tick reads "0,5". */
+function axisCount(value: number) {
+  return Number.isInteger(value) ? decimal.format(value) : "";
+}
 
-/** A bar's tooltip, as in "15 dic: $ 85.000". */
-const pesosTooltip = {
-  use: tooltip,
-  format: (point: { datum: Bar }) =>
-    `${point.datum.label}: ${formatPesos(point.datum.value ?? 0)}`,
-};
+/** The axis of amounts or counts. */
+function valueAxis(unit: BarUnit) {
+  return {
+    scale: scaleLinear,
+    nice: true,
+    grid: true,
+    axis: { ticks: { format: unit === "pesos" ? axisPesos : axisCount } },
+  };
+}
+
+/** A bar's tooltip, as in "15 dic: $ 85.000" or "Sin contar: 12". */
+function valueTooltip(unit: BarUnit) {
+  return {
+    use: tooltip,
+    format: (point: { datum: Bar }) =>
+      `${point.datum.label}: ${
+        unit === "pesos"
+          ? formatPesos(point.datum.value ?? 0)
+          : String(point.datum.value ?? 0)
+      }`,
+  };
+}
 
 /** The brand color for every bar, set where the chart inherits its palette. */
 const palette = {
@@ -52,16 +68,18 @@ function shortLabel(label: string) {
 }
 
 /**
- * Amounts per day or month, as vertical bars in order: what the period's
- * figures do over time. A negative Estimated Margin goes below the line, and
- * an unknown one draws no bar.
+ * Figures in a fixed order, as vertical bars: what they do over time, or
+ * across groups that follow each other, such as ages or due dates. A
+ * negative figure goes below the line, and an unknown one draws no bar.
  */
-export function PeriodBars({
+export function ColumnBars({
   bars,
   ariaLabel,
+  unit = "pesos",
 }: {
   bars: readonly Bar[];
   ariaLabel: string;
+  unit?: BarUnit;
 }) {
   const definition = useMemo(
     () =>
@@ -69,11 +87,11 @@ export function PeriodBars({
         marks: [barY(bars, { x: "label", y: "value", radius: { end: 3 } })],
         scales: {
           x: { scale: () => scaleBand().padding(0.2) },
-          y: pesosAxis,
+          y: valueAxis(unit),
         },
-        tooltip: pesosTooltip,
+        tooltip: valueTooltip(unit),
       }),
-    [bars],
+    [bars, unit],
   );
   return (
     <div style={palette}>
@@ -82,7 +100,7 @@ export function PeriodBars({
   );
 }
 
-/** Amounts per Product, Category, or kind, as horizontal bars, the largest first. */
+/** Amounts per Product, Category, Supplier, or kind, as horizontal bars, the largest first. */
 export function RankedBars({
   bars,
   ariaLabel,
@@ -111,10 +129,10 @@ export function RankedBars({
           }),
         ],
         scales: {
-          x: pesosAxis,
+          x: valueAxis("pesos"),
           y: { scale: () => scaleBand().padding(0.25) },
         },
-        tooltip: pesosTooltip,
+        tooltip: valueTooltip("pesos"),
       }),
     [shown],
   );

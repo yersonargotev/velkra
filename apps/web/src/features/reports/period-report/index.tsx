@@ -12,14 +12,15 @@ import {
   type ReportBucket,
   type SoldRow,
 } from "@velkra/core/reports";
-import { Icon } from "@velkra/ui/components/icon";
 import { formatCalendarDate, formatPesos } from "@velkra/ui/lib/format";
 
 import { usePeriodReport } from "../../../adapters/reports";
 import { KIND_LABELS } from "../../cash/cash-movement-labels";
-import { type Bar, PeriodBars, RankedBars } from "./charts";
-import { columnHelper } from "./columns";
-import { ReportTable } from "./report-table";
+import { type Bar, ColumnBars, RankedBars } from "../report-parts/charts";
+import { columnHelper } from "../report-parts/columns";
+import { ReportTable } from "../report-parts/report-table";
+import { Stat } from "../report-parts/stat";
+import { sectionTitle } from "../report-parts/styles";
 
 const PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "today", label: "Hoy" },
@@ -31,7 +32,6 @@ const PRESETS: { value: PeriodPreset; label: string }[] = [
 const labelClass = "mb-1.5 block text-[13px] font-semibold";
 const inputClass =
   "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
-const sectionTitle = "text-[15px] font-bold";
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 
@@ -213,7 +213,7 @@ function marginPercent(figure: MarginFigure) {
  * Expenses by category, and Cash Movements by kind, each as a chart and a
  * table. Everything comes from this Device's events, so it works offline.
  */
-export function Reports({ onBack }: { onBack: () => void }) {
+export function PeriodReport() {
   const [preset, setPreset] = useState<PeriodPreset | "custom">("thisMonth");
   // Ready-made periods count from when the screen opened.
   const [now] = useState(() => new Date());
@@ -226,88 +226,69 @@ export function Reports({ onBack }: { onBack: () => void }) {
   const invalid = result.data?.ok === false;
 
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 pt-0.5 pb-2">
-        <button
-          type="button"
-          aria-label="Volver"
-          className="inline-flex size-11 items-center justify-center rounded-xl text-ink"
-          onClick={onBack}
-        >
-          <Icon name="back" />
-        </button>
-        <div className="text-center">
-          <h1 className="text-base font-bold">Reportes</h1>
-          <p className="text-xs text-quiet">
-            Ventas, margen, gastos y movimientos
-          </p>
-        </div>
-      </header>
+    <>
+      <fieldset
+        aria-label="Fechas del reporte"
+        className="grid grid-cols-2 gap-x-2.5 gap-y-3"
+      >
+        <label className="col-span-2 block">
+          <span className={labelClass}>Periodo</span>
+          <select
+            className={inputClass}
+            value={preset}
+            onChange={(event) => {
+              const chosen = PRESETS.find(
+                ({ value }) => value === event.target.value,
+              );
+              if (!chosen) setCustom(period);
+              setPreset(chosen?.value ?? "custom");
+            }}
+          >
+            {PRESETS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+            <option value="custom">Otras fechas</option>
+          </select>
+        </label>
+        {preset === "custom" ? (
+          <>
+            <label className="block">
+              <span className={labelClass}>Desde</span>
+              <input
+                type="date"
+                className={inputClass}
+                value={custom.from}
+                onChange={(event) =>
+                  setCustom({ ...custom, from: event.target.value })
+                }
+              />
+            </label>
+            <label className="block">
+              <span className={labelClass}>Hasta</span>
+              <input
+                type="date"
+                className={inputClass}
+                value={custom.to}
+                onChange={(event) =>
+                  setCustom({ ...custom, to: event.target.value })
+                }
+              />
+            </label>
+          </>
+        ) : null}
+        <p className="col-span-2 text-[13px] text-quiet">
+          {invalid
+            ? period.from && period.to
+              ? "La fecha final debe ser igual o posterior a la inicial."
+              : "Elige las dos fechas."
+            : `Del ${formatCalendarDate(period.from)} al ${formatCalendarDate(period.to)}, en hora de Bogotá`}
+        </p>
+      </fieldset>
 
-      <div className="flex flex-1 flex-col gap-6 px-4 pt-1 pb-8">
-        <fieldset
-          aria-label="Fechas del reporte"
-          className="grid grid-cols-2 gap-x-2.5 gap-y-3"
-        >
-          <label className="col-span-2 block">
-            <span className={labelClass}>Periodo</span>
-            <select
-              className={inputClass}
-              value={preset}
-              onChange={(event) => {
-                const chosen = PRESETS.find(
-                  ({ value }) => value === event.target.value,
-                );
-                if (!chosen) setCustom(period);
-                setPreset(chosen?.value ?? "custom");
-              }}
-            >
-              {PRESETS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-              <option value="custom">Otras fechas</option>
-            </select>
-          </label>
-          {preset === "custom" ? (
-            <>
-              <label className="block">
-                <span className={labelClass}>Desde</span>
-                <input
-                  type="date"
-                  className={inputClass}
-                  value={custom.from}
-                  onChange={(event) =>
-                    setCustom({ ...custom, from: event.target.value })
-                  }
-                />
-              </label>
-              <label className="block">
-                <span className={labelClass}>Hasta</span>
-                <input
-                  type="date"
-                  className={inputClass}
-                  value={custom.to}
-                  onChange={(event) =>
-                    setCustom({ ...custom, to: event.target.value })
-                  }
-                />
-              </label>
-            </>
-          ) : null}
-          <p className="col-span-2 text-[13px] text-quiet">
-            {invalid
-              ? period.from && period.to
-                ? "La fecha final debe ser igual o posterior a la inicial."
-                : "Elige las dos fechas."
-              : `Del ${formatCalendarDate(period.from)} al ${formatCalendarDate(period.to)}, en hora de Bogotá`}
-          </p>
-        </fieldset>
-
-        {report ? <ReportSections report={report} /> : null}
-      </div>
-    </div>
+      {report ? <ReportSections report={report} /> : null}
+    </>
   );
 }
 
@@ -338,7 +319,7 @@ function ReportSections({ report }: { report: PeriodReport }) {
             value={formatPesos(report.sales.discounts)}
           />
         </dl>
-        <PeriodBars bars={salesBars} ariaLabel={`Ventas por ${perBucket}`} />
+        <ColumnBars bars={salesBars} ariaLabel={`Ventas por ${perBucket}`} />
         <ReportTable
           label={`Ventas por ${perBucket}`}
           columns={salesColumns}
@@ -360,7 +341,7 @@ function ReportSections({ report }: { report: PeriodReport }) {
           {excludedNote(excludedSales) ??
             "Todas las ventas tienen costo conocido."}
         </p>
-        <PeriodBars
+        <ColumnBars
           bars={marginBars}
           ariaLabel={`Margen estimado por ${perBucket}`}
         />
@@ -463,13 +444,4 @@ function ExcludedFromMargin({ excludedSales }: { excludedSales: number }) {
   return note ? (
     <p className="text-xs leading-[1.45] text-quiet">Margen: {note}</p>
   ) : null;
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-surface px-3 py-2.5 shadow-[0_0_0_1px_var(--color-line)]">
-      <dt className="text-xs text-quiet">{label}</dt>
-      <dd className="text-[15px] font-bold tabular-nums">{value}</dd>
-    </div>
-  );
 }
