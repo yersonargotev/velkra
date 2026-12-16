@@ -53,7 +53,7 @@ _Avoid_: Store credit, return
 ### Layaways
 
 **Layaway**:
-An agreement locally called a "separado" that holds agreed prices for one or more products for a set period while the Customer pays Installments; it reserves no Stock, and the products are received only after full payment.
+An agreement locally called a "separado" that holds agreed prices for one or more products for a set period while the Customer pays Installments; it reserves no Stock, and the products are received only after full payment, when it converts into a Sale its Installments paid and is Completed. Money paid beyond its total, as a Product Change to a cheaper product leaves, is a pending Refund.
 _Avoid_: Credit Sale, reservation, installment sale
 
 **Layaway Line**:

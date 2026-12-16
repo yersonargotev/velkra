@@ -9,17 +9,20 @@ export const STATE_LABELS: Record<LayawayState, string> = {
   active: "Activo",
   expired: "Vencido",
   paidInFull: "Pagado",
+  completed: "Completado",
 };
 
 /**
- * An Installment Receipt's number, as in "A-000002": its Device's Receipt
- * Prefix, "?" while this Device has not learned it, and its sequence, which
- * Sales Receipts share.
+ * An Installment Receipt's or Sales Receipt's number, as in "A-000002": its
+ * Device's Receipt Prefix, "?" while this Device has not learned it, and its
+ * place in the sequence both share.
  */
-export function installmentReceiptNumber(installment: Installment) {
+export function receiptNumberOf(
+  receipt: Pick<Installment, "deviceId" | "receiptSeq">,
+) {
   return receiptNumber(
-    devicePrefixes(null)[installment.deviceId] ?? "?",
-    installment.receiptSeq,
+    devicePrefixes(null)[receipt.deviceId] ?? "?",
+    receipt.receiptSeq,
   );
 }
 

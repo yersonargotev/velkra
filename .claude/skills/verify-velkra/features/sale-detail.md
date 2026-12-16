@@ -7,7 +7,7 @@ A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Pr
 - `sale-detail-open` `Ver venta` under `Seriales vendidos` on `Productos`, or `Ver esta venta` and `Ver la venta anterior` in `Revisión`, opens the heading `Venta`; `Volver` returns where it came from.
 - `sale-detail-lines` each line reads its Product's name (a button that opens [Product](./product-detail.md)), its total, `<qty> × $ <price> · Referencia $ <price>`, and the list `Seriales de <name>` with `Serial <serial>` per unit.
 - `sale-detail-receipt` `Recibo de venta` shows the region `Recibo de venta <number>` with `Imprimir` and `PDF`, as in [Sales Receipt](./sales-receipt.md), each serialized unit's `Serial <serial>` under its line.
-- `sale-detail-payment` `Pago` lists `Efectivo` and each Transfer Account with its amount, then `Total`.
+- `sale-detail-payment` `Pago` lists `Efectivo` and each Transfer Account with its amount, then `Total`. A Sale converted from a Layaway lists `Abonos del separado` with its total instead, as its Sales Receipt does; it opens from the Layaway's `Ver venta`, as in [Layaways](./layaways.md).
 - `sale-detail-missing` an unknown id reads `Esa venta no existe en este teléfono.`
 
 ## How to get to it (user POV)

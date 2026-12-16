@@ -38,6 +38,8 @@ const KINDS: Record<string, string> = {
   DeliveryRecorded: "Entrega registrada",
   LayawayOpened: "Separado abierto",
   InstallmentRecorded: "Abono registrado",
+  LayawayRenewed: "Separado renovado",
+  LayawayProductChanged: "Cambio de producto en separado",
   SupplierRecorded: "Proveedor creado",
   SupplierEdited: "Proveedor editado",
   PurchaseRecorded: "Compra recibida",
