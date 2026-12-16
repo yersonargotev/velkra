@@ -42,6 +42,12 @@ export function formatBogotaDate(date: Date) {
   return bogotaDate.format(date);
 }
 
+/** A calendar date stored as "2027-01-15", as in "15/01/2027". */
+export function formatCalendarDate(date: string) {
+  const [year, month, day] = date.split("-");
+  return `${day}/${month}/${year}`;
+}
+
 const bogotaDateTime = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
   month: "short",
