@@ -53,6 +53,7 @@ function message(error: ConfirmDailyCloseError) {
 /** What each source of money is called in the close. */
 const SOURCE_LABELS: Record<RegisterSource, string> = {
   sales: "Ventas",
+  installments: "Abonos",
   expenses: "Gastos",
   ...KIND_LABELS,
 };
@@ -252,6 +253,9 @@ function Period({ open }: { open: OpenClose }) {
                 <span className="text-right text-quiet">
                   {day.saleCount === 1 ? "1 venta" : `${day.saleCount} ventas`}{" "}
                   {formatPesos(day.sales)}
+                  {day.installments
+                    ? ` · Abonos ${formatPesos(day.installments)}`
+                    : ""}
                   {day.movements
                     ? ` · Movimientos ${signed(day.movements)}`
                     : ""}

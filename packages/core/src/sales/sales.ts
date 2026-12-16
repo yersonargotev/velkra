@@ -4,18 +4,7 @@
  * Price, and the payments that settle it exactly, in cash and any Transfer
  * Accounts. Stock never blocks a Sale: it only moves Stock (see stock).
  */
-import { listUsers } from "../access";
-import {
-  accountsById,
-  isPaymentMethod,
-  isRecord,
-  type Named,
-  namedMethod,
-  type PaymentMethod,
-  sameMethod,
-  storedMethod,
-  usable,
-} from "../cash";
+import { accountsById, isRecord } from "../cash";
 import {
   isStoredSerials,
   listProducts,
@@ -26,9 +15,19 @@ import {
 import { listCustomers } from "../customers";
 import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { isPhoto, storePhoto } from "../photos";
 import { listPurchases } from "../purchasing";
-import { beyondDiscountLimit, discountLimit } from "./discount-limit";
+import { nextReceiptSeq, SALE_RECORDED } from "../receipts";
+import { discountAuthorization } from "./discount-limit";
+import {
+  checkPayments,
+  isStoredPayment,
+  namedPayment,
+  type PaymentError,
+  type SalePayment,
+  type SalePaymentInput,
+  type StoredPayment,
+  storePayments,
+} from "./payments";
 import {
   isStoredCost,
   lineCost,
@@ -38,7 +37,7 @@ import {
   type StoredCost,
 } from "./product-cost";
 
-export const SALE_RECORDED = "SaleRecorded";
+export { SALE_RECORDED };
 export const FISCAL_DOCUMENT_REFERENCE_ADDED = "FiscalDocumentReferenceAdded";
 
 /** The longest Fiscal Document Reference, in characters. */
@@ -54,14 +53,6 @@ export type SaleLineInput = {
   serials?: readonly string[];
   /** Paid now, handed over later: it stays at the Store until delivered. */
   pendingDelivery?: boolean;
-};
-
-export type SalePaymentInput = {
-  method: PaymentMethod;
-  /** Whole Colombian pesos. */
-  amount: number;
-  /** A compressed photo of the transfer, as a data URL; transfers only. */
-  evidencePhoto: string | null;
 };
 
 export type SaleInput = {
@@ -88,13 +79,6 @@ export type SaleLine = {
    * any unit's cost is unknown. Administrator-only.
    */
   productCost: Pesos | null;
-};
-
-export type SalePayment = {
-  method: "cash" | Named;
-  amount: Pesos;
-  /** The transfer's evidence, read with `readPhoto` from photos. */
-  evidencePhotoId: string | null;
 };
 
 export type Sale = {
@@ -141,15 +125,7 @@ export type RecordSaleError =
   | UnitSerialsError
   /** A Sale this Device knows already sold the unit. */
   | { kind: "SerialAlreadySold"; serial: string }
-  | { kind: "NoPayments" }
-  | { kind: "PaymentNotPositivePesos" }
-  /** Each payment method pays once: cash once, each Transfer Account once. */
-  | { kind: "PaymentMethodRepeated" }
-  /** No Device knows the Transfer Account, or it was deactivated. */
-  | { kind: "TransferAccountUnavailable" }
-  /** Evidence goes with transfers only. */
-  | { kind: "EvidenceOnCash" }
-  | { kind: "PhotoInvalid" }
+  | PaymentError
   /** The payments must exactly equal the total: no Sale is left partly paid. */
   | { kind: "PaymentsDoNotMatchTotal"; total: Pesos; paid: Pesos };
 
@@ -167,16 +143,11 @@ type SaleLinePayload = {
   /** Absent on Sales recorded before Product Cost was fixed on them. */
   cost?: StoredCost;
 };
-type SalePaymentPayload = {
-  method: PaymentMethod;
-  amount: Pesos;
-  evidencePhotoId: string | null;
-};
 type SaleRecorded = {
   /** Absent on Sales recorded before Customers joined Sales. */
   customerId?: string | null;
   lines: SaleLinePayload[];
-  payments: SalePaymentPayload[];
+  payments: StoredPayment[];
   receiptSeq: number;
 };
 type FiscalDocumentReferenceAdded = { saleId: string; reference: string };
@@ -195,14 +166,6 @@ export type AddFiscalDocumentReferenceError =
 export type AddFiscalDocumentReferenceResult =
   | { ok: true; sale: Sale }
   | { ok: false; error: AddFiscalDocumentReferenceError };
-
-/**
- * A Sales Receipt's number: its Device's Receipt Prefix and its place in that
- * Device's sequence, in at least six digits, as in "A-000123".
- */
-export function receiptNumber(receiptPrefix: string, receiptSeq: number) {
-  return `${receiptPrefix}-${String(receiptSeq).padStart(6, "0")}`;
-}
 
 /** What the lines add up to: each quantity at its agreed unit price. */
 export function saleTotal(
@@ -316,46 +279,20 @@ export async function recordSale(
   const approved = await discountAuthorization(ports, actor, saleLines);
   if (!approved.ok) return approved;
 
-  if (payments.length === 0)
-    return { ok: false, error: { kind: "NoPayments" } };
-  const checked: (SalePaymentInput & { amount: Pesos })[] = [];
-  for (const payment of payments) {
-    const { amount, method, evidencePhoto } = payment;
-    if (!isPesos(amount) || amount <= 0)
-      return { ok: false, error: { kind: "PaymentNotPositivePesos" } };
-    if (checked.some((earlier) => sameMethod(earlier.method, method)))
-      return { ok: false, error: { kind: "PaymentMethodRepeated" } };
-    if (!usable(method, accounts))
-      return { ok: false, error: { kind: "TransferAccountUnavailable" } };
-    if (method === "cash" && evidencePhoto !== null)
-      return { ok: false, error: { kind: "EvidenceOnCash" } };
-    if (evidencePhoto !== null && !isPhoto(evidencePhoto))
-      return { ok: false, error: { kind: "PhotoInvalid" } };
-    checked.push({ ...payment, amount });
-  }
+  const checked = checkPayments(payments, accounts);
+  if (!checked.ok) return checked;
   const total = pesos(saleTotal(saleLines));
-  const paid = pesos(checked.reduce((sum, p) => sum + p.amount, 0));
+  const { paid } = checked.checked;
   if (paid !== total)
     return {
       ok: false,
       error: { kind: "PaymentsDoNotMatchTotal", total, paid },
     };
 
-  const salePayments: SalePaymentPayload[] = [];
-  for (const { method, amount, evidencePhoto } of checked)
-    salePayments.push({
-      method: storedMethod(method),
-      amount,
-      evidencePhotoId:
-        evidencePhoto === null
-          ? null
-          : // oxlint-disable-next-line eslint/no-await-in-loop -- photos are stored in order
-            await storePhoto(ports, actor, evidencePhoto),
-    });
   const payload: SaleRecorded = {
     customerId,
     lines: saleLines,
-    payments: salePayments,
+    payments: await storePayments(ports, actor, checked.checked),
     receiptSeq: await nextReceiptSeq(ports, actor.deviceId),
   };
   const event = await ports.events.append({
@@ -373,17 +310,6 @@ export async function recordSale(
     ok: true,
     sale: toSale(event, accounts, null, purchaseCosts(purchases)),
   };
-}
-
-/**
- * The next number in this Device's own receipt sequence. Only this Device
- * records with its id, and it holds every event it recorded, so the sequence
- * has no gaps and no other Device's numbers can collide with it. One tab at a
- * time holds the Device's database, so no other writer takes the same number.
- */
-async function nextReceiptSeq(ports: Pick<Ports, "events">, deviceId: string) {
-  const sales = await ports.events.ofType(SALE_RECORDED);
-  return sales.filter((sale) => sale.deviceId === deviceId).length + 1;
 }
 
 /**
@@ -425,39 +351,6 @@ export async function addFiscalDocumentReference(
   return {
     ok: true,
     sale: toSale(sale, accounts, reference, purchaseCosts(purchases)),
-  };
-}
-
-/**
- * A Seller's lines beyond the Discount Limit need an Administrator's
- * Authorization, which the Sale then records; the Administrator's own never do.
- */
-async function discountAuthorization(
-  ports: Pick<Ports, "events">,
-  actor: Actor,
-  lines: SaleLinePayload[],
-): Promise<
-  | { ok: true; authorization: Authorization | null }
-  | { ok: false; error: RecordSaleError }
-> {
-  if (actor.role === "administrator") return { ok: true, authorization: null };
-  const limit = await discountLimit(ports);
-  const productIds = lines
-    .filter((line) =>
-      beyondDiscountLimit(line.referencePrice, line.unitPrice, limit),
-    )
-    .map((line) => line.productId);
-  if (productIds.length === 0) return { ok: true, authorization: null };
-  const reason = actor.authorization?.reason.trim();
-  const authorizedBy = actor.authorization?.authorizedBy;
-  const byAdministrator = (await listUsers(ports)).some(
-    (user) => user.id === authorizedBy && user.role === "administrator",
-  );
-  if (reason && authorizedBy && byAdministrator)
-    return { ok: true, authorization: { authorizedBy, reason } };
-  return {
-    ok: false,
-    error: { kind: "DiscountBeyondLimit", limit, productIds },
   };
 }
 
@@ -588,11 +481,9 @@ function toSale(
       ...line,
       productCost: lineCost(cost, line.productId, costs),
     })),
-    payments: payments.map((payment) => ({
-      method: namedMethod(payment.method, accounts, event.id),
-      amount: payment.amount,
-      evidencePhotoId: payment.evidencePhotoId,
-    })),
+    payments: payments.map((payment) =>
+      namedPayment(payment, accounts, event.id),
+    ),
     total: pesos(saleTotal(lines)),
     receiptSeq,
     fiscalDocumentReference,
@@ -621,21 +512,11 @@ function isLine(value: unknown): value is StoredLine {
   );
 }
 
-function isPayment(value: unknown): value is SalePaymentPayload {
-  return (
-    isRecord(value) &&
-    isPaymentMethod(value.method) &&
-    isPesos(value.amount) &&
-    (value.evidencePhotoId === null ||
-      typeof value.evidencePhotoId === "string")
-  );
-}
-
 /** A Sale's Business Event as read, older payloads filled in. */
 type StoredSale = {
   customerId: string | null;
   lines: (Omit<SaleLine, "productCost"> & { cost: StoredCost | null })[];
-  payments: SalePaymentPayload[];
+  payments: StoredPayment[];
   receiptSeq: number;
 };
 
@@ -649,7 +530,7 @@ function saleRecorded(event: BusinessEvent): StoredSale {
     Array.isArray(payload.lines) &&
     payload.lines.every(isLine) &&
     Array.isArray(payload.payments) &&
-    payload.payments.every(isPayment) &&
+    payload.payments.every(isStoredPayment) &&
     Number.isSafeInteger(payload.receiptSeq)
   )
     return {
