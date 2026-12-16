@@ -34,4 +34,4 @@ Preconditions: the baseline from [README.md](./README.md), enrolled with prefix 
 - A Pending Delivery is a whole Sale Line: its units are delivered together.
 - Ages count Bogota dates, so a Sale at 11 p.m. Bogota is `Vendido ayer` a few hours later. None expires; an old one only shows a larger age.
 - A Serialized Product's line needs each unit's serial before the Sale confirms (see [Record a Sale](./record-sale.md)); that specific unit leaves Stock at Sale time, and its `Por entregar` item reads `Serial <serial>`.
-- `apps/web/e2e/pending-delivery.e2e.ts` drives `delivery-mark`, `delivery-customer`, `delivery-confirm`, `delivery-list`, and `delivery-record` offline on every CI build. `packages/db/test/pending-deliveries.test.ts` proves the Customer rule, Stock at Sale time, the order by age, who delivered and when, and that none expires.
+- `apps/web/e2e/sale.e2e.ts` drives `delivery-mark`, `delivery-customer`, `delivery-confirm`, `delivery-list`, and `delivery-record` offline on every CI build. `packages/db/test/pending-deliveries.test.ts` proves the Customer rule, Stock at Sale time, the order by age, who delivered and when, and that none expires.
