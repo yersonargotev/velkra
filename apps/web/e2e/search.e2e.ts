@@ -5,31 +5,25 @@
  * test's own, so the other tests' Store keeps its small catalog.
  */
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   enroll,
   installed,
-  newPhone,
   type OwnStore,
+  repoRoot,
   storeOfItsOwn,
 } from "./support";
 
-const repoRoot = join(import.meta.dirname, "../../..");
 const PRODUCTS = 5000;
 /** Chrome's CPU slowdown that Lighthouse uses for a mid-range phone. */
 const MID_RANGE_CPU = 4;
 const TARGET_MS = 300;
 
 const stores: OwnStore[] = [];
-const phones: BrowserContext[] = [];
-// The phone keeps syncing through its route to this test's API, so it
-// closes before the servers stop.
 test.afterEach(async () => {
-  await Promise.all(phones.splice(0).map((phone) => phone.close()));
-  for (const store of stores.splice(0)) store.stop();
+  await Promise.all(stores.splice(0).map((store) => store.stop()));
 });
 
 function catalog(page: Page) {
@@ -131,9 +125,7 @@ test(`a search over ${PRODUCTS} Products shows its results offline within ${TARG
     ["packages/db/scripts/seed-catalog.ts", store.syncUrl, String(PRODUCTS)],
     { cwd: repoRoot },
   );
-  const page = await newPhone(browser);
-  phones.push(page.context());
-  await store.serve(page);
+  const page = await store.phone(browser);
 
   // The phone enrolls, downloading the catalog, then works offline.
   await enroll(page, store.bootstrapCode());

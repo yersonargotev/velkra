@@ -58,16 +58,18 @@ let opened:
   | Promise<{ store: EventStore; database: DeviceDatabase; syncs: boolean }>
   | undefined;
 
-let lastCall: Promise<unknown> = Promise.resolve();
+/** The last call queued on the Device database. */
+let databaseQueue: Promise<unknown> = Promise.resolve();
 
 /**
  * Runs a call on the Device database once every earlier one has finished.
  * Turso's browser engine panics or freezes when a statement runs while a push
  * or pull is in flight, and the database then never answers again (#88).
+ * A queued call must not call `deviceEvents`: it would wait on itself.
  */
 function oneAtATime<T>(call: () => Promise<T>) {
-  const result = lastCall.then(call);
-  lastCall = result.catch(() => undefined);
+  const result = databaseQueue.then(call);
+  databaseQueue = result.catch(() => undefined);
   return result;
 }
 

@@ -57,7 +57,10 @@ async function fetchUntilStalled(
   };
   restart();
   try {
-    const response = await fetch(input, { ...init, signal: controller.signal });
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, controller.signal])
+      : controller.signal;
+    const response = await fetch(input, { ...init, signal });
     if (!response.body) {
       clearTimeout(timer);
       return response;

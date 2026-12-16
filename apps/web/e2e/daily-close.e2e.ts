@@ -2,24 +2,19 @@
  * The Daily Close (#26) on the Register Device, offline. Confirming a close
  * covers every record in the Store, so this test has a Store of its own.
  */
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   enroll,
   installed,
-  newPhone,
   type OwnStore,
   recordExpense,
   storeOfItsOwn,
 } from "./support";
 
 const stores: OwnStore[] = [];
-const phones: BrowserContext[] = [];
-// The phone keeps syncing through its route to this test's API, so it
-// closes before the servers stop.
 test.afterEach(async () => {
-  await Promise.all(phones.splice(0).map((phone) => phone.close()));
-  for (const store of stores.splice(0)) store.stop();
+  await Promise.all(stores.splice(0).map((store) => store.stop()));
 });
 
 /** Presses and holds the close's confirm button for `ms`. */
@@ -38,9 +33,7 @@ test("the Register Device counts the cash offline, explains a shortfall, and con
 }) => {
   const store = await storeOfItsOwn();
   stores.push(store);
-  const page = await newPhone(browser);
-  phones.push(page.context());
-  await store.serve(page);
+  const page = await store.phone(browser);
   await enroll(page, store.bootstrapCode());
 
   // Designating the Register Device lists the Store's Devices, online.

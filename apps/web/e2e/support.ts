@@ -2,7 +2,13 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
 import { apiUrl, appUrl } from "./ports";
 
@@ -76,11 +82,13 @@ export async function startServer(
   return child;
 }
 
-const repoRoot = join(import.meta.dirname, "../../..");
+/** The repository's root, where its scripts run. */
+export const repoRoot = join(import.meta.dirname, "../../..");
 
 /**
  * A Store of a test's own: its own Turso Sync server and an API that issues
  * its tokens, for a test whose records must not reach the run's shared Store.
+ * Stop it after the test: its phones keep syncing through it until then.
  */
 export async function storeOfItsOwn() {
   const id = Math.random().toString(36).slice(2, 7);
@@ -113,21 +121,26 @@ export async function storeOfItsOwn() {
       },
     }),
   );
+  const phones: BrowserContext[] = [];
   return {
     syncUrl,
     /** A bootstrap code for this Store's first Device. */
     bootstrapCode: () => bootstrapCode(uniquePrefix(), accessDatabase),
-    /** Sends a phone's API calls, which the build makes to the run's API, to this Store's. */
-    async serve(page: Page) {
+    /** A new phone whose API calls, which the build makes to the run's API, go to this Store's. */
+    async phone(browser: Browser) {
+      const page = await newPhone(browser);
+      phones.push(page.context());
       await page.context().route(`${apiUrl}/**`, async (route) => {
         const response = await route.fetch({
           url: route.request().url().replace(apiUrl, storeApiUrl),
         });
         await route.fulfill({ response });
       });
+      return page;
     },
-    /** Stops its servers; close its phones first, as they keep syncing. */
-    stop() {
+    /** Closes its phones, then stops its servers. */
+    async stop() {
+      await Promise.all(phones.map((phone) => phone.close()));
       for (const server of servers) server.kill();
     },
   };
