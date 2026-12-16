@@ -74,6 +74,9 @@ test("Expenses above the threshold and a Seller's void are flagged; marking revi
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 
   await switchTo(page, ADMINISTRATOR);
+  await expect(
+    page.getByRole("link", { name: "Revisión" }),
+  ).toHaveAccessibleName(/^Revisión \d+ por revisar$/);
   await page.getByRole("link", { name: "Revisión" }).click();
   await expect(reviewItem(page, "Por revisar", `Nevera ${run}`)).toContainText(
     "Gasto sobre el tope",

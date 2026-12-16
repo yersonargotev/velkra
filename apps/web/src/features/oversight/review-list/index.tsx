@@ -1,4 +1,4 @@
-import { eq, useLiveQuery } from "@tanstack/react-db";
+import { useLiveQuery } from "@tanstack/react-db";
 import { useState } from "react";
 
 import {
@@ -76,11 +76,10 @@ function summary(item: ReviewItem) {
 
 /** The count of items awaiting review, for the Home tile; nothing when none. */
 export function PendingReviews() {
-  const { data: pending } = useLiveQuery((q) =>
-    q
-      .from({ item: reviewListCollection })
-      .where(({ item }) => eq(item.reviewed, null)),
+  const { data: items } = useLiveQuery((q) =>
+    q.from({ item: reviewListCollection }),
   );
+  const pending = items.filter((item) => !item.reviewed);
   if (pending.length === 0) return null;
   return (
     <span className="rounded-full bg-bad px-2 text-[12px] leading-5 font-semibold text-white">
