@@ -4,7 +4,11 @@
  */
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { expenseCategories, transferAccounts } from "./lists";
+import {
+  expenseCategories,
+  STARTING_EXPENSE_CATEGORIES,
+  transferAccounts,
+} from "./lists";
 import type { NamedItem } from "./named-list";
 
 const EXPENSE_RECORDED = "ExpenseRecorded";
@@ -133,20 +137,39 @@ function isPaymentMethod(value: unknown): value is PaymentMethod {
   );
 }
 
-function isExpenseRecorded(payload: unknown): payload is ExpenseRecorded {
-  return (
-    isRecord(payload) &&
-    typeof payload.expenseCategoryId === "string" &&
-    isPesos(payload.amount) &&
-    typeof payload.description === "string" &&
-    isPaymentMethod(payload.paidWith)
+/**
+ * The Expense a Business Event records, or null when it is not one. Expenses
+ * recorded before Expense Categories were managed name one of the five preset
+ * categories, now the starting ones, and were paid in cash.
+ */
+function expenseRecorded(payload: unknown): ExpenseRecorded | null {
+  if (
+    !isRecord(payload) ||
+    !isPesos(payload.amount) ||
+    typeof payload.description !== "string" ||
+    !isPaymentMethod(payload.paidWith)
+  )
+    return null;
+  const { amount, description, paidWith } = payload;
+  if (typeof payload.expenseCategoryId === "string")
+    return {
+      expenseCategoryId: payload.expenseCategoryId,
+      amount,
+      description,
+      paidWith,
+    };
+  const preset = STARTING_EXPENSE_CATEGORIES.find(
+    (category) => category.name === payload.category,
   );
+  return preset && paidWith === "cash"
+    ? { expenseCategoryId: preset.id, amount, description, paidWith }
+    : null;
 }
 
 function toExpense(event: BusinessEvent, known: References): Expense {
-  const { payload } = event;
   // Payloads arrive through sync from other Devices, so they are checked.
-  if (!isExpenseRecorded(payload))
+  const payload = expenseRecorded(event.payload);
+  if (!payload)
     throw new Error(`Business Event ${event.id} is not a valid Expense.`);
   const named = (item: NamedItem | undefined): Named => {
     // Its creation syncs with or before the first Expense that names it.

@@ -208,6 +208,42 @@ describe("recording an Expense", () => {
   });
 });
 
+describe("Expenses recorded before Expense Categories were managed", () => {
+  test("read as their starting Expense Category, paid in cash", async () => {
+    const { ports } = await inMemoryCore();
+    // As the Expense screen recorded them, with one of five preset names.
+    await ports.events.append({
+      id: "00000000-0000-4000-8999-000000000001",
+      type: "ExpenseRecorded",
+      domain: "cash",
+      payload: {
+        category: "Transporte",
+        amount: 12_000,
+        description: "Taxi al banco",
+        paidWith: "cash",
+      },
+      corrects: null,
+      userId: "user-seller",
+      deviceId: "device-a",
+      deviceTime: new Date("2026-12-15T20:41:00Z"),
+      authorization: null,
+    });
+    await renameExpenseCategory(ports, administrator, {
+      id: "starting-transporte",
+      name: "Transporte y fletes",
+    });
+
+    const [expense] = await listExpenses(ports);
+
+    expect(expense?.category).toEqual({
+      id: "starting-transporte",
+      name: "Transporte y fletes",
+    });
+    expect(expense?.paidWith).toBe("cash");
+    expect(expense?.description).toBe("Taxi al banco");
+  });
+});
+
 describe("an invalid Expense is rejected and records nothing", () => {
   test.each([
     ["zero pesos", 0],

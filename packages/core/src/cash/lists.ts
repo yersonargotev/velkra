@@ -9,16 +9,21 @@ export const transferAccounts = namedList({
   key: "transferAccountId",
 });
 
+/**
+ * The Expense Categories every Store starts with, so it can record Expenses
+ * from the start. No Business Event creates them, so their ids are the same
+ * on every Device, and recorded Expenses depend on them: never change one.
+ */
+export const STARTING_EXPENSE_CATEGORIES = [
+  { id: "starting-servicios", name: "Servicios" },
+  { id: "starting-transporte", name: "Transporte" },
+  { id: "starting-aseo", name: "Aseo" },
+  { id: "starting-arriendo", name: "Arriendo" },
+  { id: "starting-otro", name: "Otro" },
+] as const;
+
 export const expenseCategories = namedList({
   subject: "ExpenseCategory",
   key: "expenseCategoryId",
-  // Every Store can record Expenses from the start. These ids are the same on
-  // every Device, as no Business Event creates them.
-  starting: [
-    { id: "starting-servicios", name: "Servicios" },
-    { id: "starting-transporte", name: "Transporte" },
-    { id: "starting-aseo", name: "Aseo" },
-    { id: "starting-arriendo", name: "Arriendo" },
-    { id: "starting-otro", name: "Otro" },
-  ],
+  starting: STARTING_EXPENSE_CATEGORIES,
 });
