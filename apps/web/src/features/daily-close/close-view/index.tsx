@@ -82,6 +82,7 @@ export function Breakdown({ totals }: { totals: MethodTotals }) {
 export function Counts({ close }: { close: DailyClose }) {
   return (
     <section aria-label="Conteo" className={card}>
+      <h2 className={cardTitle}>Conteo</h2>
       {close.counts.map(({ method, expected, counted, discrepancy }) => (
         <div
           key={method === "cash" ? "cash" : method.id}

@@ -18,9 +18,13 @@ import { sectionTitle } from "../report-parts/styles";
 /** The most closes the chart shows: the latest ones. */
 const CHART_MAX = 30;
 
-const shortDate = new Intl.DateTimeFormat("es-CO", {
+/** A close's day and time, as "16 dic, 19:05": two closes a day stay apart. */
+const closeTick = new Intl.DateTimeFormat("es-CO", {
   day: "numeric",
   month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
   timeZone: "America/Bogota",
 });
 
@@ -134,7 +138,7 @@ export function DailyClosesReportView({
               .slice(0, CHART_MAX)
               .toReversed()
               .map((close) => ({
-                label: shortDate.format(close.confirmedAt),
+                label: closeTick.format(close.confirmedAt),
                 value: cashCount(close).discrepancy,
               }))}
             ariaLabel="Diferencia de efectivo por cierre"
