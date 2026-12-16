@@ -473,28 +473,38 @@ export async function addFiscalDocumentReference(
     deviceTime: ports.clock.now(),
     authorization: null,
   });
-  const [accounts, purchases] = await Promise.all([
+  const [accounts, costs] = await Promise.all([
     accountsById(ports),
-    listPurchases(ports),
+    completedCosts(ports, [sale]),
   ]);
-  return {
-    ok: true,
-    sale: toSale(sale, accounts, reference, purchaseCosts(purchases)),
-  };
+  return { ok: true, sale: toSale(sale, accounts, reference, costs) };
 }
 
 /** Every Sale, oldest first, naming its Transfer Accounts as they are named now. */
 export async function listSales(ports: Pick<Ports, "events">): Promise<Sale[]> {
-  const [events, accounts, references, purchases] = await Promise.all([
+  const [events, accounts, references] = await Promise.all([
     ports.events.ofType(SALE_RECORDED),
     accountsById(ports),
     fiscalDocumentReferences(ports),
-    listPurchases(ports),
   ]);
-  const costs = purchaseCosts(purchases);
+  const costs = await completedCosts(ports, events);
   return events.map((event) =>
     toSale(event, accounts, references.get(event.id) ?? null, costs),
   );
+}
+
+/**
+ * The costs of the Purchases that Sales' lines wait for, read only when one
+ * does, so listing Sales reads no Purchases in the usual case.
+ */
+async function completedCosts(
+  ports: Pick<Ports, "events">,
+  sales: readonly BusinessEvent[],
+): Promise<PurchaseCosts> {
+  const waiting = sales.some((event) =>
+    saleRecorded(event).lines.some((line) => line.cost?.pending.length),
+  );
+  return waiting ? purchaseCosts(await listPurchases(ports)) : new Map();
 }
 
 /** Each Sale's Fiscal Document Reference as last added, by Sale id. */
