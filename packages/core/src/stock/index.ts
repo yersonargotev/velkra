@@ -18,7 +18,12 @@ export {
   recordStockCount,
   type RecordStockCountError,
 } from "./counts";
-export type { CountLineStatus, StockCount, StockCountLine } from "./ledger";
+export {
+  type CountLineStatus,
+  proposedLines,
+  type StockCount,
+  type StockCountLine,
+} from "./ledger";
 
 export type ProductStock = {
   productId: string;

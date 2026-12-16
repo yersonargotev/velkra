@@ -50,4 +50,4 @@ Preconditions:
 - A revocation reaches other Devices as a Business Event the Administrator's Device records once the API confirms it, so other Devices learn of it at their next sync.
 - Marking reviewed records a new Business Event; the flagged record is never changed.
 - A Product without a price is resolved only by setting its price; a Stock Count only by confirming or discarding each proposed line; negative Stock only by a count or an adjustment. The tile count includes them until then.
-- `apps/web/e2e/review-list.e2e.ts` drives `review-threshold`, `review-above-threshold`, `review-seller-void`, and `review-mark`; `apps/web/e2e/revocation.e2e.ts` drives `review-removed-user` and `review-revoked-device` on every CI build.
+- `apps/web/e2e/review-list.e2e.ts` drives `review-threshold`, `review-above-threshold`, `review-seller-void`, and `review-mark`; `apps/web/e2e/revocation.e2e.ts` drives `review-removed-user` and `review-revoked-device`; `apps/web/e2e/stock.e2e.ts` drives `review-stock-count` (confirming) and `review-negative-stock` on every CI build.

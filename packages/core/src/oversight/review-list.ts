@@ -7,7 +7,12 @@ import { type Expense, listExpenses } from "../cash";
 import { listProducts, type Product } from "../catalog";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
-import { listStock, listStockCounts, type StockCount } from "../stock";
+import {
+  listStock,
+  listStockCounts,
+  proposedLines,
+  type StockCount,
+} from "../stock";
 
 const EXPENSE_THRESHOLD_SET = "ExpenseThresholdSet";
 const REVIEW_ITEM_REVIEWED = "ReviewItemReviewed";
@@ -211,9 +216,7 @@ export async function reviewList({
     if (product.referencePrice === null)
       flag(product.id, { reason: "ProductWithoutReferencePrice" });
   for (const count of counts) {
-    const adjustments = count.lines.filter(
-      (line) => line.status.state === "proposed",
-    ).length;
+    const adjustments = proposedLines(count).length;
     if (adjustments > 0)
       flag(
         count.id,

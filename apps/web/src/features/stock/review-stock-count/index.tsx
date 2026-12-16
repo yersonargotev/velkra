@@ -6,9 +6,11 @@ import {
   type ConfirmStockCountError,
   discardCountLine,
   type DiscardCountLineError,
+  proposedLines,
   type StockCount,
   type StockCountLine,
 } from "@velkra/core/stock";
+import { formatSigned } from "@velkra/ui/lib/format";
 
 import { devicePorts } from "../../../adapters/device-ports";
 import { productsCollection } from "../../../adapters/products-collection";
@@ -28,10 +30,6 @@ const MESSAGES: Record<
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
-
-function signed(n: number) {
-  return n > 0 ? `+${n}` : String(n);
-}
 
 function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
@@ -54,9 +52,7 @@ export function StockCountReview({
   );
   const names = new Map(products.map((p) => [p.id, p.details.name]));
   const nameOf = (productId: string) => names.get(productId) ?? "Producto";
-  const proposed = count.lines.filter(
-    (line) => line.status.state === "proposed",
-  ).length;
+  const proposed = proposedLines(count).length;
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -77,8 +73,8 @@ export function StockCountReview({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs leading-[1.45] text-quiet">
-        «Registrado» es el Stock cuando se anotó cada producto. Lo que se movió
-        después se suma al aplicar.
+        «Registrado» es el Stock cuando se anotó cada producto. Las ventas y
+        compras posteriores se suman al aplicar.
       </p>
       <ul aria-label="Productos contados" className="flex flex-col gap-1.5">
         {count.lines.map((line) => (
@@ -120,6 +116,12 @@ function LineStatus({ line }: { line: StockCountLine }) {
         Aplicado: Stock {status.stock}
       </span>
     );
+  if (status.state === "superseded")
+    return (
+      <span className={`${badge} bg-sunk text-quiet`}>
+        Sin cambio: un conteo posterior ya fijó el Stock
+      </span>
+    );
   if (status.state === "discarded")
     return (
       <span className={`${badge} bg-sunk text-quiet`}>
@@ -132,11 +134,11 @@ function LineStatus({ line }: { line: StockCountLine }) {
       <span className={`${badge} bg-warn-soft text-warn`}>
         {recorded === null
           ? `Fija el Stock en ${counted + moved}`
-          : `Ajuste ${signed(counted - recorded)}`}
+          : `Ajuste ${formatSigned(counted - recorded)}`}
       </span>
       {moved === 0 ? null : (
         <span className={`${badge} bg-sunk text-quiet`}>
-          {signed(moved)} por movimientos desde que se anotó
+          {formatSigned(moved)} por ventas y compras desde que se anotó
         </span>
       )}
     </>

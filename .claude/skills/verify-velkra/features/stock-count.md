@@ -30,6 +30,6 @@ Preconditions:
 
 ## Gotchas
 
-- Each line is noted when its number is typed; the Stock recorded then is kept with it, and Sales or Purchases recorded after that are added on top when it is applied.
+- Each line is noted when its number is typed; the Stock recorded then is kept with it, and Sales or Purchases recorded after that are added on top when it is applied. A Stock Adjustment recorded in between gives way to the count, and a line noted before another count already set the Product's Stock changes nothing (`Sin cambio: un conteo posterior ya fijó el Stock`).
 - Until Sales and Purchases exist, nothing moves an Uncounted Product, so `Conviene contar` stays hidden.
 - `apps/web/e2e/stock.e2e.ts` drives `count-admin`, `count-seller-blind`, the confirmation, an adjustment, and negative Stock on every CI build.

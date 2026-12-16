@@ -11,7 +11,7 @@ const MESSAGES: Record<AdjustStockError["kind"], string> = {
   AdministratorOnly: "Solo un Administrador ajusta el Stock.",
   ReasonMissing: "Falta el motivo.",
   ProductNotFound: "Ese producto no existe en este teléfono.",
-  QuantityNotWholeNumber: "Faltan las unidades.",
+  UnitsNotWholeNumber: "Faltan las unidades.",
   ProductUncounted: "Este producto está sin contar: cuéntalo primero.",
 };
 
@@ -38,7 +38,7 @@ export function AdjustStockForm({
       setError(null);
       const result = await adjustStock(devicePorts, currentActor(), {
         productId: product.id,
-        quantity: value.direction * Number(value.units || 0),
+        units: value.direction * Number(value.units || 0),
         reason: value.reason,
       });
       if (!result.ok) {

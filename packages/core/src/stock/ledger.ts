@@ -1,7 +1,8 @@
 /**
  * The Stock ledger: every Stock Count and Stock Adjustment, read from the
  * Business Events and folded in Device time into each Product's Stock.
- * Sales and Purchases join the fold as movements once they are recorded.
+ * Sales and Purchases join the fold as movements once they are recorded: a
+ * count applied after them still adds what they moved since it was noted.
  */
 import { listProducts } from "../catalog";
 import type { BusinessEvent, Ports } from "../events";
@@ -17,11 +18,14 @@ export type CountLineStatus =
   | { state: "matched" }
   /**
    * A proposed Stock Adjustment awaiting the Administrator. Confirming it sets
-   * Stock to the count plus what moved since the line was noted.
+   * Stock to the count plus what Sales and Purchases moved since the line was
+   * noted.
    */
   | { state: "proposed"; movedSinceNoted: number }
   /** Confirmed: the Stock it set. */
   | { state: "applied"; stock: number }
+  /** Confirmed after a count noted later had set Stock, so it changed nothing. */
+  | { state: "superseded" }
   /** The Administrator discarded it, and why; Stock did not change. */
   | { state: "discarded"; reason: string; by: string; at: Date };
 
@@ -51,9 +55,12 @@ export type ProductLedger = {
   quantity: number | null;
   /** While Stock is negative, the record that took it below zero. */
   negativeSince: string | null;
-  /** Units moved while it was an Uncounted Product, as Sales and Purchases move them. */
-  movedWhileUncounted: number;
+  /** When the count that set its Stock was noted; null until one did. */
+  countedAt: Date | null;
+  /** What Sales and Purchases moved, and when, once they are recorded. */
   movements: { at: Date; delta: number }[];
+  /** Units Sales and Purchases moved while it was an Uncounted Product. */
+  movedWhileUncounted: number;
 };
 
 export type CountLinePayload = {
@@ -73,7 +80,7 @@ export type StockCountLineDiscarded = {
 export type StockAdjusted = {
   productId: string;
   /** Units added, or removed when negative. */
-  quantity: number;
+  units: number;
   reason: string;
 };
 
@@ -115,8 +122,9 @@ export function fold(source: LedgerSource, until?: Date) {
       {
         quantity: null,
         negativeSince: null,
-        movedWhileUncounted: 0,
+        countedAt: null,
         movements: [],
+        movedWhileUncounted: 0,
       },
     ]),
   );
@@ -128,17 +136,26 @@ export function fold(source: LedgerSource, until?: Date) {
   for (const event of source.timeline) {
     if (until && event.deviceTime > until) break;
     if (event.type === STOCK_ADJUSTED) {
-      const { productId, quantity } = stockAdjusted(event);
+      // A correction of recorded Stock, not a movement: a count noted before
+      // it and applied after it replaces it.
+      const { productId, units } = stockAdjusted(event);
       const product = stock.get(productId);
-      if (product) move(product, quantity, event);
+      if (product && product.quantity !== null)
+        setQuantity(product, product.quantity + units, event);
     } else if (event.type === STOCK_COUNT_CONFIRMED) {
       const count = counts.get(stockCountConfirmed(event).countId);
       if (!count || count.confirmed) continue;
       for (const line of count.lines) {
         const product = stock.get(line.productId);
         if (line.status.state !== "proposed" || !product) continue;
+        // The count noted last is the latest physical truth.
+        if (product.countedAt && product.countedAt >= line.notedAt) {
+          line.status = { state: "superseded" };
+          continue;
+        }
         const quantity = line.counted + movedSince(product, line.notedAt);
         setQuantity(product, quantity, event);
+        product.countedAt = line.notedAt;
         line.status = { state: "applied", stock: quantity };
       }
       count.confirmed = { by: event.userId, at: event.deviceTime };
@@ -170,15 +187,17 @@ export function fold(source: LedgerSource, until?: Date) {
   return { stock, counts };
 }
 
-/** What a proposed line awaits: the lines still to confirm or discard. */
+/** The count's lines still awaiting the Administrator's confirmation or discard. */
 export function proposedLines(count: StockCount) {
   return count.lines.filter((line) => line.status.state === "proposed");
 }
 
-function move(product: ProductLedger, delta: number, event: BusinessEvent) {
-  product.movements.push({ at: event.deviceTime, delta });
-  if (product.quantity === null) product.movedWhileUncounted += Math.abs(delta);
-  else setQuantity(product, product.quantity + delta, event);
+/** Whether a line proposes a Stock Adjustment: it differs from recorded Stock, or there was none. */
+export function proposesAdjustment(line: {
+  counted: number;
+  recorded: number | null;
+}) {
+  return line.recorded === null || line.counted !== line.recorded;
 }
 
 function setQuantity(
@@ -192,7 +211,7 @@ function setQuantity(
   product.quantity = quantity;
 }
 
-/** What moved the Product's Stock after `time`, among the records folded so far. */
+/** What Sales and Purchases moved after `time`, among the records folded so far. */
 function movedSince(product: ProductLedger, time: Date) {
   return product.movements
     .filter((movement) => movement.at > time)
@@ -209,10 +228,9 @@ function newCount(event: BusinessEvent): StockCount {
       counted: line.counted,
       recorded: line.recorded,
       notedAt: new Date(line.notedAt),
-      status:
-        line.recorded !== null && line.counted === line.recorded
-          ? { state: "matched" }
-          : { state: "proposed", movedSinceNoted: 0 },
+      status: proposesAdjustment(line)
+        ? { state: "proposed", movedSinceNoted: 0 }
+        : { state: "matched" },
     })),
     confirmed: null,
   };
@@ -285,13 +303,13 @@ function stockAdjusted(event: BusinessEvent): StockAdjusted {
   if (
     isObject(payload) &&
     typeof payload.productId === "string" &&
-    typeof payload.quantity === "number" &&
-    Number.isInteger(payload.quantity) &&
+    typeof payload.units === "number" &&
+    Number.isInteger(payload.units) &&
     typeof payload.reason === "string"
   )
     return {
       productId: payload.productId,
-      quantity: payload.quantity,
+      units: payload.units,
       reason: payload.reason,
     };
   return invalid(event);

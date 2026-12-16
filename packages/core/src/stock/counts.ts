@@ -8,6 +8,7 @@ import {
   type CountLinePayload,
   fold,
   proposedLines,
+  proposesAdjustment,
   readLedgerSource,
   STOCK_ADJUSTED,
   STOCK_COUNT_CONFIRMED,
@@ -40,7 +41,8 @@ export type AdjustStockError =
   | AdministratorOnly
   | ReasonMissing
   | ProductNotFound
-  | { kind: "QuantityNotWholeNumber" }
+  /** Units must be a whole number other than zero. */
+  | { kind: "UnitsNotWholeNumber" }
   /** An Uncounted Product has no Stock to adjust: count it instead. */
   | { kind: "ProductUncounted" };
 
@@ -93,9 +95,7 @@ export async function recordStockCount(
     }),
   };
   const countId = await append(ports, actor, STOCK_COUNT_RECORDED, payload);
-  const adjustments = payload.lines.filter(
-    (line) => line.recorded === null || line.counted !== line.recorded,
-  ).length;
+  const adjustments = payload.lines.filter(proposesAdjustment).length;
   if (actor.role === "administrator" && adjustments > 0) {
     const confirmed: StockCountConfirmed = { countId };
     await append(ports, actor, STOCK_COUNT_CONFIRMED, confirmed);
@@ -106,7 +106,8 @@ export async function recordStockCount(
 /**
  * The Administrator confirms every adjustment a count still proposes. Each
  * sets Stock to the count plus what Sales and Purchases moved since the line
- * was noted; an Uncounted Product gets its first Stock.
+ * was noted; an Uncounted Product gets its first Stock. A line noted before
+ * a count that already set the Product's Stock changes nothing.
  */
 export async function confirmStockCount(
   ports: Ports,
@@ -158,15 +159,15 @@ export async function discardCountLine(
 export async function adjustStock(
   ports: Ports,
   actor: Actor,
-  input: { productId: string; quantity: number; reason: string },
+  input: { productId: string; units: number; reason: string },
 ): Promise<
   { ok: true; stock: number } | { ok: false; error: AdjustStockError }
 > {
   if (actor.role !== "administrator")
     return { ok: false, error: { kind: "AdministratorOnly" } };
-  const { quantity } = input;
-  if (!Number.isSafeInteger(quantity) || quantity === 0)
-    return { ok: false, error: { kind: "QuantityNotWholeNumber" } };
+  const { units } = input;
+  if (!Number.isSafeInteger(units) || units === 0)
+    return { ok: false, error: { kind: "UnitsNotWholeNumber" } };
   const reason = input.reason.trim();
   if (!reason) return { ok: false, error: { kind: "ReasonMissing" } };
   const product = fold(await readLedgerSource(ports)).stock.get(
@@ -178,11 +179,11 @@ export async function adjustStock(
 
   const payload: StockAdjusted = {
     productId: input.productId,
-    quantity,
+    units,
     reason,
   };
   await append(ports, actor, STOCK_ADJUSTED, payload);
-  return { ok: true, stock: product.quantity + quantity };
+  return { ok: true, stock: product.quantity + units };
 }
 
 /** Records a Stock Business Event by `actor`, now, and returns its id. */

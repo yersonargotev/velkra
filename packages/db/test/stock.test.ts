@@ -91,7 +91,7 @@ describe("an Uncounted Product", () => {
     expect(
       await adjustStock(ports, administrator, {
         productId: fridge,
-        quantity: -1,
+        units: -1,
         reason: "Rota",
       }),
     ).toEqual({ ok: false, error: { kind: "ProductUncounted" } });
@@ -335,18 +335,10 @@ describe("a Seller's count", () => {
   });
 });
 
-describe("what moves Stock between noting a line and confirming it", () => {
-  test("is added on top of the count when it is applied", async () => {
+describe("a count applied after it was noted", () => {
+  test("replaces an adjustment recorded in between: the count is what was there", async () => {
     const { ports, clock, fridge } = await store();
     await recordStockCount(ports, administrator, lines(clock, { [fridge]: 5 }));
-    clock.set("2026-12-15T14:30:00Z");
-    // Before the line is noted: the count already sees it.
-    await adjustStock(ports, administrator, {
-      productId: fridge,
-      quantity: -1,
-      reason: "Llegó rota",
-    });
-
     clock.set("2026-12-15T15:00:00Z");
     const notedAt = clock.now();
     clock.set("2026-12-15T15:10:00Z");
@@ -356,18 +348,41 @@ describe("what moves Stock between noting a line and confirming it", () => {
     clock.set("2026-12-15T15:30:00Z");
     await adjustStock(ports, administrator, {
       productId: fridge,
-      quantity: -2,
-      reason: "Se mojaron",
+      units: -2,
+      reason: "Faltan",
     });
 
     const [line] = (await listStockCounts(ports))[1]?.lines ?? [];
-    expect(line?.recorded).toBe(4);
-    expect(line?.status).toEqual({ state: "proposed", movedSinceNoted: -2 });
+    expect(line?.recorded).toBe(5);
+    expect(line?.notedAt).toEqual(new Date("2026-12-15T15:00:00Z"));
 
     clock.set("2026-12-15T16:00:00Z");
     await confirmStockCount(ports, administrator, { countId });
 
-    expect(await stockOf(ports, fridge)).toBe(5);
+    expect(await stockOf(ports, fridge)).toBe(7);
+  });
+
+  test("never overrides a count noted after it", async () => {
+    const { ports, clock, fridge } = await store();
+    const { countId } = (await recordStockCount(
+      ports,
+      seller,
+      lines(clock, { [fridge]: 5 }),
+    )) as { countId: string };
+    clock.set("2026-12-15T15:00:00Z");
+    await recordStockCount(ports, administrator, lines(clock, { [fridge]: 6 }));
+
+    clock.set("2026-12-15T16:00:00Z");
+    expect(await confirmStockCount(ports, administrator, { countId })).toEqual({
+      ok: true,
+      applied: 1,
+    });
+
+    expect(await stockOf(ports, fridge)).toBe(6);
+    expect((await listStockCounts(ports))[0]?.lines[0]?.status).toEqual({
+      state: "superseded",
+    });
+    expect(await reasons(ports)).toEqual([]);
   });
 });
 
@@ -379,7 +394,7 @@ describe("a Stock Adjustment", () => {
     expect(
       await adjustStock(ports, administrator, {
         productId: fridge,
-        quantity: -1,
+        units: -1,
         reason: " Llegó rota ",
       }),
     ).toEqual({ ok: true, stock: 2 });
@@ -392,15 +407,15 @@ describe("a Stock Adjustment", () => {
       Partial<{
         by: Actor;
         productId: string;
-        quantity: number;
+        units: number;
         reason: string;
       }>,
       AdjustStockError["kind"],
     ]
   >([
     ["by a Seller", { by: seller }, "AdministratorOnly"],
-    ["of zero units", { quantity: 0 }, "QuantityNotWholeNumber"],
-    ["of part of a unit", { quantity: 0.5 }, "QuantityNotWholeNumber"],
+    ["of zero units", { units: 0 }, "UnitsNotWholeNumber"],
+    ["of part of a unit", { units: 0.5 }, "UnitsNotWholeNumber"],
     ["without a reason", { reason: " " }, "ReasonMissing"],
     ["of an unknown Product", { productId: "nowhere" }, "ProductNotFound"],
   ])("is refused %s", async (_, change, kind) => {
@@ -408,7 +423,7 @@ describe("a Stock Adjustment", () => {
     await recordStockCount(ports, administrator, lines(clock, { [fridge]: 3 }));
     const { by = administrator, ...input } = {
       productId: fridge,
-      quantity: -1,
+      units: -1,
       reason: "Rota",
       ...change,
     };
@@ -428,7 +443,7 @@ describe("negative Stock", () => {
     clock.set("2026-12-15T15:00:00Z");
     await adjustStock(ports, administrator, {
       productId: fridge,
-      quantity: -3,
+      units: -3,
       reason: "Faltan",
     });
 

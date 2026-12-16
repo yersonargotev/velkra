@@ -7,6 +7,7 @@ import {
   type RecordStockCountError,
 } from "@velkra/core/stock";
 import { Icon } from "@velkra/ui/components/icon";
+import { formatSigned } from "@velkra/ui/lib/format";
 
 import { devicePorts } from "../../../adapters/device-ports";
 import {
@@ -52,10 +53,6 @@ function matches(product: Product, query: string) {
   return plain(query)
     .split(/\s+/)
     .every((word) => text.includes(word));
-}
-
-function signed(n: number) {
-  return n > 0 ? `+${n}` : String(n);
 }
 
 /**
@@ -294,7 +291,7 @@ export function RecordStockCount({
                             </span>
                           ) : (
                             <span className={`${badge} bg-warn-soft text-warn`}>
-                              Diferencia {signed(counted - recorded)}
+                              Diferencia {formatSigned(counted - recorded)}
                             </span>
                           )}
                         </>
