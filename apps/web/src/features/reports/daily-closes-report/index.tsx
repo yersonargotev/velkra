@@ -24,16 +24,20 @@ const shortDate = new Intl.DateTimeFormat("es-CO", {
   timeZone: "America/Bogota",
 });
 
-/** A close's figures summed over cash and every Transfer Account. */
-function totals(close: DailyClose) {
-  return close.counts.reduce(
-    (sum, count) => ({
-      expected: sum.expected + count.expected,
-      counted: sum.counted + count.counted,
-      discrepancy: sum.discrepancy + count.discrepancy,
-    }),
-    { expected: 0, counted: 0, discrepancy: 0 },
+/** What a close expected, counted, and found different in cash. */
+function cashCount(close: DailyClose) {
+  return (
+    close.counts.find(({ method }) => method === "cash") ?? {
+      expected: 0,
+      counted: 0,
+      discrepancy: 0,
+    }
   );
+}
+
+/** Whether anything a close counted, cash or a Transfer Account, differed. */
+function differs(close: DailyClose) {
+  return close.counts.some(({ discrepancy }) => discrepancy !== 0);
 }
 
 /** A discrepancy as "$ 0", "− $ 50.000", or "+ $ 20.000". */
@@ -48,26 +52,41 @@ function closeColumns(onOpen: (closeId: string) => void) {
     closeColumn.accessor("confirmedAt", {
       header: "Cierre",
       cell: (c) => (
-        <button
-          type="button"
-          className="text-left font-semibold text-brand underline-offset-2 hover:underline"
-          onClick={() => onOpen(c.row.original.id)}
-        >
-          {formatBogotaDateTime(c.getValue())}
-        </button>
+        <>
+          <button
+            type="button"
+            className="text-left font-semibold text-brand underline-offset-2 hover:underline"
+            onClick={() => onOpen(c.row.original.id)}
+          >
+            {formatBogotaDateTime(c.getValue())}
+          </button>
+          {c.row.original.counts.map(({ method, discrepancy }) =>
+            method === "cash" || discrepancy === 0 ? null : (
+              <span
+                key={method.id}
+                className={cn(
+                  "block text-xs font-semibold",
+                  discrepancy < 0 ? "text-bad" : "text-warn",
+                )}
+              >
+                {method.name}: {discrepancyText(discrepancy)}
+              </span>
+            ),
+          )}
+        </>
       ),
     }),
-    closeColumn.accessor((close) => totals(close).expected, {
+    closeColumn.accessor((close) => cashCount(close).expected, {
       id: "expected",
       header: "Esperado",
       cell: (c) => formatPesos(c.getValue()),
     }),
-    closeColumn.accessor((close) => totals(close).counted, {
+    closeColumn.accessor((close) => cashCount(close).counted, {
       id: "counted",
       header: "Contado",
       cell: (c) => formatPesos(c.getValue()),
     }),
-    closeColumn.accessor((close) => totals(close).discrepancy, {
+    closeColumn.accessor((close) => cashCount(close).discrepancy, {
       id: "discrepancy",
       header: "Diferencia",
       cell: (c) => (
@@ -85,8 +104,9 @@ function closeColumns(onOpen: (closeId: string) => void) {
 }
 
 /**
- * Every confirmed Daily Close, the newest first, with what was expected,
- * what was counted, and the difference; each opens read-only.
+ * Every confirmed Daily Close, the newest first, with the cash expected,
+ * counted, and any Cash Discrepancy, and each Transfer Account that did not
+ * match; each opens read-only.
  */
 export function DailyClosesReportView({
   onOpen,
@@ -96,7 +116,7 @@ export function DailyClosesReportView({
   const result = useDailyClosesReport();
   const closes = result.data?.ok ? result.data.report : null;
   if (!closes) return null;
-  const differing = closes.filter((close) => totals(close).discrepancy !== 0);
+  const differing = closes.filter(differs);
   return (
     <>
       <dl className="grid grid-cols-2 gap-2">
@@ -115,11 +135,15 @@ export function DailyClosesReportView({
               .toReversed()
               .map((close) => ({
                 label: shortDate.format(close.confirmedAt),
-                value: totals(close).discrepancy,
+                value: cashCount(close).discrepancy,
               }))}
-            ariaLabel="Diferencia por cierre"
+            ariaLabel="Diferencia de efectivo por cierre"
           />
         ) : null}
+        <p className="text-[13px] leading-[1.45] text-quiet">
+          Esperado, contado y diferencia del efectivo. Una cuenta que no cuadró
+          aparece bajo la hora del cierre.
+        </p>
         <ReportTable
           label="Cierres pasados"
           columns={closeColumns(onOpen)}

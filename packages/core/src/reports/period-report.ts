@@ -421,7 +421,7 @@ function addDays(date: string, days: number) {
 }
 
 /** How many days `to` comes after `from`. */
-function daysBetween(from: string, to: string) {
+export function daysBetween(from: string, to: string) {
   return (
     (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
     86_400_000

@@ -100,15 +100,13 @@ export function ColumnBars({
   );
 }
 
-/** Figures per Product, Category, Supplier, or kind, as horizontal bars, the largest first. */
+/** Amounts per Product, Category, Supplier, or kind, as horizontal bars, the largest first. */
 export function RankedBars({
   bars,
   ariaLabel,
-  unit = "pesos",
 }: {
   bars: readonly Bar[];
   ariaLabel: string;
-  unit?: BarUnit;
 }) {
   const shown = useMemo(
     () =>
@@ -131,12 +129,12 @@ export function RankedBars({
           }),
         ],
         scales: {
-          x: valueAxis(unit),
+          x: valueAxis("pesos"),
           y: { scale: () => scaleBand().padding(0.25) },
         },
-        tooltip: valueTooltip(unit),
+        tooltip: valueTooltip("pesos"),
       }),
-    [shown, unit],
+    [shown],
   );
   if (shown.length === 0) return null;
   return (

@@ -404,9 +404,9 @@ describe("the Stock report", () => {
       },
     ]);
     expect(report.statuses).toEqual([
-      { status: "negative", products: 1 },
-      { status: "uncounted", products: 2 },
-      { status: "counted", products: 1 },
+      { status: "negative", count: 1 },
+      { status: "uncounted", count: 2 },
+      { status: "counted", count: 1 },
     ]);
     expect(report.units).toBe(3);
   });

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Icon } from "@velkra/ui/components/icon";
 
 import { DailyClosesReportView } from "../daily-closes-report";
@@ -7,45 +9,53 @@ import { PayablesReportView } from "../payables-report";
 import { PeriodReport } from "../period-report";
 import { StockReportView } from "../stock-report";
 
-/** The closed list of reports, by the name each takes in the address. */
-const REPORTS = [
+/**
+ * The closed list of reports, each by the name it takes in the address,
+ * with what it shows.
+ */
+const REPORTS: readonly {
+  kind: string;
+  label: string;
+  about: string;
+  view: (onOpenClose: (closeId: string) => void) => ReactNode;
+}[] = [
   {
     kind: "ventas",
     label: "Ventas y margen",
     about: "Ventas, margen, gastos y movimientos",
+    view: () => <PeriodReport />,
   },
   {
     kind: "por-pagar",
     label: "Por pagar",
     about: "Lo que se debe a los proveedores",
+    view: () => <PayablesReportView />,
   },
   {
     kind: "separados",
     label: "Separados",
     about: "Activos y vencidos, con su saldo",
+    view: () => <LayawaysReportView />,
   },
   {
     kind: "entregas",
     label: "Entregas pendientes",
     about: "Lo que espera en la tienda, por antigüedad",
+    view: () => <DeliveriesReportView />,
   },
   {
     kind: "stock",
     label: "Stock",
     about: "Sin contar y negativo incluidos",
+    view: () => <StockReportView />,
   },
   {
     kind: "cierres",
     label: "Cierres pasados",
     about: "Cada cierre confirmado, con sus diferencias",
+    view: (onOpenClose) => <DailyClosesReportView onOpen={onOpenClose} />,
   },
-] as const;
-
-type ReportKind = (typeof REPORTS)[number]["kind"];
-
-function isReportKind(value: unknown): value is ReportKind {
-  return REPORTS.some(({ kind }) => kind === value);
-}
+];
 
 const labelClass = "mb-1.5 block text-[13px] font-semibold";
 const inputClass =
@@ -68,7 +78,8 @@ export function Reports({
   onBack: () => void;
   onOpenClose: (closeId: string) => void;
 }) {
-  const chosen = REPORTS.find(({ kind }) => kind === report) ?? REPORTS[0];
+  // REPORTS is never empty: the first is the default.
+  const chosen = REPORTS.find(({ kind }) => kind === report) ?? REPORTS[0]!;
   return (
     <div className="flex min-h-svh flex-col">
       <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 pt-0.5 pb-2">
@@ -92,10 +103,7 @@ export function Reports({
           <select
             className={inputClass}
             value={chosen.kind}
-            onChange={(event) => {
-              if (isReportKind(event.target.value))
-                onReport(event.target.value);
-            }}
+            onChange={(event) => onReport(event.target.value)}
           >
             {REPORTS.map(({ kind, label }) => (
               <option key={kind} value={kind}>
@@ -104,19 +112,7 @@ export function Reports({
             ))}
           </select>
         </label>
-        {chosen.kind === "ventas" ? (
-          <PeriodReport />
-        ) : chosen.kind === "por-pagar" ? (
-          <PayablesReportView />
-        ) : chosen.kind === "separados" ? (
-          <LayawaysReportView />
-        ) : chosen.kind === "entregas" ? (
-          <DeliveriesReportView />
-        ) : chosen.kind === "stock" ? (
-          <StockReportView />
-        ) : (
-          <DailyClosesReportView onOpen={onOpenClose} />
-        )}
+        {chosen.view(onOpenClose)}
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ import {
 } from "../purchasing";
 import { listPendingDeliveries } from "../sales";
 import { listStock } from "../stock";
-import { bogotaDate, pesos } from "./period-report";
+import { bogotaDate, daysBetween, pesos } from "./period-report";
 
 export type StandingReportError = { kind: "AdministratorOnly" };
 
@@ -119,7 +119,7 @@ export type StockReport = {
   /** Negative Stock first, lowest first, then Uncounted, then counted, each by name. */
   products: StockRow[];
   /** How many Products stand in each status, in that order, each listed. */
-  statuses: { status: StockStatus; products: number }[];
+  statuses: { status: StockStatus; count: number }[];
   /** The units in known Stock above zero. */
   units: number;
 };
@@ -138,7 +138,8 @@ const AGE_GROUPS: readonly { group: AgeGroup; upTo: number }[] = [
 ];
 const STATUSES: readonly StockStatus[] = ["negative", "uncounted", "counted"];
 
-function refused<T>(actor: Actor): ReportResult<T> | null {
+/** A Seller's refusal; null for the Administrator. */
+function sellerRefusal<T>(actor: Actor): ReportResult<T> | null {
   return actor.role === "administrator"
     ? null
     : { ok: false, error: { kind: "AdministratorOnly" } };
@@ -149,7 +150,7 @@ export async function payablesReport(
   ports: ReportPorts,
   actor: Actor,
 ): Promise<ReportResult<PayablesReport>> {
-  const refusal = refused<PayablesReport>(actor);
+  const refusal = sellerRefusal<PayablesReport>(actor);
   if (refusal) return refusal;
   const [payables, advances, suppliers] = await Promise.all([
     listPayables(ports),
@@ -157,7 +158,7 @@ export async function payablesReport(
     listSuppliers(ports),
   ]);
   const overview = payablesOverview(payables, advances, ports.clock.now());
-  const names = new Map(suppliers.map(({ id, details }) => [id, details.name]));
+  const names = namesById(suppliers);
   return {
     ok: true,
     report: {
@@ -190,7 +191,7 @@ export async function layawaysReport(
   ports: ReportPorts,
   actor: Actor,
 ): Promise<ReportResult<LayawaysReport>> {
-  const refusal = refused<LayawaysReport>(actor);
+  const refusal = sellerRefusal<LayawaysReport>(actor);
   if (refusal) return refusal;
   const [layaways, customerNames] = await Promise.all([
     listLayaways(ports),
@@ -242,16 +243,14 @@ export async function pendingDeliveriesReport(
   ports: ReportPorts,
   actor: Actor,
 ): Promise<ReportResult<DeliveriesReport>> {
-  const refusal = refused<DeliveriesReport>(actor);
+  const refusal = sellerRefusal<DeliveriesReport>(actor);
   if (refusal) return refusal;
   const [deliveries, products, customerNames] = await Promise.all([
     listPendingDeliveries(ports),
     listProducts(ports),
     namesOfCustomers(ports),
   ]);
-  const productNames = new Map(
-    products.map(({ id, details }) => [id, details.name]),
-  );
+  const productNames = namesById(products);
   const today = bogotaDate(ports.clock.now());
   const rows = deliveries.flatMap((delivery): DeliveryRow[] =>
     delivery.delivered
@@ -293,13 +292,13 @@ export async function stockReport(
   ports: ReportPorts,
   actor: Actor,
 ): Promise<ReportResult<StockReport>> {
-  const refusal = refused<StockReport>(actor);
+  const refusal = sellerRefusal<StockReport>(actor);
   if (refusal) return refusal;
   const [stock, products] = await Promise.all([
     listStock(ports),
     listProducts(ports),
   ]);
-  const names = new Map(products.map(({ id, details }) => [id, details.name]));
+  const names = namesById(products);
   const rows = stock
     .map(({ productId, quantity }): StockRow => ({
       productId,
@@ -321,7 +320,7 @@ export async function stockReport(
       products: rows,
       statuses: STATUSES.map((status) => ({
         status,
-        products: rows.filter((row) => row.status === status).length,
+        count: rows.filter((row) => row.status === status).length,
       })),
       units: rows.reduce(
         (sum, { quantity }) => sum + Math.max(0, quantity ?? 0),
@@ -336,7 +335,7 @@ export async function dailyClosesReport(
   ports: ReportPorts,
   actor: Actor,
 ): Promise<ReportResult<DailyClose[]>> {
-  const refusal = refused<DailyClose[]>(actor);
+  const refusal = sellerRefusal<DailyClose[]>(actor);
   if (refusal) return refusal;
   return { ok: true, report: (await listDailyCloses(ports)).toReversed() };
 }
@@ -349,10 +348,9 @@ async function namesOfCustomers(ports: Pick<Ports, "events">) {
   return names;
 }
 
-/** Whole days from one calendar date to another. */
-function daysBetween(from: string, to: string) {
-  return Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      86_400_000,
-  );
+/** Each Supplier's or Product's name as it is now, by id. */
+function namesById(
+  records: readonly { id: string; details: { name: string } }[],
+) {
+  return new Map(records.map(({ id, details }) => [id, details.name]));
 }

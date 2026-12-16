@@ -4,13 +4,8 @@ import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
 import { useUserName } from "../../../adapters/users-collection";
 import { methodName } from "../../cash/cash-movement-labels";
-import {
-  Breakdown,
-  Counts,
-  Informative,
-  PeriodDates,
-} from "../confirm-daily-close";
-import { signed, SOURCE_LABELS } from "../confirm-daily-close/labels";
+import { Breakdown, Counts, Informative, PeriodDates } from "../close-view";
+import { signed, SOURCE_LABELS } from "../close-view/labels";
 
 const card =
   "flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--color-line)]";

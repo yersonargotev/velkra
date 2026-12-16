@@ -47,7 +47,7 @@ export function StockReportView() {
   const report = result.data?.ok ? result.data.report : null;
   if (!report) return null;
   const products = (status: StockStatus) =>
-    report.statuses.find((row) => row.status === status)?.products ?? 0;
+    report.statuses.find((row) => row.status === status)?.count ?? 0;
   return (
     <>
       <dl className="grid grid-cols-2 gap-2">
@@ -63,7 +63,7 @@ export function StockReportView() {
         </h2>
         {report.products.length > 0 ? (
           <ColumnBars
-            bars={report.statuses.map(({ status, products: count }) => ({
+            bars={report.statuses.map(({ status, count }) => ({
               label: STATUS_LABELS[status],
               value: count,
             }))}
