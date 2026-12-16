@@ -7,7 +7,13 @@ import {
   removeUser,
   unlockSession,
 } from "@velkra/core/access";
-import { listExpenses, recordExpense } from "@velkra/core/cash";
+import {
+  createTransferAccount,
+  listExpenses,
+  listTransferAccounts,
+  recordExpense,
+  renameTransferAccount,
+} from "@velkra/core/cash";
 import type { Actor } from "@velkra/core/events";
 
 import { businessEvents } from "../src/schema";
@@ -53,21 +59,21 @@ describe("two Devices exchange Business Events", () => {
   test("Expenses recorded offline on each Device appear on both after they sync", async () => {
     const { clock, a, b } = await twoDevices();
     await recordExpense(a.ports, atDeviceA, {
-      category: "Transporte",
+      expenseCategoryId: "starting-transporte",
       amount: 12_000,
       description: "Taxi al banco",
       paidWith: "cash",
     });
     clock.set("2026-12-15T15:00:00Z");
     await recordExpense(b.ports, atDeviceB, {
-      category: "Servicios",
+      expenseCategoryId: "starting-servicios",
       amount: 85_000,
       description: "Recibo de luz",
       paidWith: "cash",
     });
     clock.set("2026-12-15T16:00:00Z");
     await recordExpense(a.ports, atDeviceA, {
-      category: "Aseo",
+      expenseCategoryId: "starting-aseo",
       amount: 7_500,
       description: "Escoba",
       paidWith: "cash",
@@ -87,10 +93,49 @@ describe("two Devices exchange Business Events", () => {
     ]);
   });
 
+  test("a Transfer Account created and renamed on one Device pays an Expense on the other", async () => {
+    const { clock, a, b } = await twoDevices();
+    const created = await createTransferAccount(b.ports, atDeviceB, {
+      name: "Nequi",
+    });
+    if (!created.ok) throw new Error("Nequi was not created.");
+    await sync(a, b);
+
+    await recordExpense(a.ports, atDeviceA, {
+      expenseCategoryId: "starting-transporte",
+      amount: 12_000,
+      description: "Taxi al banco",
+      paidWith: { transferAccountId: created.item.id },
+    });
+    clock.set("2026-12-15T15:00:00Z");
+    await renameTransferAccount(b.ports, atDeviceB, {
+      id: created.item.id,
+      name: "Nequi de la tienda",
+    });
+    await sync(a, b);
+
+    for (const device of [a, b]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
+      const [expense] = await listExpenses(device.ports);
+      expect(expense?.paidWith).toEqual({
+        id: created.item.id,
+        name: "Nequi de la tienda",
+      });
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one Device at a time
+      const [account] = await listTransferAccounts(device.ports);
+      expect(
+        account?.history.map((change) => [change.kind, change.by]),
+      ).toEqual([
+        ["created", "user-beto"],
+        ["renamed", "user-beto"],
+      ]);
+    }
+  });
+
   test("syncing again duplicates nothing", async () => {
     const { a, b } = await twoDevices();
     await recordExpense(a.ports, atDeviceA, {
-      category: "Transporte",
+      expenseCategoryId: "starting-transporte",
       amount: 12_000,
       description: "Taxi al banco",
       paidWith: "cash",
@@ -106,7 +151,7 @@ describe("two Devices exchange Business Events", () => {
   test("each Device keeps numbering its own events after receiving another's", async () => {
     const { a, b } = await twoDevices();
     const expense = {
-      category: "Transporte",
+      expenseCategoryId: "starting-transporte",
       amount: 12_000,
       description: "Taxi",
       paidWith: "cash",
@@ -201,7 +246,7 @@ describe("Users and PINs reach a Device only when it syncs", () => {
     });
     await sync(a, b);
     const expense = {
-      category: "Aseo",
+      expenseCategoryId: "starting-aseo",
       amount: 7_500,
       description: "Escoba",
       paidWith: "cash",
@@ -244,7 +289,7 @@ describe("a removed User loses access on each Device at its next sync", () => {
     const unlocked = await unlockSession(b.ports, "device-b", beto);
     if (!unlocked.ok) throw new Error("Not unlocked.");
     await recordExpense(b.ports, unlocked.session.actor, {
-      category: "Transporte",
+      expenseCategoryId: "starting-transporte",
       amount: 9_000,
       description: "Mototaxi",
       paidWith: "cash",

@@ -67,14 +67,14 @@ async function exchange(from: Device, to: Device) {
 }
 
 const taxi = {
-  category: "Transporte",
+  expenseCategoryId: "starting-transporte",
   amount: 12_000,
   description: "Taxi al banco",
   paidWith: "cash",
 } as const;
 
 const fridgeRepair = {
-  category: "Servicios",
+  expenseCategoryId: "starting-servicios",
   amount: 450_000,
   description: "Arreglo de la nevera",
   paidWith: "cash",

@@ -57,7 +57,7 @@ describe("the Store's database stamps when each Business Event reached it", () =
     await phone.client.pull();
 
     await recordExpense(phone.ports, seller, {
-      category: "Transporte",
+      expenseCategoryId: "starting-transporte",
       amount: 12_000,
       description: "Taxi al banco",
       paidWith: "cash",

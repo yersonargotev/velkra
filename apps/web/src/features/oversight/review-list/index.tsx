@@ -73,7 +73,7 @@ function flagDetail<R extends ReviewFlag["reason"]>(
 function summary(item: ReviewItem) {
   const { expense, record } = item;
   if (expense)
-    return `Gasto · ${expense.category} · ${formatPesos(expense.amount)} · ${expense.description}`;
+    return `Gasto · ${expense.category.name} · ${formatPesos(expense.amount)} · ${expense.description}`;
   return RECORD_TYPES[record.type] ?? record.type;
 }
 

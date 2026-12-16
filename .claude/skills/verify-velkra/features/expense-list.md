@@ -5,7 +5,7 @@ Home lists every Expense recorded on this Device under `Desde el último cierre`
 ## Sub-features
 
 - `list-empty` shows `Aún no hay movimientos.` when there are no Expenses.
-- `list-row` shows `Gasto · <category>`, `<Bogota time> · <description>`, and `− $ <amount>`.
+- `list-row` shows `Gasto · <category>`, `<Bogota time> · <description>` (`<Bogota time> · <Transfer Account> · <description>` when paid from one), and `− $ <amount>`. A renamed category or account shows its current name.
 - `list-order` puts the newest Expense first.
 - `list-persist` keeps every Expense after a reload, offline included.
 - `list-voided` keeps a voided Expense listed, reading `Anulado · <reason>` with its amount struck through ([Void an Expense](./void-expense.md)).

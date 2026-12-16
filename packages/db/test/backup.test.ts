@@ -12,7 +12,7 @@ const { device, syncServer, file: scratchFile } = scratch;
 
 const expense = (description: string) =>
   ({
-    category: "Transporte",
+    expenseCategoryId: "starting-transporte",
     amount: 12_000,
     description,
     paidWith: "cash",
