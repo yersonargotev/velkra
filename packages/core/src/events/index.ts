@@ -55,6 +55,8 @@ export interface EventStore {
   append(event: NewBusinessEvent): Promise<BusinessEvent>;
   /** Every event of one type, oldest first. */
   ofType(type: string): Promise<BusinessEvent[]>;
+  /** One event by its id, or null when this Device does not have it. */
+  byId(id: string): Promise<BusinessEvent | null>;
   /** Every event, oldest first, with when it reached the Store. */
   all(): Promise<ArrivedEvent[]>;
   /**

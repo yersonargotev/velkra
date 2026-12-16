@@ -27,6 +27,9 @@ const KINDS: Record<string, string> = {
   CustomerRecorded: "Cliente registrado",
   CustomerEdited: "Cliente editado",
   CustomerAnonymized: "Cliente anonimizado",
+  CashMovementRecorded: "Movimiento de caja registrado",
+  CashMovementVoided: "Movimiento de caja anulado",
+  PhotoTaken: "Foto adjunta",
 };
 
 function kindLabel(kind: string) {
