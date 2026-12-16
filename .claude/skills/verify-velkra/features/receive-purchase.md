@@ -38,7 +38,7 @@ Preconditions:
 
 ## Gotchas
 
-- Only the Administrator records Purchases so far; a Seller's receipt without costs, pending costs, is #43. Supplier Payments, Advances, and the Payables view are #45; returns and voids #46.
+- Only the Administrator records Purchases so far; a Seller's receipt without costs, pending costs, is #43. Supplier Payments, Advances, and the Payables view are in [Pay Suppliers and view Payables](./pay-suppliers.md); returns and voids are #46.
 - A Product appears once per Purchase: a search hides those already added.
 - A new Product is created only when the Purchase is confirmed, with just its name (and `Serializado` when checked); edit it afterwards under `Productos`.
 - "Known Stock from a Purchase" holds only for a Product created in it: an existing Product that was never counted stays `Sin contar` however many arrive.

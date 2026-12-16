@@ -39,6 +39,8 @@ const KINDS: Record<string, string> = {
   SupplierRecorded: "Proveedor creado",
   SupplierEdited: "Proveedor editado",
   PurchaseRecorded: "Compra recibida",
+  SupplierPaymentRecorded: "Pago a proveedor registrado",
+  SupplierAdvanceApplied: "Anticipo aplicado",
   RegisterDeviceDesignated: "Teléfono de caja elegido",
   DailyCloseConfirmed: "Cierre del día confirmado",
 };

@@ -54,6 +54,7 @@ function message(error: ConfirmDailyCloseError) {
 const SOURCE_LABELS: Record<RegisterSource, string> = {
   sales: "Ventas",
   expenses: "Gastos",
+  supplierPayments: "Pagos a proveedores",
   ...KIND_LABELS,
 };
 

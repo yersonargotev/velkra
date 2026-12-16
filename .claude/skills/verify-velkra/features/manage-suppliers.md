@@ -1,6 +1,6 @@
 # Manage Suppliers
 
-The Administrator's `Proveedores` screen, reached from `Compras`, lists the Store's Suppliers by name and records and edits them: a name and a phone (required), an optional NIT, and notes. Each Supplier shows what the Store owes it (`Por pagar $ <n>`, the sum of its Purchases' Payables, or `Sin saldo por pagar`) and keeps its change history. Sellers never see the screen. Everything works offline.
+The Administrator's `Proveedores` screen, reached from `Compras`, lists the Store's Suppliers by name and records and edits them: a name and a phone (required), an optional NIT, and notes. Each Supplier shows what the Store owes it (`Por pagar $ <n>`, the sum of its open Payables' balances after [Supplier Payments](./pay-suppliers.md), or `Sin saldo por pagar`) and keeps its change history. Sellers never see the screen. Everything works offline.
 
 ## Sub-features
 

@@ -20,6 +20,12 @@ function PurchaseScreen() {
         onCount={(productId) =>
           void navigate({ to: "/conteo", search: { producto: productId } })
         }
+        onPay={({ supplierId }) =>
+          void navigate({
+            to: "/por-pagar/pago",
+            search: { proveedor: supplierId, compra: purchaseId },
+          })
+        }
       />
     </AdministratorOnly>
   );

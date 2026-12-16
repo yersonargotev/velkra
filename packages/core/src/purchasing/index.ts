@@ -1,13 +1,37 @@
 /**
  * Purchasing: the Suppliers the Store buys from, the Purchases received from
- * them with their unit costs, and the Payable each Purchase creates. So far:
- * Suppliers, and Purchases the Administrator records with their costs.
+ * them with their unit costs, the Payable each Purchase creates, and the
+ * Supplier Payments and Supplier Advances that pay Payables down. So far:
+ * Suppliers; Purchases the Administrator records with their costs; and her
+ * Supplier Payments, from the Register or outside it, and Supplier Advances.
  */
 export {
-  lastUnitCosts,
+  applySupplierAdvance,
+  type ApplySupplierAdvanceError,
   listPayables,
-  listPurchases,
+  listSupplierAdvances,
+  listSupplierPayments,
   type Payable,
+  type PayablePayment,
+  recordSupplierPayment,
+  type RecordSupplierPaymentError,
+  type SupplierAdvance,
+  type SupplierPayment,
+  type SupplierPaymentInput,
+  type SupplierPaymentSource,
+  type SupplierPaymentSourceInput,
+} from "./payments";
+export {
+  DUE_SOON_DAYS,
+  type DueStatus,
+  dueStatus,
+  payablesOverview,
+  type PayablesOverview,
+  type SupplierPayables,
+} from "./overview";
+export {
+  lastUnitCosts,
+  listPurchases,
   type Purchase,
   PURCHASE_RECORDED,
   type PurchaseInput,

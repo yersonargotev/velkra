@@ -2,7 +2,8 @@
  * The Daily Close: on the Register Device, a User reconciles everything the
  * Register received since the previous close, possibly over several days.
  * Each record that moves money through the Register (Sales, Expenses, the
- * Administrator's Cash Movements, and their voids) belongs to exactly one
+ * Administrator's Cash Movements, their voids, and Supplier Payments from
+ * the Register) belongs to exactly one
  * close: the first confirmed after it reached the Register Device. A
  * confirmed close never changes; a record that syncs after it lands in the
  * next one, marked with its original date.
@@ -21,17 +22,23 @@ import {
 } from "../cash";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos } from "../money";
+import { listSupplierPayments } from "../purchasing";
 import { listSales } from "../sales";
 
 const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 
-/** Where a record's money comes from: Sales, Expenses, or a kind of Cash Movement. */
-export type RegisterSource = "sales" | "expenses" | CashMovementKind;
+/**
+ * Where a record's money comes from: Sales, Expenses, Supplier Payments, or
+ * another kind of Cash Movement.
+ */
+export type RegisterSource =
+  "sales" | "expenses" | "supplierPayments" | CashMovementKind;
 
 /** The order sources are listed in, per payment method. */
 const REGISTER_SOURCES: readonly RegisterSource[] = [
   "sales",
   "expenses",
+  "supplierPayments",
   ...CASH_MOVEMENT_KINDS,
 ];
 
@@ -201,10 +208,11 @@ function key(method: "cash" | PaymentMethod | Named) {
 
 /** Every record that moves money through the Register, oldest first. */
 async function registerEntries(ports: Pick<Ports, "events">) {
-  const [sales, expenses, movements] = await Promise.all([
+  const [sales, expenses, movements, supplierPayments] = await Promise.all([
     listSales(ports),
     listExpenses(ports),
     listCashMovements(ports),
+    listSupplierPayments(ports),
   ]);
   const entries: (RegisterEntry & { sale?: (typeof sales)[number] })[] = [];
   const entry = (
@@ -258,6 +266,14 @@ async function registerEntries(ports: Pick<Ports, "events">) {
         ),
       );
   }
+  // A payment outside the Register stays out of its close.
+  for (const payment of supplierPayments)
+    if (payment.source.kind === "register")
+      entries.push(
+        entry(payment.id, "supplierPayments", payment.recordedAt, [
+          { method: payment.source.method, amount: 0 - payment.amount },
+        ]),
+      );
   return entries.toSorted(
     (a, b) =>
       a.recordedAt.getTime() - b.recordedAt.getTime() ||

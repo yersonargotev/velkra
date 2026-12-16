@@ -70,18 +70,6 @@ export type Purchase = {
   total: Pesos;
 };
 
-/** The unpaid balance of one Purchase, with at most one due date. */
-export type Payable = {
-  purchaseId: string;
-  supplierId: string;
-  recordedAt: Date;
-  /** The Purchase's total. */
-  amount: Pesos;
-  /** What is still owed. */
-  balance: Pesos;
-  dueDate: string | null;
-};
-
 export type RecordPurchaseError =
   | { kind: "AdministratorOnly" }
   | { kind: "SupplierNotFound" }
@@ -229,20 +217,6 @@ export async function listPurchases({
     .toSorted(inDeviceTime)
     .toReversed()
     .map((event) => newPurchase(event, purchaseRecorded(event)));
-}
-
-/** Each Purchase's Payable, newest first. */
-export async function listPayables({
-  events,
-}: Pick<Ports, "events">): Promise<Payable[]> {
-  return (await listPurchases({ events })).map((purchase) => ({
-    purchaseId: purchase.id,
-    supplierId: purchase.supplierId,
-    recordedAt: purchase.recordedAt,
-    amount: purchase.total,
-    balance: purchase.total,
-    dueDate: purchase.dueDate,
-  }));
 }
 
 /** Each Product's unit cost in its latest Purchase, from Purchases newest first. */
