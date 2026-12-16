@@ -60,8 +60,6 @@ export function PurchaseDetail({
   onCount: (productId: string) => void;
   onPay: (payable: { purchaseId: string; supplierId: string }) => void;
 }) {
-  const [applied, setApplied] = useState<string | null>(null);
-  const notice = applied ?? initialNotice;
   const { data: payables } = useLiveQuery((q) =>
     q.from({ payable: payablesCollection }),
   );
@@ -82,8 +80,9 @@ export function PurchaseDetail({
   );
   const userName = useUserName();
   const isAdministrator = useSession()?.actor.role === "administrator";
-  const [completed, setCompleted] = useState<string | null>(null);
-  const status = completed ?? notice;
+  // What the last action here confirmed, or the notice this screen opened with.
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const status = confirmed ?? initialNotice;
   const purchase = purchases.find((candidate) => candidate.id === purchaseId);
   const supplier = suppliers.find((s) => s.id === purchase?.supplierId);
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -98,7 +97,7 @@ export function PurchaseDetail({
       payableId: purchaseId,
       amount: applicable,
     });
-    setApplied(
+    setConfirmed(
       result.ok
         ? `Anticipo aplicado · ${formatPesos(applicable)}`
         : APPLY_MESSAGES[result.error.kind],
@@ -162,7 +161,7 @@ export function PurchaseDetail({
                 <CompletePurchaseCosts
                   purchase={purchase}
                   onCompleted={(total) =>
-                    setCompleted(
+                    setConfirmed(
                       `Compra completada · Por pagar ${formatPesos(total)}`,
                     )
                   }
