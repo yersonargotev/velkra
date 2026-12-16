@@ -10,7 +10,7 @@ The Opening State (`Arranque`) is what the Store starts using Velkra with: the c
 - `opening-payables` `3 · Cuentas por pagar y anticipos`: `Proveedor de la cuenta`, `Saldo de la cuenta`, `Vencimiento de la cuenta` (optional), `Agregar cuenta por pagar`; `Proveedor del anticipo`, `Monto del anticipo`, `Agregar anticipo`. Each is listed (`Cuenta por pagar · vence <date>` or `sin fecha`, `Anticipo`) with `Quitar`. With no Suppliers it offers `Crear proveedor`.
 - `opening-stock` `4 · Stock contado hasta ahora` lists each counted Product with `<n> en Stock` and `Costo unitario de <name>` (optional), or `Aún no se ha contado nada. No es obligatorio.`, then `<n> productos quedarán sin contar` and `Contar Stock`, which opens `Contar`; the draft is still there on return.
 - `opening-confirm` `Confirmar arranque` without cash reads `Cuenta el efectivo en caja antes de confirmar.`; with it, the sheet `Confirmar arranque` (`Se confirma una sola vez. Después solo se corrige con correcciones ordinarias.`) lists `Efectivo en caja`, `Separados activos`, `Cuentas por pagar / anticipos`, `Productos contados`, and `Quedan sin contar`, with `Revisar` and `Confirmar`. `Confirmar` returns Home with `Arranque confirmado`.
-- `opening-confirmed` `Arranque` then reads `Confirmado: solo correcciones ordinarias`, `Arranque confirmado por <name> · <Bogota time>.`, and the region `Resumen del arranque`; nothing is editable.
+- `opening-confirmed` `Arranque` then reads `Confirmado: solo correcciones ordinarias`, `Arranque confirmado por <name> · <Bogota time>`, and the region `Resumen del arranque`; nothing is editable.
 - `opening-effects` `Cierre` opens with `Apertura $ <cash>`; `Separados` lists each loaded Layaway with its balance, and its screen reads `Traído al arranque por <name>` and `Abonado antes de Velkra $ <paid>` (`sin recibo ni cierre del día`), taking Installments as usual; `Por pagar` lists each Opening Payable as `Saldo inicial del arranque` with `Pagar` and no `Ver compra`, and `Por proveedor` shows each advance; a Product created on the fly reads `Sin contar` and, without a Reference Price, sits in `Revisión`; `Actividad` lists `Separado traído al arranque`, `Cuenta por pagar del arranque`, `Anticipo del arranque`, `Costos del arranque`, and `Arranque confirmado`.
 
 ## How to get to it (user POV)
@@ -24,7 +24,7 @@ Preconditions: the baseline from [README.md](./README.md); `Nevera Haceb` with R
 
 - **Card.** Home reads `Arranque pendiente`; tap it.
 - **Refuse.** `Confirmar arranque`: `Cuenta el efectivo en caja antes de confirmar.`
-- **Cash.** Fill `Efectivo en caja` with `850000`.
+- **Cash.** Fill `getByRole('textbox', { name: 'Efectivo en caja' })` with `850000` (`getByLabel` also matches the section and fails as ambiguous).
 - **Layaway.** `Agregar separado`; `Nuevo cliente` → `Laura Gómez` with document `1020304050`; search `Sofá Roma` and tap `Crear «Sofá Roma»`; fill `Precio guardado de Sofá Roma` with `900000`, `Total abonado hasta hoy` with `300000`, `Precio guardado hasta` a date months ahead; `Agregar separado · $ 900.000`: listed with `Saldo $ 600.000`.
 - **Payable and advance.** Pick `Distribuidora Andina`, `Saldo de la cuenta` `2000000`, a due date, `Agregar cuenta por pagar`; pick it again under the advance, `400000`, `Agregar anticipo`.
 - **Cost.** Fill `Costo unitario de Nevera Haceb` with `1100000`. The note reads `2 productos quedarán sin contar` (the Licuadora and the Sofá).

@@ -137,10 +137,15 @@ export function RecordOpeningState({
           <div className="flex flex-col gap-4 px-4 pt-1 pb-8">
             <p className="flex items-start gap-2 rounded-xl bg-ok-soft px-3.5 py-2.5 text-[13px] font-medium text-ok">
               <Icon name="check" size={18} />
-              <span>
-                Arranque confirmado por {userName(opening.confirmedBy)} ·{" "}
-                {formatBogotaDateTime(opening.confirmedAt)}. Lo que no se contó
-                quedó sin contar; sigue contando cuando puedas.
+              <span className="flex flex-col">
+                <span>
+                  Arranque confirmado por {userName(opening.confirmedBy)} ·{" "}
+                  {formatBogotaDateTime(opening.confirmedAt)}
+                </span>
+                <span>
+                  Lo que no se contó quedó sin contar; sigue contando cuando
+                  puedas.
+                </span>
               </span>
             </p>
             <OpeningSummary opening={opening} />

@@ -113,8 +113,10 @@ export function OpeningLayawayForm({
         onBack={() => setAddingCustomer(false)}
         onRecorded={(customer) => {
           setAddingCustomer(false);
-          if (customer.details?.identityDocument) setCustomerId(customer.id);
-          else
+          if (customer.details?.identityDocument) {
+            setCustomerId(customer.id);
+            setError(null);
+          } else
             setError(
               "El separado necesita el documento de identidad del cliente: agrégalo en su ficha.",
             );
