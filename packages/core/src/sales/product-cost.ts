@@ -6,7 +6,8 @@
  * average of the Product's units in Stock with a known cost: Purchases
  * raise and reweigh it, Sales draw units from it, and Stock Adjustments
  * leave it alone. Once Sales take those units to zero or below, the average
- * restarts from the next Purchase's cost. Units received without costs take
+ * restarts from the next Purchase's cost. A voided Purchase takes no part,
+ * and a Supplier Return draws its units out as a Sale does. Units received without costs take
  * no part until the Administrator completes them; a Sale of such units
  * waits for that Purchase and is filled once, when its costs are completed.
  */
@@ -67,13 +68,20 @@ export function lineCoster(
     string,
     { purchaseId: string; unitCost: Pesos | null }
   >();
+  // A voided Purchase, and what was returned from it, never happened for
+  // the average; Sales already recorded keep the cost it gave them.
+  const standing = purchases.filter((purchase) => !purchase.voided);
   const timeline = [
-    ...purchases.map((purchase) => ({
+    ...standing.map((purchase) => ({
       at: purchase.recordedAt,
       id: purchase.id,
       purchase,
     })),
     ...sales.map((sale) => ({ ...sale, purchase: null })),
+    // Units sent back to the Supplier leave Stock as a Sale's do.
+    ...standing.flatMap(({ returns }) =>
+      returns.map(({ id, at, lines }) => ({ at, id, lines, purchase: null })),
+    ),
   ].toSorted(
     (a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id),
   );

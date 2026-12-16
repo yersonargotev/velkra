@@ -8,6 +8,8 @@ import {
   recordPurchase,
   recordPurchaseWithoutCosts,
   recordSupplier,
+  recordSupplierReturn,
+  voidPurchase,
 } from "@velkra/core/purchasing";
 import {
   estimatedMargin,
@@ -16,7 +18,7 @@ import {
   recordSale,
   type SaleLineInput,
 } from "@velkra/core/sales";
-import { adjustStock, recordStockCount } from "@velkra/core/stock";
+import { adjustStock, listStock, recordStockCount } from "@velkra/core/stock";
 
 import { administrator, fixedClock, inMemoryCore, seller } from "./support";
 
@@ -278,6 +280,57 @@ describe("Product Cost", () => {
     });
 
     expect(await productCostOf(ports, sale)).toBe(115_000);
+  });
+
+  test("leaves out a voided Purchase, while Sales before the void keep their cost", async () => {
+    const { ports, blender, buy, sell, tick } = await store();
+    await buy(blender, 2, 100_000);
+    const mistaken = await buy(blender, 2, 300_000);
+    const before = await sell({
+      productId: blender,
+      quantity: 1,
+      unitPrice: 250_000,
+    });
+    tick();
+    const voided = await voidPurchase(
+      ports,
+      administrator,
+      { purchaseId: mistaken, reason: "Costo mal escrito" },
+      () => listStock(ports),
+    );
+    expect(voided.ok).toBe(true);
+
+    const after = await sell({
+      productId: blender,
+      quantity: 1,
+      unitPrice: 250_000,
+    });
+
+    expect(await productCostOf(ports, before)).toBe(200_000);
+    expect(await productCostOf(ports, after)).toBe(100_000);
+  });
+
+  test("draws units returned to the Supplier out of the average, as Sales do", async () => {
+    const { ports, blender, buy, sell, tick } = await store();
+    const first = await buy(blender, 2, 100_000);
+    tick();
+    const returned = await recordSupplierReturn(
+      ports,
+      administrator,
+      { purchaseId: first, lines: [{ productId: blender, quantity: 2 }] },
+      () => listStock(ports),
+    );
+    expect(returned.ok).toBe(true);
+    // With every unit gone, the next Purchase restarts the average.
+    await buy(blender, 1, 160_000);
+
+    const sale = await sell({
+      productId: blender,
+      quantity: 1,
+      unitPrice: 200_000,
+    });
+
+    expect(await productCostOf(ports, sale)).toBe(160_000);
   });
 
   test("rounds an average to whole pesos", async () => {

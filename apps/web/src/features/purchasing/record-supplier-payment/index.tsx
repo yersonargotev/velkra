@@ -27,6 +27,7 @@ const MESSAGES: Record<RecordSupplierPaymentError["kind"], string> = {
   SupplierNotFound: "Elige el proveedor.",
   PayableNotFound: "Esa cuenta no es de este proveedor.",
   PayableSettled: "Esa cuenta ya está pagada. Registra un anticipo.",
+  PurchaseVoided: "Esa compra está anulada. Paga la que la reemplaza.",
   AmountNotPositivePesos: "Falta el monto.",
   TransferAccountUnavailable: "Esa cuenta ya no está disponible.",
   PaidByMissing: "Falta quién pagó.",

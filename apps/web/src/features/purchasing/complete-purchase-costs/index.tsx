@@ -17,6 +17,7 @@ import { LineCosts } from "../line-costs";
 
 const MESSAGES: Record<CompleteCostsError["kind"], string> = {
   AdministratorOnly: "Solo un Administrador completa los costos.",
+  PurchaseVoided: "Esta compra está anulada.",
   PurchaseNotFound: "Esa compra no existe en este teléfono.",
   CostsAlreadyComplete: "Los costos de esta compra ya están completos.",
   UnitCostMissing: "Escribe el costo unitario de cada producto.",

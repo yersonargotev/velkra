@@ -15,6 +15,7 @@ The Administrator records the Cash Movements Sellers cannot: a Worker Payment (`
 
 - Tap the `Movimiento` tile on Home in an Administrator's session.
 - Open `$VELKRA_APP_URL/movimientos/nuevo` directly (Sellers land on Home).
+- Tap `Registrar otro ingreso` on a Supplier Return beyond its Payable: the form opens as `Otro ingreso` with the amount and `Devolución a <Supplier>` filled (see [Return products to a Supplier and void a Purchase](./purchase-corrections.md)).
 
 ## Driving it with playwright-cli
 

@@ -44,7 +44,7 @@ Preconditions:
 
 ## Gotchas
 
-- A Seller's receipt never carries costs; the Administrator's `Recibir compra` always asks for them, so only a Seller's Purchase is pending costs. Completing costs fills, once, the unknown Product Cost of Sale Lines that sold its units (see `sale-detail-margin` in [Sale](./sale-detail.md)). Supplier Payments, Advances, and the Payables view are in [Pay Suppliers and view Payables](./pay-suppliers.md); returns and voids are #46.
+- A Seller's receipt never carries costs; the Administrator's `Recibir compra` always asks for them, so only a Seller's Purchase is pending costs. Completing costs fills, once, the unknown Product Cost of Sale Lines that sold its units (see `sale-detail-margin` in [Sale](./sale-detail.md)). Supplier Payments, Advances, and the Payables view are in [Pay Suppliers and view Payables](./pay-suppliers.md); returns and voids are in [Return products to a Supplier and void a Purchase](./purchase-corrections.md).
 - A pending Purchase's Payable appears only once its costs are completed, with the Purchase's receipt date and the due date set on completion.
 - Two Administrators completing the same Purchase offline: the first completion in Device time stands.
 - A Product appears once per Purchase: a search hides those already added.

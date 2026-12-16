@@ -8,6 +8,7 @@ import {
   recordPurchase,
   type RecordPurchaseError,
   recordPurchaseWithoutCosts,
+  unitsNotReturned,
 } from "@velkra/core/purchasing";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatPesos } from "@velkra/ui/lib/format";
@@ -94,10 +95,30 @@ function identityLine(product: Product) {
  * rises at once.
  */
 export function RecordPurchase({
+  copyOfId,
+  ...props
+}: {
+  /** A voided Purchase recorded again: the form starts from it once it is loaded. */
+  copyOfId?: string | undefined;
+} & Omit<Parameters<typeof PurchaseForm>[0], "copyOf">) {
+  const { data: purchases, isReady } = useLiveQuery((q) =>
+    q.from({ purchase: purchasesCollection }),
+  );
+  if (copyOfId && !isReady) return null;
+  const copyOf = copyOfId
+    ? purchases.find((purchase) => purchase.id === copyOfId)
+    : undefined;
+  return <PurchaseForm copyOf={copyOf} {...props} />;
+}
+
+function PurchaseForm({
+  copyOf,
   onBack,
   onSuppliers,
   onRecorded,
 }: {
+  /** Its Supplier, due date, and units not returned to start from. */
+  copyOf: Purchase | undefined;
   onBack: () => void;
   onSuppliers: () => void;
   onRecorded: (purchase: Purchase) => void;
@@ -114,9 +135,25 @@ export function RecordPurchase({
   const { data: purchases } = useLiveQuery((q) =>
     q.from({ purchase: purchasesCollection }),
   );
-  const [supplierId, setSupplierId] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([]);
+  const [supplierId, setSupplierId] = useState(copyOf?.supplierId ?? "");
+  const [dueDate, setDueDate] = useState(copyOf?.dueDate ?? "");
+  const [lines, setLines] = useState<DraftLine[]>(() =>
+    copyOf
+      ? unitsNotReturned(copyOf)
+          .filter(({ quantity }) => quantity > 0)
+          .map(({ productId, quantity, serials }) => ({
+            key: productId,
+            product: { id: productId },
+            quantity: String(quantity),
+            unitCost: String(
+              copyOf.lines.find((line) => line.productId === productId)
+                ?.unitCost ?? "",
+            ),
+            referencePrice: "",
+            serials,
+          }))
+      : [],
+  );
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

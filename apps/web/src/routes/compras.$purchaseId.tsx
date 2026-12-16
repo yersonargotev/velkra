@@ -27,6 +27,22 @@ function PurchaseScreen() {
           search: { proveedor: supplierId, compra: purchaseId },
         })
       }
+      onRecordAgain={() =>
+        void navigate({ to: "/compras/nueva", search: { desde: purchaseId } })
+      }
+      onAdjustStock={(productId) =>
+        void navigate({ to: "/productos/$productId", params: { productId } })
+      }
+      onOtherIncome={({ amount, description }) =>
+        void navigate({
+          to: "/movimientos/nuevo",
+          search: {
+            tipo: "otherIncome",
+            monto: String(amount),
+            descripcion: description,
+          },
+        })
+      }
     />
   );
 }
