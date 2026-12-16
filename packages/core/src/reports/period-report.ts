@@ -129,7 +129,7 @@ const bogotaDateFormat = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** The instant's date in America/Bogota, as `2026-12-15`. */
-function bogotaDate(at: Date) {
+export function bogotaDate(at: Date) {
   return bogotaDateFormat.format(at);
 }
 
@@ -429,7 +429,7 @@ function daysBetween(from: string, to: string) {
 }
 
 /** A sum of whole pesos, which stays whole pesos. */
-function pesos(amount: number): Pesos {
+export function pesos(amount: number): Pesos {
   if (!isPesos(amount)) throw new Error(`${amount} is not whole pesos.`);
   return amount;
 }

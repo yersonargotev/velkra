@@ -3,12 +3,13 @@ import { useForm } from "@tanstack/react-form";
 import { useRef, useState, useSyncExternalStore } from "react";
 
 import {
+  type CloseDate,
+  type ClosePeriod,
   confirmDailyClose,
   type ConfirmDailyCloseError,
   type DailyClose,
   type MethodTotals,
   type OpenClose,
-  type RegisterSource,
 } from "@velkra/core/daily-close";
 import { Icon } from "@velkra/ui/components/icon";
 import {
@@ -28,8 +29,9 @@ import { devicePorts, deviceStatus } from "../../../adapters/device-ports";
 import { devicePrefixes, thisDeviceId } from "../../../adapters/enrollment";
 import { registerDeviceCollection } from "../../../adapters/register-device-collection";
 import { currentActor } from "../../../adapters/session";
-import { KIND_LABELS, methodName } from "../../cash/cash-movement-labels";
+import { methodName } from "../../cash/cash-movement-labels";
 import { CloseReminder } from "../close-reminder";
+import { signed, SOURCE_LABELS } from "./labels";
 
 const MESSAGES: Record<
   Exclude<ConfirmDailyCloseError["kind"], "NotRegisterDevice">,
@@ -50,17 +52,6 @@ function message(error: ConfirmDailyCloseError) {
     : MESSAGES[error.kind];
 }
 
-/** What each source of money is called in the close. */
-const SOURCE_LABELS: Record<RegisterSource, string> = {
-  sales: "Ventas",
-  installments: "Abonos",
-  refunds: "Reembolsos",
-  expenses: "Gastos",
-  supplierPayments: "Pagos a proveedores",
-  ...KIND_LABELS,
-  conversions: "Separado convertido en venta",
-};
-
 /** How long the confirm button must be held. */
 const HOLD_MS = 1200;
 
@@ -71,10 +62,6 @@ const banner = "flex gap-2 rounded-xl px-3.5 py-2.5 text-[13px] leading-[1.45]";
 const kv = "flex items-baseline justify-between gap-3 text-[13px]";
 const amountBox =
   "flex min-h-[52px] items-center gap-1 rounded-[10px] bg-sunk px-3";
-
-function signed(amount: number) {
-  return amount < 0 ? `− ${formatPesos(-amount)}` : `+ ${formatPesos(amount)}`;
-}
 
 /** "Cuadra exacto", "Faltan $ X", or "Sobran $ X". */
 function Difference({ amount }: { amount: number }) {
@@ -170,7 +157,7 @@ export function ConfirmDailyClose({ onBack }: { onBack: () => void }) {
                 <Breakdown totals={totals} />
               </section>
             ))}
-            <Informative open={open} />
+            <Informative period={open} pendingRefunds={open.pendingRefunds} />
           </div>
         )
       ) : null}
@@ -242,31 +229,10 @@ function Period({ open }: { open: OpenClose }) {
       ) : null}
       <section aria-label="Período" className={card}>
         <h2 className={cardTitle}>Período</h2>
-        {open.dates.length === 0 ? (
-          <p className="text-[13px] text-quiet">
-            Nada registrado desde el último cierre.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {open.dates.map((day) => (
-              <li key={day.date} className={kv}>
-                <span className="font-semibold">
-                  {formatBogotaDate(new Date(`${day.date}T12:00:00-05:00`))}
-                </span>
-                <span className="text-right text-quiet">
-                  {day.saleCount === 1 ? "1 venta" : `${day.saleCount} ventas`}{" "}
-                  {formatPesos(day.sales)}
-                  {day.installments
-                    ? ` · Abonos ${formatPesos(day.installments)}`
-                    : ""}
-                  {day.movements
-                    ? ` · Movimientos ${signed(day.movements)}`
-                    : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PeriodDates
+          dates={open.dates}
+          empty="Nada registrado desde el último cierre."
+        />
         {others.length > 0 ? (
           <div className="mt-1 flex flex-col gap-0.5 text-xs text-quiet">
             <span className="font-semibold">Último registro recibido</span>
@@ -289,8 +255,39 @@ function Period({ open }: { open: OpenClose }) {
   );
 }
 
+/** A close period's Bogota dates, each with its Sales, Installments, and other movements. */
+export function PeriodDates({
+  dates,
+  empty,
+}: {
+  dates: readonly CloseDate[];
+  empty: string;
+}) {
+  if (dates.length === 0)
+    return <p className="text-[13px] text-quiet">{empty}</p>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {dates.map((day) => (
+        <li key={day.date} className={kv}>
+          <span className="font-semibold">
+            {formatBogotaDate(new Date(`${day.date}T12:00:00-05:00`))}
+          </span>
+          <span className="text-right text-quiet">
+            {day.saleCount === 1 ? "1 venta" : `${day.saleCount} ventas`}{" "}
+            {formatPesos(day.sales)}
+            {day.installments
+              ? ` · Abonos ${formatPesos(day.installments)}`
+              : ""}
+            {day.movements ? ` · Movimientos ${signed(day.movements)}` : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** How a payment method's expected total adds up. */
-function Breakdown({ totals }: { totals: MethodTotals }) {
+export function Breakdown({ totals }: { totals: MethodTotals }) {
   return (
     <>
       <p className="flex items-baseline justify-between gap-3">
@@ -322,48 +319,58 @@ function Breakdown({ totals }: { totals: MethodTotals }) {
 
 /**
  * What is only informative: how many Sales, the Discounts given, the
- * Layaways converted into Sales, which bring no money, and the Refunds still
- * owed, which leave the Register only once paid.
+ * Layaways converted into Sales, which bring no money, and, while a close is
+ * open, the Refunds still owed, which leave the Register only once paid.
  */
-function Informative({ open }: { open: OpenClose }) {
+export function Informative({
+  period,
+  pendingRefunds,
+}: {
+  period: ClosePeriod;
+  pendingRefunds?: OpenClose["pendingRefunds"];
+}) {
   return (
     <section aria-label="Para tener en cuenta" className={card}>
       <h2 className={cardTitle}>Para tener en cuenta</h2>
       <p className={kv}>
         <span className="text-quiet">Ventas</span>
-        <span>{open.saleCount}</span>
+        <span>{period.saleCount}</span>
       </p>
       <p className={kv}>
         <span className="text-quiet">Descuentos dados</span>
-        <span>{formatPesos(open.discountTotal)}</span>
+        <span>{formatPesos(period.discountTotal)}</span>
       </p>
       <p className={kv}>
         <span className="text-quiet">Separados convertidos en venta</span>
         <span>
-          {open.conversions.count}
-          {open.conversions.count > 0
-            ? ` · ${formatPesos(open.conversions.total)}`
+          {period.conversions.count}
+          {period.conversions.count > 0
+            ? ` · ${formatPesos(period.conversions.total)}`
             : ""}
         </span>
       </p>
-      {open.conversions.count > 0 ? (
+      {period.conversions.count > 0 ? (
         <p className="text-xs leading-[1.45] text-quiet">
           Los pagaron sus abonos: no suman dinero a este cierre.
         </p>
       ) : null}
-      <p className={kv}>
-        <span className="text-quiet">Reembolsos pendientes</span>
-        <span>
-          {open.pendingRefunds.count}
-          {open.pendingRefunds.count > 0
-            ? ` · ${formatPesos(open.pendingRefunds.total)}`
-            : ""}
-        </span>
-      </p>
-      {open.pendingRefunds.count > 0 ? (
-        <p className="text-xs leading-[1.45] text-quiet">
-          Aún no salen de la caja: entran al cierre cuando se pagan.
-        </p>
+      {pendingRefunds ? (
+        <>
+          <p className={kv}>
+            <span className="text-quiet">Reembolsos pendientes</span>
+            <span>
+              {pendingRefunds.count}
+              {pendingRefunds.count > 0
+                ? ` · ${formatPesos(pendingRefunds.total)}`
+                : ""}
+            </span>
+          </p>
+          {pendingRefunds.count > 0 ? (
+            <p className="text-xs leading-[1.45] text-quiet">
+              Aún no salen de la caja: entran al cierre cuando se pagan.
+            </p>
+          ) : null}
+        </>
       ) : null}
     </section>
   );
@@ -618,7 +625,10 @@ function CloseForm({
                   </section>
                 ) : null}
 
-                <Informative open={open} />
+                <Informative
+                  period={open}
+                  pendingRefunds={open.pendingRefunds}
+                />
               </div>
 
               <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
@@ -757,39 +767,7 @@ function Confirmed({
             Apertura del próximo periodo: {formatPesos(cash?.counted ?? 0)}.
           </span>
         </output>
-        <section aria-label="Conteo" className={card}>
-          {close.counts.map(({ method, expected, counted, discrepancy }) => (
-            <div
-              key={method === "cash" ? "cash" : method.id}
-              className="flex flex-col gap-0.5"
-            >
-              <strong className="text-sm">{methodName(method)}</strong>
-              <p className={kv}>
-                <span className="text-quiet">Esperado</span>
-                <span>{formatPesos(expected)}</span>
-              </p>
-              <p className={kv}>
-                <span className="text-quiet">
-                  {method === "cash" ? "Contado" : "Confirmado"}
-                </span>
-                <span>{formatPesos(counted)}</span>
-              </p>
-              {discrepancy === 0 ? null : (
-                <p
-                  className={cn(kv, discrepancy < 0 ? "text-bad" : "text-warn")}
-                >
-                  <span>{discrepancy < 0 ? "Faltan" : "Sobran"}</span>
-                  <span>{formatPesos(Math.abs(discrepancy))}</span>
-                </p>
-              )}
-            </div>
-          ))}
-          {close.explanation ? (
-            <p className="text-[13px] text-quiet">
-              Explicación: {close.explanation}
-            </p>
-          ) : null}
-        </section>
+        <Counts close={close} />
       </div>
       <footer className="sticky bottom-0 border-t border-line bg-surface px-4 pt-3 pb-4">
         <button
@@ -801,5 +779,42 @@ function Confirmed({
         </button>
       </footer>
     </>
+  );
+}
+
+/** What a confirmed close counted in each payment method, its discrepancies, and why. */
+export function Counts({ close }: { close: DailyClose }) {
+  return (
+    <section aria-label="Conteo" className={card}>
+      {close.counts.map(({ method, expected, counted, discrepancy }) => (
+        <div
+          key={method === "cash" ? "cash" : method.id}
+          className="flex flex-col gap-0.5"
+        >
+          <strong className="text-sm">{methodName(method)}</strong>
+          <p className={kv}>
+            <span className="text-quiet">Esperado</span>
+            <span>{formatPesos(expected)}</span>
+          </p>
+          <p className={kv}>
+            <span className="text-quiet">
+              {method === "cash" ? "Contado" : "Confirmado"}
+            </span>
+            <span>{formatPesos(counted)}</span>
+          </p>
+          {discrepancy === 0 ? null : (
+            <p className={cn(kv, discrepancy < 0 ? "text-bad" : "text-warn")}>
+              <span>{discrepancy < 0 ? "Faltan" : "Sobran"}</span>
+              <span>{formatPesos(Math.abs(discrepancy))}</span>
+            </p>
+          )}
+        </div>
+      ))}
+      {close.explanation ? (
+        <p className="text-[13px] text-quiet">
+          Explicación: {close.explanation}
+        </p>
+      ) : null}
+    </section>
   );
 }
