@@ -5,6 +5,8 @@ import {
   type LayawayChange,
   layawayState,
   layawayTotal,
+  payLayawayRefund,
+  type PayLayawayRefundError,
 } from "@velkra/core/layaways";
 import { discountPercent } from "@velkra/core/sales";
 import { Icon } from "@velkra/ui/components/icon";
@@ -15,10 +17,13 @@ import {
 } from "@velkra/ui/lib/format";
 
 import { customersCollection } from "../../../adapters/customers-collection";
+import { devicePorts } from "../../../adapters/device-ports";
 import { layawaysCollection } from "../../../adapters/layaways-collection";
 import { productsCollection } from "../../../adapters/products-collection";
 import { salesCollection } from "../../../adapters/sales-collection";
+import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
+import { PayRefund } from "../../sales/pay-refund";
 import { InstallmentReceipt } from "../installment-receipt";
 import { LayawaySummary } from "../layaway-summary";
 import {
@@ -28,6 +33,13 @@ import {
 } from "../layaway-summary/labels";
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+
+const REFUND_MESSAGES: Record<PayLayawayRefundError["kind"], string> = {
+  AdministratorOnly: "Solo un Administrador registra reembolsos.",
+  LayawayNotFound: "Ese separado no existe en este teléfono.",
+  NoRefundPending: "No hay reembolso pendiente.",
+  TransferAccountUnavailable: "Esa cuenta ya no está disponible.",
+};
 
 const secondaryButton =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-[18px] text-[15px] font-semibold text-brand shadow-[inset_0_0_0_1.5px_var(--color-line)]";
@@ -40,6 +52,8 @@ const primaryButton =
  * its Installment Receipt to print or share again. While a balance remains,
  * an Installment is one tap away, and a Renewal once it expires; any line
  * changes product until it converts; paid in full, it converts into a Sale.
+ * What was paid beyond its total is a pending Refund the Administrator
+ * records paid here.
  */
 export function LayawayDetail({
   layawayId,
@@ -81,6 +95,7 @@ export function LayawayDetail({
     products.map((product) => [product.id, product.details.name]),
   );
   const userName = useUserName();
+  const isAdministrator = useSession()?.actor.role === "administrator";
   const state = layaway ? layawayState(layaway, now) : null;
   const sale = sales.find(({ id }) => id === layaway?.saleId);
 
@@ -209,6 +224,67 @@ export function LayawayDetail({
                   Ver venta
                 </span>
               </button>
+            ) : null}
+
+            {layaway.pendingRefund > 0 ? (
+              <section
+                aria-labelledby="layaway-refund-title"
+                className="flex flex-col gap-2 rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
+              >
+                <h2
+                  id="layaway-refund-title"
+                  className="text-[13px] font-semibold text-quiet"
+                >
+                  Reembolso pendiente · {formatPesos(layaway.pendingRefund)}
+                </h2>
+                {isAdministrator ? (
+                  <PayRefund
+                    amount={layaway.pendingRefund}
+                    onPay={async (method) => {
+                      const result = await payLayawayRefund(
+                        devicePorts,
+                        currentActor(),
+                        { layawayId: layaway.id, method },
+                      );
+                      return result.ok
+                        ? null
+                        : REFUND_MESSAGES[result.error.kind];
+                    }}
+                  />
+                ) : (
+                  <p className="text-xs text-quiet">
+                    El Administrador lo registra cuando entregue el dinero.
+                  </p>
+                )}
+              </section>
+            ) : null}
+
+            {layaway.refunds.length > 0 ? (
+              <section aria-labelledby="layaway-refunds-title">
+                <h2
+                  id="layaway-refunds-title"
+                  className="mb-2 text-[13px] font-semibold text-quiet"
+                >
+                  Reembolsos
+                </h2>
+                <ul className="flex flex-col gap-1.5">
+                  {layaway.refunds.toReversed().map((refund) => (
+                    <li
+                      key={refund.id}
+                      className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]"
+                    >
+                      <strong className="block text-sm">
+                        Reembolso {formatPesos(refund.amount)} ·{" "}
+                        {methodName(refund.method)}
+                      </strong>
+                      <span className="block text-xs text-quiet">
+                        {formatBogotaDateTime(refund.recordedAt)} ·{" "}
+                        {userName(refund.recordedBy)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
 
             {layaway.changes.length > 0 ? (
@@ -385,6 +461,17 @@ function ChangeEntry({
           Antes hasta {formatCalendarDate(change.previousHoldUntil)} · Total{" "}
           {formatPesos(layawayTotal(change.previousLines))} →{" "}
           {formatPesos(layawayTotal(change.lines))}
+        </span>
+      </>
+    );
+  if (change.kind === "saleReversed")
+    return (
+      <>
+        <strong className="block text-sm">
+          Venta reversada · vuelve a estar pagado
+        </strong>
+        <span className="block text-xs text-quiet">
+          Motivo: {change.reason}
         </span>
       </>
     );

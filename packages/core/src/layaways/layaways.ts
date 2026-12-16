@@ -4,32 +4,38 @@
  * until the Layaway is paid in full. A Layaway reserves no Stock. Once its
  * hold ends, a Renewal sets a new hold date and possibly new prices; at any
  * time, a Product Change replaces a line at the new product's Reference
- * Price. Once paid in full, it converts into a Sale its Installments paid.
- * Its state is derived from its records and hold date, never stored. The
- * Opening State brings the Layaways active when the Store started, with
- * their hold dates and what was paid on them before.
+ * Price. Once paid in full, it converts into a Sale its Installments paid;
+ * reversing that Sale returns it to Paid in full, its Installments intact.
+ * Money paid beyond its total is a pending Refund until the Administrator
+ * hands it back. Its state is derived from its records and hold date, never
+ * stored. The Opening State brings the Layaways active when the Store
+ * started, with their hold dates and what was paid on them before.
  */
-import { accountsById, isRecord } from "../cash";
+import { accountsById, isRecord, type PaymentMethod } from "../cash";
 import { listProducts } from "../catalog";
 import { listCustomers } from "../customers";
 import type { Actor, Authorization, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { INSTALLMENT_RECORDED, nextReceiptSeq } from "../receipts";
 import {
+  appendRefundPayment,
   checkPayments,
   discountAuthorization,
   type DiscountBeyondLimit,
   isStoredPayment,
+  listRefundPayments,
   listSales,
   namedPayment,
   type PaymentError,
   recordLayawaySale,
   type RecordLayawaySaleError,
+  type RefundPayment,
   type Sale,
   type SalePayment,
   type SalePaymentInput,
   type StoredPayment,
   storePayments,
+  wholeSaleReversed,
 } from "../sales";
 
 export const LAYAWAY_OPENED = "LayawayOpened";
@@ -87,9 +93,10 @@ export type Installment = {
 };
 
 /**
- * A change to a Layaway's agreement after it opened, kept in its history: a
- * Renewal, which sets a new hold date and possibly new prices, or a Product
- * Change, which replaces one line.
+ * A change to a Layaway after it opened, kept in its history: a Renewal,
+ * which sets a new hold date and possibly new prices, a Product Change,
+ * which replaces one line, or the Sale Reversal of the Sale it converted
+ * into, which returns it to Paid in full.
  */
 export type LayawayChange =
   | {
@@ -114,6 +121,15 @@ export type LayawayChange =
       from: LayawayLine;
       /** The new product, held at its Reference Price. */
       to: LayawayLine;
+    }
+  | {
+      kind: "saleReversed";
+      /** The Sale Reversal. */
+      id: string;
+      recordedAt: Date;
+      recordedBy: string;
+      saleId: string;
+      reason: string;
     };
 
 export type Layaway = {
@@ -127,8 +143,9 @@ export type Layaway = {
   holdUntil: string;
   /** Oldest first, in Device time. */
   installments: Installment[];
-  /** Renewals and Product Changes, oldest first, in Device time. */
+  /** Renewals, Product Changes, and reversed conversions, oldest first, in Device time. */
   changes: LayawayChange[];
+  /** What its Installments paid, less the Refunds handed back. */
   paid: Pesos;
   /** What remains to pay: zero once paid in full. */
   balance: Pesos;
@@ -137,7 +154,9 @@ export type Layaway = {
    * leaves it: owed back to the Customer until a Refund hands it over.
    */
   pendingRefund: Pesos;
-  /** The Sale it was converted into, which completed it; null until then. */
+  /** The Refunds handed back, oldest first, in Device time. */
+  refunds: RefundPayment[];
+  /** The Sale it was converted into, which completed it; null until then, or once that Sale is reversed. */
   saleId: string | null;
   /**
    * What was paid on it before the Store used Velkra, for a Layaway the
@@ -213,6 +232,14 @@ export type ConversionLineInput = {
   /** Paid already, handed over later; otherwise picked up now. */
   pendingDelivery?: boolean;
 };
+
+export type PayLayawayRefundError =
+  /** Only the Administrator hands money back. */
+  | { kind: "AdministratorOnly" }
+  | { kind: "LayawayNotFound" }
+  /** Nothing was paid beyond its total. */
+  | { kind: "NoRefundPending" }
+  | { kind: "TransferAccountUnavailable" };
 
 export type RecordInstallmentError =
   | { kind: "LayawayNotFound" }
@@ -576,6 +603,38 @@ export async function convertLayaway(
   };
 }
 
+/**
+ * Hands the Customer back, all at once, what was paid on the Layaway beyond
+ * its total, from cash or one active Transfer Account: only now does the
+ * money leave the Register.
+ */
+export async function payLayawayRefund(
+  ports: Ports,
+  actor: Actor,
+  input: { layawayId: string; method: PaymentMethod },
+): Promise<
+  | { ok: true; layaway: Layaway; refund: RefundPayment }
+  | { ok: false; error: PayLayawayRefundError }
+> {
+  if (actor.role !== "administrator")
+    return { ok: false, error: { kind: "AdministratorOnly" } };
+  const layaway = await findLayaway(ports, input.layawayId);
+  if (!layaway) return { ok: false, error: { kind: "LayawayNotFound" } };
+  if (layaway.pendingRefund <= 0)
+    return { ok: false, error: { kind: "NoRefundPending" } };
+  const paid = await appendRefundPayment(ports, actor, {
+    owedBy: layaway.id,
+    amount: layaway.pendingRefund,
+    method: input.method,
+  });
+  if (!paid.ok) return paid;
+  return {
+    ok: true,
+    layaway: await stored(ports, layaway.id),
+    refund: paid.refund,
+  };
+}
+
 /** Lines as the Discount Limit reads them: each held price as a unit price. */
 function unitPrices(lines: readonly LayawayLine[]) {
   return lines.map(({ productId, referencePrice, heldPrice }) => ({
@@ -598,34 +657,66 @@ async function stored(ports: Pick<Ports, "events">, layawayId: string) {
 }
 
 /**
- * Every Layaway, oldest first, with its Installments, Renewals, and Product
- * Changes in Device time, what is paid, what remains, any pending Refund, and
- * the Sale that completed it, naming Transfer Accounts as they are named now.
+ * Every Layaway, oldest first, with its Installments, Renewals, Product
+ * Changes, and Refunds in Device time, what is paid, what remains, any
+ * pending Refund, and the Sale that completed it, naming Transfer Accounts as
+ * they are named now.
  */
 export async function listLayaways(
   ports: Pick<Ports, "events">,
 ): Promise<Layaway[]> {
-  const [opened, brought, recorded, renewed, changed, sales, accounts] =
-    await Promise.all([
-      ports.events.ofType(LAYAWAY_OPENED),
-      ports.events.ofType(OPENING_LAYAWAY_RECORDED),
-      ports.events.ofType(INSTALLMENT_RECORDED),
-      ports.events.ofType(LAYAWAY_RENEWED),
-      ports.events.ofType(LAYAWAY_PRODUCT_CHANGED),
-      listSales(ports),
-      accountsById(ports),
-    ]);
+  const [
+    opened,
+    brought,
+    recorded,
+    renewed,
+    changed,
+    sales,
+    refunds,
+    accounts,
+  ] = await Promise.all([
+    ports.events.ofType(LAYAWAY_OPENED),
+    ports.events.ofType(OPENING_LAYAWAY_RECORDED),
+    ports.events.ofType(INSTALLMENT_RECORDED),
+    ports.events.ofType(LAYAWAY_RENEWED),
+    ports.events.ofType(LAYAWAY_PRODUCT_CHANGED),
+    listSales(ports),
+    listRefundPayments(ports),
+    accountsById(ports),
+  ]);
   const layaways = new Map(
     [...opened, ...brought].map((event) => [event.id, newLayaway(event)]),
   );
   // Devices share no other clock; records made offline elsewhere fall into
   // place by when they were made.
-  const inDeviceTime = [...recorded, ...renewed, ...changed].toSorted(
-    (a, b) =>
-      a.deviceTime.getTime() - b.deviceTime.getTime() ||
-      a.id.localeCompare(b.id),
+  const inDeviceTime: (
+    | { at: Date; id: string; event: BusinessEvent }
+    | { at: Date; id: string; refund: RefundPayment }
+  )[] = [
+    ...[...recorded, ...renewed, ...changed].map((event) => ({
+      at: event.deviceTime,
+      id: event.id,
+      event,
+    })),
+    ...refunds.map((refund) => ({
+      at: refund.recordedAt,
+      id: refund.id,
+      refund,
+    })),
+  ].toSorted(
+    (a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id),
   );
-  for (const event of inDeviceTime) {
+  for (const record of inDeviceTime) {
+    if ("refund" in record) {
+      const { refund } = record;
+      const layaway = layaways.get(refund.owedBy);
+      if (!layaway) continue;
+      layaway.refunds.push(refund);
+      layaway.paid = pesos(layaway.paid - refund.amount);
+      settle(layaway);
+      continue;
+    }
+    const { event } = record;
     if (event.type === LAYAWAY_RENEWED) {
       const renewal = layawayRenewed(event);
       const layaway = layaways.get(renewal.layawayId);
@@ -698,7 +789,8 @@ export async function listLayaways(
       deviceId: event.deviceId,
     });
   }
-  // Two Devices offline may each convert it: the first Sale completes it.
+  // Two Devices offline may each convert it: the first Sale completes it. A
+  // Sale Reversal of that Sale returns it to Paid in full, to convert again.
   const conversions = sales
     .filter((sale) => sale.layawayId !== null)
     .toSorted(
@@ -708,8 +800,25 @@ export async function listLayaways(
     );
   for (const sale of conversions) {
     const layaway = layaways.get(sale.layawayId ?? "");
-    if (layaway && layaway.saleId === null) layaway.saleId = sale.id;
+    if (!layaway) continue;
+    for (const reversal of sale.reversals)
+      layaway.changes.push({
+        kind: "saleReversed",
+        id: reversal.id,
+        recordedAt: reversal.recordedAt,
+        recordedBy: reversal.recordedBy,
+        saleId: sale.id,
+        reason: reversal.reason,
+      });
+    if (layaway.saleId === null && !wholeSaleReversed(sale))
+      layaway.saleId = sale.id;
   }
+  for (const layaway of layaways.values())
+    layaway.changes.sort(
+      (a, b) =>
+        a.recordedAt.getTime() - b.recordedAt.getTime() ||
+        a.id.localeCompare(b.id),
+    );
   return [...layaways.values()];
 }
 
@@ -739,6 +848,7 @@ function newLayaway(event: BusinessEvent): Layaway {
     paid: openingPaid ?? pesos(0),
     balance: pesos(0),
     pendingRefund: pesos(0),
+    refunds: [],
     saleId: null,
     openingPaid,
     openedAt: event.deviceTime,

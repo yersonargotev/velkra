@@ -54,6 +54,7 @@ function message(error: ConfirmDailyCloseError) {
 const SOURCE_LABELS: Record<RegisterSource, string> = {
   sales: "Ventas",
   installments: "Abonos",
+  refunds: "Reembolsos",
   expenses: "Gastos",
   supplierPayments: "Pagos a proveedores",
   ...KIND_LABELS,
@@ -320,8 +321,9 @@ function Breakdown({ totals }: { totals: MethodTotals }) {
 }
 
 /**
- * What is only informative: how many Sales, the Discounts given, and the
- * Layaways converted into Sales, which bring no money.
+ * What is only informative: how many Sales, the Discounts given, the
+ * Layaways converted into Sales, which bring no money, and the Refunds still
+ * owed, which leave the Register only once paid.
  */
 function Informative({ open }: { open: OpenClose }) {
   return (
@@ -347,6 +349,20 @@ function Informative({ open }: { open: OpenClose }) {
       {open.conversions.count > 0 ? (
         <p className="text-xs leading-[1.45] text-quiet">
           Los pagaron sus abonos: no suman dinero a este cierre.
+        </p>
+      ) : null}
+      <p className={kv}>
+        <span className="text-quiet">Reembolsos pendientes</span>
+        <span>
+          {open.pendingRefunds.count}
+          {open.pendingRefunds.count > 0
+            ? ` · ${formatPesos(open.pendingRefunds.total)}`
+            : ""}
+        </span>
+      </p>
+      {open.pendingRefunds.count > 0 ? (
+        <p className="text-xs leading-[1.45] text-quiet">
+          Aún no salen de la caja: entran al cierre cuando se pagan.
         </p>
       ) : null}
     </section>

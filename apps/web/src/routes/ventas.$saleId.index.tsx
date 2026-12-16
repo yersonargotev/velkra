@@ -1,12 +1,13 @@
 import {
   createFileRoute,
   useCanGoBack,
+  useLocation,
   useRouter,
 } from "@tanstack/react-router";
 
 import { SaleDetail } from "../features/sales/sale-detail";
 
-export const Route = createFileRoute("/ventas/$saleId")({
+export const Route = createFileRoute("/ventas/$saleId/")({
   component: SaleScreen,
 });
 
@@ -14,16 +15,21 @@ function SaleScreen() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const canGoBack = useCanGoBack();
+  const notice = useLocation({ select: (location) => location.state.notice });
   const { saleId } = Route.useParams();
   return (
     <SaleDetail
       saleId={saleId}
-      // Opened from a search or the Review List: back returns there.
+      notice={notice}
+      // Opened from a search, the Review List, or Ventas: back returns there.
       onBack={() =>
         canGoBack ? router.history.back() : void navigate({ to: "/" })
       }
       onOpenProduct={(productId) =>
         void navigate({ to: "/productos/$productId", params: { productId } })
+      }
+      onReverse={() =>
+        void navigate({ to: "/ventas/$saleId/reversar", params: { saleId } })
       }
     />
   );

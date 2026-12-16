@@ -39,7 +39,7 @@ A paid Sale Line whose specific unit has already left available Stock but remain
 _Avoid_: Reserved Stock, Layaway
 
 **Sale Reversal**:
-An Administrator's reasoned undoing of a whole Sale or some of its Sale Lines, recorded alongside the original rather than deleting it.
+An Administrator's reasoned undoing of a whole Sale or some of its Sale Lines, recorded alongside the original rather than deleting it. A reversed unit returns to Stock only when she says it came back sellable; reversing a Sale converted from a Layaway takes the whole Sale and returns the Layaway to Paid in full.
 _Avoid_: Deletion, void, return
 
 **Product Change**:
@@ -47,7 +47,7 @@ The replacement of a Sale Line or Layaway Line with a different product, settlin
 _Avoid_: Exchange, return
 
 **Refund**:
-Money returned to a Customer from the Register because of a Sale Reversal, Product Change, or Layaway cancellation.
+Money returned to a Customer from the Register because of a Sale Reversal, Product Change, or Layaway cancellation. It is pending until the Administrator records it paid, from cash or one Transfer Account; only then does it leave the Register and count in the Daily Close.
 _Avoid_: Store credit, return
 
 ### Layaways
@@ -127,7 +127,7 @@ The Administrator's view of who recorded, corrected, or authorized each record, 
 _Avoid_: Log, audit table
 
 **Review List**:
-The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Four items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, a Product with negative Stock once a count or a Stock Adjustment raises it, and a Purchase pending costs once she completes its costs or voids it.
+The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Five items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, a Product with negative Stock once a count or a Stock Adjustment raises it, a Purchase pending costs once she completes its costs or voids it, and a pending Refund once she records it paid.
 _Avoid_: Inbox, approvals queue
 
 ### Stock and money
