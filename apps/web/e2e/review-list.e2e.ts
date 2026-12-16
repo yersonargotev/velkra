@@ -47,8 +47,10 @@ test("Expenses above the threshold and a Seller's void are flagged; marking revi
   await page.getByRole("link", { name: "Revisión" }).click();
   await page.getByLabel("Monto del tope").fill("300000");
   await page.getByRole("button", { name: "Guardar tope" }).click();
+  // A record waits while the Device takes in a sync from the busy shared Store.
   await expect(page.getByRole("status")).toHaveText(
     "Tope guardado · $ 300.000",
+    { timeout: 20_000 },
   );
   await page.getByRole("button", { name: "Volver" }).click();
 

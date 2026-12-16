@@ -53,6 +53,12 @@ test("an Expense without a description is refused with a reason", async ({
   await page.goto("/gasto");
 
   await page.getByLabel("Monto del gasto").fill("5000");
+  // The first category is chosen once the categories load from the Device.
+  await expect(
+    page
+      .getByRole("group", { name: "Categoría" })
+      .getByRole("button", { pressed: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Registrar gasto/ }).click();
 
   await expect(page.getByRole("alert")).toHaveText("Falta la descripción.");
