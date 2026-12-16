@@ -49,4 +49,5 @@ Preconditions:
 - A confirmed close covers exactly the records the screen showed: one that arrives while counting waits for the next close.
 - Only the Register Device confirms; a revoked Register Device leaves the Store without one until the Administrator designates another.
 - An Expense or Cash Movement a confirmed close covers leaves Home's list, so it can no longer be voided there; the Administrator reverses it from `Movimientos cerrados`, as in [Reverse a closed Cash Movement](./reverse-cash-movement.md), and the next close lists it as `Reversiones`.
+- `bun run test:e2e` drives `close-open`, `close-count`, `close-explain`, `close-hold`, `close-confirmed`, and `close-persist` offline on every CI build (`apps/web/e2e/daily-close.e2e.ts`), on a Store of its own: a close covers every record in its Store.
 - `packages/db/test/daily-close.test.ts` proves expected totals, the Register Device rule, Opening Cash, Cash Discrepancy, and, with two instances, a late record landing in the next close with its original date.

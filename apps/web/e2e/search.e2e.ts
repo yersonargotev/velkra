@@ -4,36 +4,26 @@
  * results within 300 ms of typing it. The Products live in a Store of this
  * test's own, so the other tests' Store keeps its small catalog.
  */
-import { type ChildProcess, execFileSync } from "node:child_process";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { apiUrl, appUrl } from "./ports";
 import {
-  bootstrapCode,
   enroll,
-  freePort,
   installed,
-  newPhone,
-  runDir,
-  startServer,
-  uniquePrefix,
+  type OwnStore,
+  repoRoot,
+  storeOfItsOwn,
 } from "./support";
 
-const repoRoot = join(import.meta.dirname, "../../..");
 const PRODUCTS = 5000;
 /** Chrome's CPU slowdown that Lighthouse uses for a mid-range phone. */
 const MID_RANGE_CPU = 4;
 const TARGET_MS = 300;
 
-const started: ChildProcess[] = [];
-const phones: BrowserContext[] = [];
-// The phone keeps syncing through its route to this test's API, so it
-// closes before the servers stop.
+const stores: OwnStore[] = [];
 test.afterEach(async () => {
-  await Promise.all(phones.splice(0).map((phone) => phone.close()));
-  for (const child of started.splice(0)) child.kill();
+  await Promise.all(stores.splice(0).map((store) => store.stop()));
 });
 
 function catalog(page: Page) {
@@ -128,52 +118,17 @@ test(`a search over ${PRODUCTS} Products shows its results offline within ${TARG
   test.setTimeout(240_000);
 
   // The Store: its own database, filled with the catalog, and its own API.
-  const syncPort = await freePort();
-  const syncUrl = `http://127.0.0.1:${syncPort}`;
-  const id = Math.random().toString(36).slice(2, 7);
-  started.push(
-    await startServer(
-      [
-        "bun",
-        "packages/db/scripts/tursodb.ts",
-        join(runDir, `search-${id}.db`),
-        "--sync-server",
-        `127.0.0.1:${syncPort}`,
-      ],
-      syncUrl,
-      { cwd: repoRoot },
-    ),
-  );
+  const store = await storeOfItsOwn();
+  stores.push(store);
   execFileSync(
     "bun",
-    ["packages/db/scripts/seed-catalog.ts", syncUrl, String(PRODUCTS)],
+    ["packages/db/scripts/seed-catalog.ts", store.syncUrl, String(PRODUCTS)],
     { cwd: repoRoot },
   );
-  const port = await freePort();
-  const accessDatabase = join(runDir, `search-access-${id}.db`);
-  const storeApiUrl = `http://localhost:${port}`;
-  started.push(
-    await startServer(["bun", "run", "src/index.ts"], storeApiUrl, {
-      cwd: join(repoRoot, "apps/server"),
-      env: {
-        PORT: String(port),
-        CORS_ORIGIN: appUrl,
-        ACCESS_DATABASE_URL: `file:${accessDatabase}`,
-        SYNC_URL: syncUrl,
-      },
-    }),
-  );
-  const page = await newPhone(browser);
-  phones.push(page.context());
-  await page.context().route(`${apiUrl}/**`, async (route) => {
-    const response = await route.fetch({
-      url: route.request().url().replace(apiUrl, storeApiUrl),
-    });
-    await route.fulfill({ response });
-  });
+  const page = await store.phone(browser);
 
   // The phone enrolls, downloading the catalog, then works offline.
-  await enroll(page, bootstrapCode(uniquePrefix(), accessDatabase));
+  await enroll(page, store.bootstrapCode());
   await installed(page);
   await page.context().setOffline(true);
   await page.reload();

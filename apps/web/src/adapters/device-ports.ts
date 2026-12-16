@@ -58,6 +58,21 @@ let opened:
   | Promise<{ store: EventStore; database: DeviceDatabase; syncs: boolean }>
   | undefined;
 
+/** The last call queued on the Device database. */
+let databaseQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs a call on the Device database once every earlier one has finished.
+ * Turso's browser engine panics or freezes when a statement runs while a push
+ * or pull is in flight, and the database then never answers again (#88).
+ * A queued call must not call `deviceEvents`: it would wait on itself.
+ */
+function oneAtATime<T>(call: () => Promise<T>) {
+  const result = databaseQueue.then(call);
+  databaseQueue = result.catch(() => undefined);
+  return result;
+}
+
 function setStatus(next: Partial<DeviceStatus>) {
   status = { ...status, ...next };
   for (const listener of statusListeners) listener();
@@ -148,7 +163,7 @@ function device() {
 }
 
 async function refreshStats(database: DeviceDatabase) {
-  const stats = await database.client.stats();
+  const stats = await oneAtATime(() => database.client.stats());
   setStatus({
     // Changed rows not yet pushed; Business Events are the only rows a Device
     // writes: one per record, plus one per event an anonymization erases.
@@ -177,16 +192,16 @@ async function syncNow(): Promise<void> {
     if (!renewed.ok && renewed.error.kind === "DeviceRevoked") {
       // What this Device recorded before learning it was revoked still goes
       // out while its last token lasts; it receives nothing more.
-      await database.client
-        .push()
-        .catch((error: unknown) => console.warn("Last push failed", error));
+      await oneAtATime(() => database.client.push()).catch((error: unknown) =>
+        console.warn("Last push failed", error),
+      );
       await refreshStats(database).catch(() => undefined);
       lockOutRevokedDevice();
       return;
     }
     try {
-      await database.client.push();
-      if (await database.client.pull()) {
+      await oneAtATime(() => database.client.push());
+      if (await oneAtATime(() => database.client.pull())) {
         // A Customer anonymized elsewhere loses what this Device still holds.
         await eraseAnonymizedCustomerData({ events: deviceEvents }).catch(
           (error: unknown) =>
@@ -212,11 +227,14 @@ async function syncNow(): Promise<void> {
   return syncing;
 }
 
-/** Tells subscribers of a write here, and sends it on when the Device syncs. */
-async function afterWrite(database: DeviceDatabase, syncs: boolean) {
+/**
+ * Tells subscribers of a write here, and sends it on when the Device syncs.
+ * The write's caller does not wait for either.
+ */
+function afterWrite(database: DeviceDatabase, syncs: boolean) {
   announceChange();
   if (syncs) {
-    await refreshStats(database).catch(() => undefined);
+    refreshStats(database).catch(() => undefined);
     void syncNow();
   }
 }
@@ -239,23 +257,26 @@ export const deviceStatus = {
 export const deviceEvents = {
   async append(event) {
     const { store, database, syncs } = await device();
-    const stored = await store.append(event);
-    await afterWrite(database, syncs);
+    const stored = await oneAtATime(() => store.append(event));
+    afterWrite(database, syncs);
     return stored;
   },
   async redact(id, payload) {
     const { store, database, syncs } = await device();
-    await store.redact(id, payload);
-    await afterWrite(database, syncs);
+    await oneAtATime(() => store.redact(id, payload));
+    afterWrite(database, syncs);
   },
   async ofType(type) {
-    return (await device()).store.ofType(type);
+    const { store } = await device();
+    return oneAtATime(() => store.ofType(type));
   },
   async byId(id) {
-    return (await device()).store.byId(id);
+    const { store } = await device();
+    return oneAtATime(() => store.byId(id));
   },
   async all() {
-    return (await device()).store.all();
+    const { store } = await device();
+    return oneAtATime(() => store.all());
   },
   subscribe(listener: () => void) {
     changeListeners.add(listener);

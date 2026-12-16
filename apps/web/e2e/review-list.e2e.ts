@@ -40,8 +40,6 @@ async function switchTo(page: Page, user: { name: string; pin: string }) {
 test("Expenses above the threshold and a Seller's void are flagged; marking reviewed changes no record", async ({
   page,
 }) => {
-  // Records may each wait up to 20 seconds on the busy shared Store.
-  test.setTimeout(90_000);
   await enroll(page);
   const seller = { name: `Eva ${run}`, role: "Vendedor", pin: "2468" } as const;
   await createUser(page, seller);
@@ -49,10 +47,8 @@ test("Expenses above the threshold and a Seller's void are flagged; marking revi
   await page.getByRole("link", { name: "Revisión" }).click();
   await page.getByLabel("Monto del tope").fill("300000");
   await page.getByRole("button", { name: "Guardar tope" }).click();
-  // A record waits while the Device takes in a sync from the busy shared Store.
   await expect(page.getByRole("status")).toHaveText(
     "Tope guardado · $ 300.000",
-    { timeout: 20_000 },
   );
   await page.getByRole("button", { name: "Volver" }).click();
 
@@ -63,10 +59,7 @@ test("Expenses above the threshold and a Seller's void are flagged; marking revi
     category: "Servicios",
     description: `Nevera ${run}`,
   });
-  // A record waits while the Device takes in a sync from the busy shared Store.
-  await expect(syncRegion(page)).toContainText("Sincronizado", {
-    timeout: 20_000,
-  });
+  await expect(syncRegion(page)).toContainText("Sincronizado");
   await recordExpense(page, {
     amount: "5000",
     category: "Otro",

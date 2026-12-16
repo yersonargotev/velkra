@@ -2,9 +2,15 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
-import { appUrl } from "./ports";
+import { apiUrl, appUrl } from "./ports";
 
 let devices = 0;
 
@@ -75,6 +81,72 @@ export async function startServer(
   }).toPass({ timeout: 15_000 });
   return child;
 }
+
+/** The repository's root, where its scripts run. */
+export const repoRoot = join(import.meta.dirname, "../../..");
+
+/**
+ * A Store of a test's own: its own Turso Sync server and an API that issues
+ * its tokens, for a test whose records must not reach the run's shared Store.
+ * Stop it after the test: its phones keep syncing through it until then.
+ */
+export async function storeOfItsOwn() {
+  const id = Math.random().toString(36).slice(2, 7);
+  const syncPort = await freePort();
+  const syncUrl = `http://127.0.0.1:${syncPort}`;
+  const servers = [
+    await startServer(
+      [
+        "bun",
+        "packages/db/scripts/tursodb.ts",
+        join(runDir, `store-${id}.db`),
+        "--sync-server",
+        `127.0.0.1:${syncPort}`,
+      ],
+      syncUrl,
+      { cwd: repoRoot },
+    ),
+  ];
+  const accessDatabase = join(runDir, `store-access-${id}.db`);
+  const port = await freePort();
+  const storeApiUrl = `http://localhost:${port}`;
+  servers.push(
+    await startServer(["bun", "run", "src/index.ts"], storeApiUrl, {
+      cwd: join(repoRoot, "apps/server"),
+      env: {
+        PORT: String(port),
+        CORS_ORIGIN: appUrl,
+        ACCESS_DATABASE_URL: `file:${accessDatabase}`,
+        SYNC_URL: syncUrl,
+      },
+    }),
+  );
+  const phones: BrowserContext[] = [];
+  return {
+    syncUrl,
+    /** A bootstrap code for this Store's first Device. */
+    bootstrapCode: () => bootstrapCode(uniquePrefix(), accessDatabase),
+    /** A new phone whose API calls, which the build makes to the run's API, go to this Store's. */
+    async phone(browser: Browser) {
+      const page = await newPhone(browser);
+      phones.push(page.context());
+      await page.context().route(`${apiUrl}/**`, async (route) => {
+        const response = await route.fetch({
+          url: route.request().url().replace(apiUrl, storeApiUrl),
+        });
+        await route.fulfill({ response });
+      });
+      return page;
+    },
+    /** Closes its phones, then stops its servers. */
+    async stop() {
+      await Promise.all(phones.map((phone) => phone.close()));
+      for (const server of servers) server.kill();
+    },
+  };
+}
+
+export type OwnStore = Awaited<ReturnType<typeof storeOfItsOwn>>;
 
 /** Another phone: a new browser context, so a Device of its own. */
 export async function newPhone(browser: Browser) {

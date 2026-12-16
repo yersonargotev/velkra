@@ -8,8 +8,6 @@ const run = Math.random().toString(36).slice(2, 7);
 test("the Administrator pays a Payable from the Register and outside it, and an overpayment becomes a Supplier Advance", async ({
   page,
 }) => {
-  // Each record may wait while the Device takes in a sync from the busy shared Store.
-  test.setTimeout(90_000);
   await enroll(page);
   const supplier = `Muebles ${run}`;
   const sofa = `Sofá ${run}`;
@@ -21,7 +19,6 @@ test("the Administrator pays a Payable from the Register and outside it, and an 
   await page.getByRole("button", { name: "Crear proveedor" }).click();
   await expect(page.getByRole("status")).toHaveText(
     `Proveedor creado · ${supplier}`,
-    { timeout: 20_000 },
   );
   await page.getByRole("button", { name: "Volver" }).click();
 
@@ -37,7 +34,6 @@ test("the Administrator pays a Payable from the Register and outside it, and an 
   await page.getByRole("button", { name: "Confirmar recepción" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Compra recibida · Stock actualizado",
-    { timeout: 20_000 },
   );
 
   // Part of it in cash from the Register.
@@ -48,7 +44,6 @@ test("the Administrator pays a Payable from the Register and outside it, and an 
     .click();
   await expect(page.getByRole("status")).toHaveText(
     "Pago registrado · $ 200.000",
-    { timeout: 20_000 },
   );
   const payable = page.getByRole("region", { name: "Por pagar" });
   await expect(payable).toContainText("300.000");
@@ -72,7 +67,6 @@ test("the Administrator pays a Payable from the Register and outside it, and an 
     .click();
   await expect(page.getByRole("status")).toHaveText(
     "Pago registrado · $ 300.000 y anticipo de $ 50.000",
-    { timeout: 20_000 },
   );
   await expect(payable).toContainText("Pagada");
   await expect(payable).toContainText("Fuera de caja · La dueña");
