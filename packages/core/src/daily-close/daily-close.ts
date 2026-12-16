@@ -29,7 +29,7 @@ const DAILY_CLOSE_CONFIRMED = "DailyCloseConfirmed";
 export type RegisterSource = "sales" | "expenses" | CashMovementKind;
 
 /** The order sources are listed in, per payment method. */
-export const REGISTER_SOURCES: readonly RegisterSource[] = [
+const REGISTER_SOURCES: readonly RegisterSource[] = [
   "sales",
   "expenses",
   ...CASH_MOVEMENT_KINDS,
@@ -176,7 +176,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Whole Bogota days from `since` to `now`: 0 on the same date, 1 the next
  * day, and so on.
  */
-export function bogotaDaysBetween(since: Date, now: Date) {
+function bogotaDaysBetween(since: Date, now: Date) {
   return Math.round((bogotaDay(now) - bogotaDay(since)) / DAY_MS);
 }
 
@@ -268,6 +268,17 @@ async function registerEntries(ports: Pick<Ports, "events">) {
 
 type Entries = Awaited<ReturnType<typeof registerEntries>>;
 
+/** An entry without the Sale it carries for counting. */
+function asEntry({
+  id,
+  source,
+  recordedAt,
+  date,
+  amounts,
+}: Entries[number]): RegisterEntry {
+  return { id, source, recordedAt, date, amounts };
+}
+
 /**
  * What `entries` should leave in each payment method: cash, each active
  * Transfer Account, and any other one the entries moved money through.
@@ -337,25 +348,11 @@ function period(
   return {
     since,
     openingCash,
-    entries: entries.map(({ id, source, recordedAt, date, amounts }) => ({
-      id,
-      source,
-      recordedAt,
-      date,
-      amounts,
-    })),
+    entries: entries.map(asEntry),
     methods: [...methods.values()],
     dates: [...dates.values()].toSorted((a, b) => a.date.localeCompare(b.date)),
     lateEntries: since
-      ? entries
-          .filter((entry) => entry.recordedAt < since)
-          .map(({ id, source, recordedAt, date, amounts }) => ({
-            id,
-            source,
-            recordedAt,
-            date,
-            amounts,
-          }))
+      ? entries.filter((entry) => entry.recordedAt < since).map(asEntry)
       : [],
     saleCount,
     discountTotal,
@@ -386,8 +383,9 @@ async function history(ports: Pick<Ports, "events">) {
   for (const event of events) {
     const payload = dailyCloseConfirmed(event);
     // Two Register Devices, before one learns of the other's designation, may
-    // both cover a record: it counts in the first close only.
-    const ids = new Set(payload.entryIds.filter((id) => !covered.has(id)));
+    // both cover a record. Each close keeps showing what it counted; the
+    // record only leaves the open period.
+    const ids = new Set(payload.entryIds);
     for (const id of ids) covered.add(id);
     const since = closes.at(-1)?.confirmedAt ?? null;
     const counts = payload.counts.map(({ method, expected, counted }) => ({

@@ -25,7 +25,7 @@ import { devicePorts, deviceStatus } from "../../../adapters/device-ports";
 import { devicePrefixes, thisDeviceId } from "../../../adapters/enrollment";
 import { registerDeviceCollection } from "../../../adapters/register-device-collection";
 import { currentActor } from "../../../adapters/session";
-import { KIND_LABELS } from "../../cash/cash-movement-labels";
+import { KIND_LABELS, methodName } from "../../cash/cash-movement-labels";
 import { CloseReminder } from "../close-reminder";
 
 const MESSAGES: Record<
@@ -64,10 +64,6 @@ const banner = "flex gap-2 rounded-xl px-3.5 py-2.5 text-[13px] leading-[1.45]";
 const kv = "flex items-baseline justify-between gap-3 text-[13px]";
 const amountBox =
   "flex min-h-[52px] items-center gap-1 rounded-[10px] bg-sunk px-3";
-
-function methodName(method: MethodTotals["method"]) {
-  return method === "cash" ? "Efectivo" : method.name;
-}
 
 function signed(amount: number) {
   return amount < 0 ? `− ${formatPesos(-amount)}` : `+ ${formatPesos(amount)}`;

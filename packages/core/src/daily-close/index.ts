@@ -5,7 +5,6 @@
  * explained. A confirmed close never changes.
  */
 export {
-  bogotaDaysBetween,
   type CloseDate,
   type ClosePeriod,
   confirmDailyClose,
@@ -21,5 +20,4 @@ export {
   openDailyClose,
   type RegisterEntry,
   type RegisterSource,
-  REGISTER_SOURCES,
 } from "./daily-close";
