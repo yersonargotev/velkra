@@ -305,13 +305,13 @@ function Create({
         void form.handleSubmit();
       }}
     >
-      <form.Field name="name">
-        {(field) => (
-          <label className="block">
-            <span className="mb-1.5 block text-[13px] font-semibold">
-              {kind.newLabel}
-            </span>
-            <span className="flex gap-2">
+      <div className="flex items-end gap-2">
+        <form.Field name="name">
+          {(field) => (
+            <label className="block min-w-0 flex-1">
+              <span className="mb-1.5 block text-[13px] font-semibold">
+                {kind.newLabel}
+              </span>
               <input
                 autoComplete="off"
                 className={inputClass}
@@ -321,22 +321,22 @@ function Create({
                   setError(null);
                 }}
               />
-              <form.Subscribe selector={(state) => state.isSubmitting}>
-                {(isSubmitting) => (
-                  <button
-                    type="submit"
-                    aria-label={`Agregar ${kind.noun}`}
-                    disabled={isSubmitting}
-                    className="min-h-[46px] flex-none rounded-[10px] bg-brand px-4 text-[14px] font-semibold text-white disabled:opacity-45"
-                  >
-                    Agregar
-                  </button>
-                )}
-              </form.Subscribe>
-            </span>
-          </label>
-        )}
-      </form.Field>
+            </label>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => (
+            <button
+              type="submit"
+              aria-label={`Agregar ${kind.noun}`}
+              disabled={isSubmitting}
+              className="min-h-[46px] flex-none rounded-[10px] bg-brand px-4 text-[14px] font-semibold text-white disabled:opacity-45"
+            >
+              Agregar
+            </button>
+          )}
+        </form.Subscribe>
+      </div>
       {error ? (
         <p role="alert" className={`mt-3 ${alertClass}`}>
           {error}
