@@ -370,15 +370,18 @@ describe("the recorder voids a Cash Movement before its Daily Close", () => {
 
     expect(result).toEqual({ ok: true });
     const [movement] = await listCashMovements(ports);
+    const rows = await db.select().from(businessEvents);
+    const voided = rows.find((row) => row.type === "CashMovementVoided");
+    expect(voided).toMatchObject({
+      corrects: id,
+      payload: { reason: "Monto equivocado" },
+    });
     expect(movement?.voided).toEqual({
+      id: voided?.id ?? "",
       reason: "Monto equivocado",
       at: new Date("2026-12-15T14:05:00Z"),
       by: "user-administrator",
     });
-    const rows = await db.select().from(businessEvents);
-    expect(rows.find((row) => row.type === "CashMovementVoided")).toMatchObject(
-      { corrects: id, payload: { reason: "Monto equivocado" } },
-    );
   });
 
   test("without a reason, it is refused", async () => {

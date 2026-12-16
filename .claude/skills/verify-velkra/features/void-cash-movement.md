@@ -31,6 +31,6 @@ Preconditions:
 
 ## Gotchas
 
-- Daily Closes are not built yet, so nothing closes a movement; once they are, a closed movement is reversed by the Administrator instead (#41).
+- A movement a confirmed [Daily Close](./daily-close.md) covers leaves Home's list, and its detail no longer offers `Anular movimiento`; reversing it after its close is #41.
 - A photo recorded on another Device shows `La foto aún no llega a este teléfono.` until it syncs.
 - Expenses cannot be voided here; Seller voids of Expenses come with the Review List (#25).

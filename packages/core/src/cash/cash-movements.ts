@@ -67,7 +67,13 @@ export type CashMovement = {
   voided: CashMovementVoid | null;
 };
 
-export type CashMovementVoid = { reason: string; at: Date; by: string };
+/** A reasoned void of a Cash Movement; `id` is the void's own Business Event. */
+export type CashMovementVoid = {
+  id: string;
+  reason: string;
+  at: Date;
+  by: string;
+};
 
 export type RecordCashMovementError =
   | { kind: "AdministratorOnly" }
@@ -165,8 +171,10 @@ export async function recordCashMovement(
 
 /**
  * The User who recorded a Cash Movement voids it with a reason, recorded
- * beside it. Daily Closes are not recorded yet, so no Cash Movement is closed;
- * once they are, a closed one is reversed by the Administrator instead.
+ * beside it. The void moves money in the Daily Close that covers it: a void
+ * synced after the Cash Movement's close gives its money back in the next one.
+ * Screens offer it only before the close; after it, the Administrator
+ * reverses it instead.
  */
 export async function voidCashMovement(
   ports: Ports,
@@ -214,6 +222,7 @@ export async function listCashMovements(
       throw new Error(`Business Event ${event.id} is not a valid void.`);
     if (!voided.has(event.corrects))
       voided.set(event.corrects, {
+        id: event.id,
         reason,
         at: event.deviceTime,
         by: event.userId,

@@ -12,11 +12,12 @@ import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime, formatPesos } from "@velkra/ui/lib/format";
 
 import { cashMovementsCollection } from "../../../adapters/cash-movements-collection";
+import { openDailyCloseCollection } from "../../../adapters/daily-close-collection";
 import { devicePorts } from "../../../adapters/device-ports";
 import { photoById } from "../../../adapters/photo";
 import { currentActor, useSession } from "../../../adapters/session";
 import { useUserName } from "../../../adapters/users-collection";
-import { KIND_LABELS, methodName } from "../record-cash-movement/labels";
+import { KIND_LABELS, methodName } from "../cash-movement-labels";
 
 const MESSAGES: Record<VoidCashMovementError["kind"], string> = {
   CashMovementNotFound: "Ese movimiento no existe en este teléfono.",
@@ -32,7 +33,8 @@ const card =
 
 /**
  * One Cash Movement: what it moved, where, who recorded it and when, its
- * evidence photo, and, for the User who recorded it, voiding it with a reason.
+ * evidence photo, and, for the User who recorded it, voiding it with a reason
+ * until a Daily Close covers it.
  */
 export function CashMovementDetail({
   cashMovementId,
@@ -45,6 +47,11 @@ export function CashMovementDetail({
     q.from({ movement: cashMovementsCollection }),
   );
   const movement = movements.find(({ id }) => id === cashMovementId);
+  const { data: opened } = useLiveQuery((q) =>
+    q.from({ open: openDailyCloseCollection }),
+  );
+  // A movement a confirmed Daily Close covers is voided no more.
+  const closed = !opened[0]?.entries.some(({ id }) => id === cashMovementId);
   const userName = useUserName();
   const session = useSession();
   const [notice, setNotice] = useState<string | null>(null);
@@ -122,7 +129,9 @@ export function CashMovementDetail({
             </section>
           ) : null}
 
-          {session?.actor.userId === movement.recordedBy && !movement.voided ? (
+          {session?.actor.userId === movement.recordedBy &&
+          !movement.voided &&
+          !closed ? (
             voiding ? (
               <VoidForm
                 cashMovementId={movement.id}

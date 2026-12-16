@@ -1,11 +1,12 @@
 # Manage Devices
 
-The Administrator's `Teléfonos` screen lists every Device enrolled in the Store, from the API, with its receipt prefix and when it was enrolled or revoked, and revokes a lost Device. A revoked Device loses access at its next sync: it pushes what it recorded while its last token lasts, then shows `Este teléfono fue desvinculado` for good. Records it sent before are kept.
+The Administrator's `Teléfonos` screen lists every Device enrolled in the Store, from the API, with its receipt prefix and when it was enrolled or revoked, designates the Register Device that confirms Daily Closes, and revokes a lost Device. A revoked Device loses access at its next sync: it pushes what it recorded while its last token lasts, then shows `Este teléfono fue desvinculado` for good. Records it sent before are kept.
 
 ## Sub-features
 
 - `devices-open` opens `Teléfonos` from the Home tile, for Administrators only, and lists `Teléfono <prefix>`, marking `Este teléfono`.
 - `devices-offline` offline, shows the alert `Sin conexión. Ver y desvincular teléfonos necesita internet.` and a `Reintentar` button.
+- `devices-register` `Usar como caja` (`Usar teléfono <prefix> como caja`) on any Device not revoked designates it the Register Device: the status reads `Teléfono <prefix> es ahora el teléfono de caja: solo él confirma el cierre.` and its row shows `Teléfono de caja`, with no `Usar como caja`. See [Daily Close](./daily-close.md).
 - `devices-revoke` asks before revoking another Device, then lists it as `Desvinculado · <Bogota time>`. This Device has no `Desvincular` button. Listing records each revocation the Store does not know yet as a Business Event, so every Device can flag what a revoked Device recorded afterwards.
 - `device-revoked` the revoked Device, at its next sync, sends its pending records and shows `Este teléfono fue desvinculado`, also after a reload. What it recorded after the revocation is flagged in the [Review List](./review-list.md).
 
@@ -22,6 +23,7 @@ Preconditions:
 - Baseline from [README.md](./README.md), unlocked as `Marta`, plus a second session (`-s=$VELKRA_SESSION-b`) enrolled with an enrollment code for prefix `B` and unlocked as `Marta`.
 
 - **Open.** On A, click `getByRole('link', { name: 'Teléfonos' })`. The region `Teléfonos de la tienda` lists `Teléfono A` with `Este teléfono · Vinculado · <time>` and `Teléfono B`.
+- **Register.** On A, click `getByRole('button', { name: 'Usar teléfono B como caja' })`: B's row shows `Teléfono de caja`. Click `Usar teléfono A como caja`: A's row shows it and B's has `Usar como caja` again.
 - **Offline.** On A, `network-state-set offline`, go back Home and reopen `Teléfonos`: the alert reads `Sin conexión. Ver y desvincular teléfonos necesita internet.` Go online and click `Reintentar`: the list returns.
 - **Pending on B.** On B, go offline as in [Offline app](./offline-app.md) and record an Expense as in [Record an Expense](./record-expense.md).
 - **Revoke.** On A, click `getByRole('button', { name: 'Desvincular teléfono B' })`, read the warning, and click `Sí, desvincular`. The status reads `Teléfono B desvinculado`, and B's row reads `Desvinculado · <Bogota time>`.

@@ -40,6 +40,8 @@ const KINDS: Record<string, string> = {
   SupplierEdited: "Proveedor editado",
   PurchaseRecorded: "Compra recibida",
   PurchaseCostsCompleted: "Costos de compra completados",
+  RegisterDeviceDesignated: "Teléfono de caja elegido",
+  DailyCloseConfirmed: "Cierre del día confirmado",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */
