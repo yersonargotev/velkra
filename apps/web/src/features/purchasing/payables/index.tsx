@@ -34,7 +34,11 @@ export function Payables({
   notice: string | undefined;
   onBack: () => void;
   /** Opens the payment form, for one Payable or none. */
-  onPay: (payable?: { purchaseId: string; supplierId: string }) => void;
+  onPay: (payable?: {
+    id: string;
+    purchaseId: string | null;
+    supplierId: string;
+  }) => void;
   onOpen: (purchaseId: string) => void;
 }) {
   const { data: payables, isReady } = useLiveQuery((q) =>
@@ -150,7 +154,7 @@ export function Payables({
                 const supplier = name(payable.supplierId);
                 const marker = dueMarker(payable.due);
                 return (
-                  <li key={payable.purchaseId}>
+                  <li key={payable.id}>
                     <article
                       aria-label={`${supplier} · ${formatPesos(payable.balance)}`}
                       className={card}
@@ -161,8 +165,9 @@ export function Payables({
                             {supplier}
                           </strong>
                           <span className="block truncate text-xs text-quiet">
-                            Compra del{" "}
-                            {formatBogotaDateTime(payable.recordedAt)}
+                            {payable.purchaseId === null
+                              ? "Saldo inicial del arranque"
+                              : `Compra del ${formatBogotaDateTime(payable.recordedAt)}`}
                           </span>
                           <span className="block truncate text-xs text-quiet">
                             Valor {formatPesos(payable.amount)} · Pagado{" "}
@@ -189,18 +194,23 @@ export function Payables({
                         </span>
                       </div>
                       <div className="mt-2 flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
-                          onClick={() => onOpen(payable.purchaseId)}
-                        >
-                          Ver compra
-                        </button>
+                        {payable.purchaseId === null ? null : (
+                          <button
+                            type="button"
+                            className="min-h-9 rounded-full bg-sunk px-[13px] text-[13px] font-semibold"
+                            onClick={() =>
+                              payable.purchaseId && onOpen(payable.purchaseId)
+                            }
+                          >
+                            Ver compra
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="min-h-9 rounded-full bg-brand px-[13px] text-[13px] font-semibold text-white"
                           onClick={() =>
                             onPay({
+                              id: payable.id,
                               purchaseId: payable.purchaseId,
                               supplierId: payable.supplierId,
                             })

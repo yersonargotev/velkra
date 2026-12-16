@@ -7,8 +7,8 @@
  * a Sale, which a Sale Reversal undoes. Money paid beyond the total is a
  * pending Refund until the Administrator hands it back. Active, Expired, Paid
  * in full, and Completed are derived. So far: opening, renewing, changing,
- * and converting a Layaway, recording Installments, paying its Refund, and
- * listing Layaways.
+ * and converting a Layaway, recording Installments, paying its Refund,
+ * listing Layaways, and those the Opening State brings.
  */
 export {
   changeLayawayProduct,
@@ -17,6 +17,7 @@ export {
   convertLayaway,
   type ConvertLayawayError,
   HOLD_MONTHS,
+  holdLapsed,
   holdUntilDate,
   type Installment,
   INSTALLMENT_RECORDED,
@@ -31,6 +32,8 @@ export {
   layawayState,
   layawayTotal,
   listLayaways,
+  OPENING_LAYAWAY_RECORDED,
+  type OpeningLayawayRecorded,
   openLayaway,
   type OpenLayawayError,
   type OpenLayawayInput,

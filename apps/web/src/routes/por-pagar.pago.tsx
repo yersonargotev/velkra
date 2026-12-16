@@ -8,6 +8,8 @@ type Search = {
   proveedor?: string;
   /** The Purchase whose Payable to pay; the payment returns to it. */
   compra?: string;
+  /** An Opening Payable to pay; the payment returns to Por pagar. */
+  cuenta?: string;
 };
 
 export const Route = createFileRoute("/por-pagar/pago")({
@@ -16,13 +18,14 @@ export const Route = createFileRoute("/por-pagar/pago")({
       ? { proveedor: search.proveedor }
       : {}),
     ...(typeof search.compra === "string" ? { compra: search.compra } : {}),
+    ...(typeof search.cuenta === "string" ? { cuenta: search.cuenta } : {}),
   }),
   component: SupplierPaymentScreen,
 });
 
 function SupplierPaymentScreen() {
   const navigate = Route.useNavigate();
-  const { proveedor, compra } = Route.useSearch();
+  const { proveedor, compra, cuenta } = Route.useSearch();
   const back = (notice?: string) =>
     void (compra
       ? navigate({
@@ -35,7 +38,7 @@ function SupplierPaymentScreen() {
     <AdministratorOnly otherwise={<Navigate to="/" />}>
       <RecordSupplierPayment
         supplierId={proveedor}
-        payableId={compra}
+        payableId={compra ?? cuenta}
         onBack={() => back()}
         onRecorded={(notice) => back(notice)}
       />

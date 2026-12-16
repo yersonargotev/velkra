@@ -18,11 +18,9 @@ export const purchasesCollection = listedCollection("purchases", () =>
   listPurchases({ events: deviceEvents }),
 );
 
-/** Each Purchase's Payable, by its Purchase's id, with what has paid it down. */
-export const payablesCollection = listedCollection("payables", async () =>
-  (await listPayables({ events: deviceEvents })).map((payable) =>
-    Object.assign(payable, { id: payable.purchaseId }),
-  ),
+/** Each Purchase's Payable and each Opening Payable, by its id, with what has paid it down. */
+export const payablesCollection = listedCollection("payables", () =>
+  listPayables({ events: deviceEvents }),
 );
 
 /** Each Supplier holding a Supplier Advance not yet applied, by the Supplier's id. */

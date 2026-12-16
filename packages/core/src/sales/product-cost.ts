@@ -10,9 +10,12 @@
  * and a Supplier Return draws its units out as a Sale does. Units received without costs take
  * no part until the Administrator completes them; a Sale of such units
  * waits for that Purchase and is filled once, when its costs are completed.
+ * The Stock counted by the Opening State takes part at the unit cost the
+ * Administrator gave it then, as if a Purchase had received it; without one,
+ * it takes no part.
  */
 import { isPesos, type Pesos } from "../money";
-import type { Purchase } from "../purchasing";
+import type { OpeningCosts, Purchase } from "../purchasing";
 
 /** A Sale Line's Product Cost as recorded with it. */
 export type StoredCost = {
@@ -46,13 +49,25 @@ export type PurchaseCosts = ReadonlyMap<
   ReadonlyMap<string, Pesos | null>
 >;
 
+/** Units entering Stock with their cost: a Purchase's, or the Opening State's. */
+type Received = {
+  lines: readonly {
+    productId: string;
+    quantity: number;
+    unitCost: Pesos | null;
+    serials: readonly string[];
+  }[];
+};
+
 /**
- * Fixes the Product Cost of new Sale Lines from the Purchases and earlier
- * Sales this Device knows, folded in Device time.
+ * Fixes the Product Cost of new Sale Lines from the Purchases, the Opening
+ * State's unit costs, and earlier Sales this Device knows, folded in Device
+ * time.
  */
 export function lineCoster(
   purchases: readonly Purchase[],
   sales: readonly { at: Date; id: string; lines: readonly SoldLine[] }[],
+  openingCosts: readonly OpeningCosts[],
 ) {
   const averages = new Map<string, Average>();
   const average = (productId: string) => {
@@ -71,11 +86,18 @@ export function lineCoster(
   // A voided Purchase, and what was returned from it, never happened for
   // the average; Sales already recorded keep the cost it gave them.
   const standing = purchases.filter((purchase) => !purchase.voided);
-  const timeline = [
+  const timeline: ({ at: Date; id: string } & (
+    { purchase: Received } | { purchase: null; lines: readonly SoldLine[] }
+  ))[] = [
     ...standing.map((purchase) => ({
       at: purchase.recordedAt,
       id: purchase.id,
       purchase,
+    })),
+    ...openingCosts.map(({ id, recordedAt, lines }) => ({
+      at: recordedAt,
+      id,
+      purchase: { lines },
     })),
     ...sales.map((sale) => ({ ...sale, purchase: null })),
     // Units sent back to the Supplier leave Stock as a Sale's do.

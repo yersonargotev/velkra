@@ -52,6 +52,11 @@ const KINDS: Record<string, string> = {
   PurchaseVoided: "Compra anulada",
   RegisterDeviceDesignated: "Teléfono de caja elegido",
   DailyCloseConfirmed: "Cierre del día confirmado",
+  OpeningLayawayRecorded: "Separado traído al arranque",
+  OpeningPayableRecorded: "Cuenta por pagar del arranque",
+  OpeningSupplierAdvanceRecorded: "Anticipo del arranque",
+  OpeningCostsRecorded: "Costos del arranque",
+  OpeningStateConfirmed: "Arranque confirmado",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */
