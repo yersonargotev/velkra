@@ -63,6 +63,16 @@ const FLAGS: {
     headline: "Stock negativo",
     detail: (flag) => `Stock ${flag.quantity} · cuéntalo o ajústalo`,
   },
+  CashDiscrepancy: {
+    headline: "Cierre con diferencia",
+    detail: (flag) =>
+      `${flag.discrepancies
+        .map(
+          ({ method, amount }) =>
+            `${method === "cash" ? "Efectivo" : method.name}: ${amount < 0 ? "faltan" : "sobran"} ${formatPesos(Math.abs(amount))}`,
+        )
+        .join(" · ")} · ${flag.explanation}`,
+  },
   SerialSoldTwice: {
     headline: "Serial vendido dos veces",
     detail: (flag) => `Serial ${flag.serial} · también en otra venta`,

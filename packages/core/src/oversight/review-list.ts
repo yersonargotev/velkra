@@ -3,8 +3,9 @@
  * attention, each of which she marks as reviewed without changing the record.
  */
 import { listAllUsers, listRevokedDevices } from "../access";
-import { type Expense, listExpenses } from "../cash";
+import { type Expense, listExpenses, type Named } from "../cash";
 import { listProducts, type Product } from "../catalog";
+import { listDailyCloses } from "../daily-close";
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
 import { listSales, type Sale, serialsSoldTwice } from "../sales";
@@ -32,6 +33,15 @@ export type ReviewFlag =
    * Devices offline can.
    */
   | { reason: "SerialSoldTwice"; serial: string; earlierSaleId: string }
+  /**
+   * A Daily Close whose counted cash or a confirmed Transfer Account differs
+   * from what was expected, with the closer's explanation.
+   */
+  | {
+      reason: "CashDiscrepancy";
+      discrepancies: { method: "cash" | Named; amount: number }[];
+      explanation: string;
+    }
   | { reason: "RecordedAfterUserRemoved"; removedAt: Date }
   | {
       reason: "RecordedAfterDeviceRevoked";
@@ -133,6 +143,7 @@ export async function expenseThreshold({
  *   discards them;
  * - a Product with negative Stock, until a count or an adjustment raises it;
  * - a Sale of a serial an earlier Sale sold;
+ * - a Daily Close with any Cash Discrepancy;
  * - anything a removed User recorded from their removal on, or a revoked
  *   Device from its revocation on, before learning of it at its next sync.
  */
@@ -148,6 +159,7 @@ export async function reviewList({
     stock,
     counts,
     sales,
+    closes,
     limits,
     reviews,
   ] = await Promise.all([
@@ -159,6 +171,7 @@ export async function reviewList({
     listStock({ events }),
     listStockCounts({ events }),
     listSales({ events }),
+    listDailyCloses({ events }),
     thresholds(events),
     events.ofType(REVIEW_ITEM_REVIEWED),
   ]);
@@ -253,6 +266,17 @@ export async function reviewList({
         { reason: "SerialSoldTwice", serial, earlierSaleId: earlier.id },
         { product },
       );
+  }
+  for (const close of closes) {
+    const discrepancies = close.counts
+      .filter(({ discrepancy }) => discrepancy !== 0)
+      .map(({ method, discrepancy }) => ({ method, amount: discrepancy }));
+    if (discrepancies.length > 0)
+      flag(close.id, {
+        reason: "CashDiscrepancy",
+        discrepancies,
+        explanation: close.explanation ?? "",
+      });
   }
   for (const event of all) {
     const removedAt = usersById.get(event.userId)?.removedAt;
