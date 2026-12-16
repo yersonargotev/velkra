@@ -1,3 +1,4 @@
+import { eraseAnonymizedCustomerData } from "@velkra/core/customers";
 import type { EventStore, Ports } from "@velkra/core/events";
 import { type DeviceDatabase, openDeviceDatabase } from "@velkra/db/device";
 import { createEventStore } from "@velkra/db/event-store";
@@ -150,7 +151,7 @@ async function refreshStats(database: DeviceDatabase) {
   const stats = await database.client.stats();
   setStatus({
     // Changed rows not yet pushed; Business Events are the only rows a Device
-    // writes, one per record.
+    // writes: one per record, plus one per event an anonymization erases.
     pending: stats.cdcOperations,
     // Turso reports Unix seconds; zero means never.
     lastSyncedAt: stats.lastPullUnixTime
@@ -185,7 +186,14 @@ async function syncNow(): Promise<void> {
     }
     try {
       await database.client.push();
-      if (await database.client.pull()) announceChange();
+      if (await database.client.pull()) {
+        // A Customer anonymized elsewhere loses what this Device still holds.
+        await eraseAnonymizedCustomerData({ events: deviceEvents }).catch(
+          (error: unknown) =>
+            console.warn("Anonymized Customer data not erased", error),
+        );
+        announceChange();
+      }
       setStatus({ state: "synced" });
     } catch (error) {
       console.warn("Sync failed", error);
@@ -229,6 +237,15 @@ export const deviceEvents = {
       void syncNow();
     }
     return stored;
+  },
+  async redact(id, payload) {
+    const { store, database, syncs } = await device();
+    await store.redact(id, payload);
+    announceChange();
+    if (syncs) {
+      await refreshStats(database).catch(() => undefined);
+      void syncNow();
+    }
   },
   async ofType(type) {
     return (await device()).store.ofType(type);

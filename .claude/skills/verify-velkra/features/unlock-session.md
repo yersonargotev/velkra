@@ -28,7 +28,7 @@ Preconditions:
 - **Offline.** Go offline as in [Offline app](./offline-app.md) and `reload`. Home stays unlocked as Marta.
 - **Switch.** Click `getByRole('button', { name: 'Cambiar usuario' })`. The heading `¿Quién usa el teléfono?` lists `Beto` and `Marta` with their roles. Click `getByRole('button', { name: 'Beto', exact: true })`: `Hola, Beto` and a keypad appear.
 - **Wrong PIN.** Click the keypad buttons `1`, `1`, `1`, `1`. An alert reads `PIN incorrecto. Intenta de nuevo.` and the dots empty.
-- **Unlock.** Click `2`, `5`, `8`, `0`. Home shows `Beto · Vendedor`, with only the `Gasto` tile.
+- **Unlock.** Click `2`, `5`, `8`, `0`. Home shows `Beto · Vendedor`, with only the `Gasto` and `Clientes` tiles.
 - **Seller hidden.** `goto $VELKRA_APP_URL/usuarios` lands on Home; so do `/nuevo-telefono` and `/telefonos`.
 - **Record.** Record an Expense as in [Record an Expense](./record-expense.md); it is Beto's.
 - **Idle lock.** `run-code "async page => { await page.clock.setFixedTime(Date.now() + 10 * 60_000 + 1_000) }"`. Within 5 seconds, `¿Quién usa el teléfono?` appears.

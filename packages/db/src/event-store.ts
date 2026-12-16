@@ -40,6 +40,13 @@ export function createEventStore(db: TursoDatabase): EventStore {
       return toEvent(row);
     },
 
+    async redact(id, payload) {
+      await db
+        .update(businessEvents)
+        .set({ payload })
+        .where(eq(businessEvents.id, id));
+    },
+
     async ofType(type) {
       const rows = await db
         .select()
