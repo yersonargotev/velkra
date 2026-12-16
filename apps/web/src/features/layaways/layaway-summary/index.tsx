@@ -82,6 +82,12 @@ export function LayawaySummary({
           Separado pagado por completo.
         </p>
       ) : null}
+      {layaway.balance < 0 ? (
+        // Two phones offline can each take the last Installment.
+        <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn">
+          Abonado de más: {formatPesos(layaway.paid - layaway.total)}.
+        </p>
+      ) : null}
       <p className="text-xs leading-[1.45] text-quiet">
         El separado guarda el precio; no aparta mercancía del Stock.
       </p>

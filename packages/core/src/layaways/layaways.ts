@@ -122,10 +122,9 @@ export type RecordInstallmentError =
   | { kind: "InstallmentExceedsBalance"; balance: Pesos }
   | PaymentError;
 
-type LayawayLinePayload = LayawayLine;
 type LayawayOpened = {
   customerId: string;
-  lines: LayawayLinePayload[];
+  lines: LayawayLine[];
   holdUntil: string;
 };
 type InstallmentRecorded = {
@@ -203,7 +202,7 @@ export async function openLayaway(
   const products = new Map(
     (await listProducts(ports)).map((product) => [product.id, product]),
   );
-  const held: LayawayLinePayload[] = [];
+  const held: LayawayLine[] = [];
   for (const { productId, quantity, heldPrice } of lines) {
     if (!isPesos(heldPrice) || heldPrice <= 0)
       return { ok: false, error: { kind: "PriceNotPositivePesos" } };
@@ -377,7 +376,7 @@ function newLayaway(event: BusinessEvent): Layaway {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Payloads arrive through sync from other Devices, so they are checked.
-function isLine(value: unknown): value is LayawayLinePayload {
+function isLine(value: unknown): value is LayawayLine {
   return (
     isRecord(value) &&
     typeof value.productId === "string" &&

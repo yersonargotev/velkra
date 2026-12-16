@@ -73,7 +73,7 @@ test("a User opens a Layaway offline for a Customer with an identity document an
     "El separado necesita el documento de identidad del cliente: agrégalo en su ficha.",
   );
   await recordCustomer(page, laura, "1020304050");
-  await expect(page.getByLabel("Cliente")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Cliente", { exact: true })).toHaveValue(/.+/);
   await page
     .getByRole("button", { name: "Abrir separado · $ 1.400.000" })
     .click();

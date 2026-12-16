@@ -1,3 +1,4 @@
+import type { Named } from "@velkra/core/cash";
 import type { Installment, Layaway, LayawayState } from "@velkra/core/layaways";
 import { receiptNumber } from "@velkra/core/receipts";
 
@@ -23,7 +24,7 @@ export function installmentReceiptNumber(installment: Installment) {
 }
 
 /** A payment method's name: "Efectivo", or its Transfer Account's current name. */
-export function methodName(method: Installment["payments"][number]["method"]) {
+export function methodName(method: "cash" | Named) {
   return method === "cash" ? "Efectivo" : method.name;
 }
 
