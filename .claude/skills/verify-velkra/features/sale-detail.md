@@ -1,6 +1,6 @@
 # Sale
 
-A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Productos vendidos` with each line's quantity, agreed and Reference Price, line total, and the serial of each serialized unit (`Serial <serial>`), `Pago` with each payment method and the `Total`, `Vendida por <name> · <Bogota time>`, and its [Sales Receipt](./sales-receipt.md) under `Recibo de venta`, with each unit's `Serial <serial>`, to print or share again. The header reads `Recibo <number> · <Bogota time>`. It opens from a sold serial in the search on `Productos` and from a `Serial vendido dos veces` item in `Revisión`. Everything works offline.
+A recorded Sale, as a warranty claim needs it: `Venta` with its Bogota time, `Productos vendidos` with each line's quantity, agreed and Reference Price, line total, and the serial of each serialized unit (`Serial <serial>`), `Pago` with each payment method and the `Total`, `Vendida por <name> · <Bogota time>`, and its [Sales Receipt](./sales-receipt.md), the region `Recibo de venta <number>`, with each unit's `Serial <serial>`, to print or share again. The header reads `Recibo <number> · <Bogota time>`. It opens from a sold serial in the search on `Productos` and from a `Serial vendido dos veces` item in `Revisión`. Everything works offline.
 
 ## Sub-features
 

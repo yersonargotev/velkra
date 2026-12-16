@@ -73,7 +73,9 @@ test("serialized units carry their serial from the count to the Sale, and a sold
     .getByRole("region", { name: "Seriales vendidos" })
     .getByRole("button", { name: new RegExp(`Serial ${typed}`) })
     .click();
-  await expect(page.getByRole("heading", { name: "Venta" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Venta", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("list", { name: `Seriales de ${tv}` }),
   ).toContainText(`Serial ${counted}`);

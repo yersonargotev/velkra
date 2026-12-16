@@ -158,12 +158,7 @@ function SaleBody({
         {formatBogotaDateTime(sale.recordedAt)}
       </p>
 
-      <section aria-labelledby="sale-receipt-title">
-        <h2 id="sale-receipt-title" className={sectionTitle}>
-          Recibo de venta
-        </h2>
-        <SalesReceipt sale={sale} />
-      </section>
+      <SalesReceipt sale={sale} />
     </div>
   );
 }
