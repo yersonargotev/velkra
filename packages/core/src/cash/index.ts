@@ -1,15 +1,30 @@
 /**
  * Cash Movements and Transfer Accounts. So far: Expenses, paid in cash or
- * from a Transfer Account, and the Transfer Accounts and Expense Categories
- * the Administrator manages, and voids of Expenses.
+ * from a Transfer Account, which their recorder or the Administrator may void;
+ * the Administrator's Worker Payments, Owner Withdrawals, Owner
+ * Contributions, Internal Transfers, and Other Income, which their recorder
+ * may void; and the Transfer Accounts and Expense Categories the
+ * Administrator manages.
  */
 import { expenseCategories, transferAccounts } from "./lists";
 
 export {
+  CASH_MOVEMENT_KINDS,
+  type CashMovement,
+  type CashMovementInput,
+  type CashMovementKind,
+  type CashMovementVoid,
+  listCashMovements,
+  recordCashMovement,
+  type RecordCashMovementError,
+  type RecordCashMovementResult,
+  voidCashMovement,
+  type VoidCashMovementError,
+} from "./cash-movements";
+export {
   type Expense,
   type ExpenseInput,
   listExpenses,
-  type PaymentMethod,
   recordExpense,
   type RecordExpenseError,
   type RecordExpenseResult,
@@ -18,6 +33,7 @@ export {
   type VoidExpenseError,
   type VoidExpenseResult,
 } from "./expenses";
+export type { PaymentMethod } from "./payment-methods";
 export type {
   CreateNamedError,
   DeactivateNamedError,

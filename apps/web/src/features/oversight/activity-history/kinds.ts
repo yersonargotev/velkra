@@ -17,6 +17,9 @@ const KINDS: Record<string, string> = {
   CustomerRecorded: "Cliente registrado",
   CustomerEdited: "Cliente editado",
   CustomerAnonymized: "Cliente anonimizado",
+  CashMovementRecorded: "Movimiento de caja registrado",
+  CashMovementVoided: "Movimiento de caja anulado",
+  PhotoTaken: "Foto adjunta",
 };
 
 /** What a kind of Business Event is called, for the Activity History and the Review List. */

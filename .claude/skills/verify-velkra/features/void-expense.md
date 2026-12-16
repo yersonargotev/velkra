@@ -12,7 +12,7 @@ A Seller voids her own Expense, and an Administrator any Expense, from Home's li
 
 ## How to get to it (user POV)
 
-- On Home, tap `Anular` on an Expense in `Desde el último cierre`.
+- On Home, tap `Anular` on an Expense in `Desde el último cierre` ([Cash Movement list](./cash-movement-list.md)).
 
 ## Driving it with playwright-cli
 

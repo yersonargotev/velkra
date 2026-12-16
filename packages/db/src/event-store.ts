@@ -48,6 +48,14 @@ export function createEventStore(db: TursoDatabase): EventStore {
         .where(eq(businessEvents.id, id));
     },
 
+    async byId(id) {
+      const [row] = await db
+        .select()
+        .from(businessEvents)
+        .where(eq(businessEvents.id, id));
+      return row ? toEvent(row) : null;
+    },
+
     async all() {
       // The Store's database creates the arrivals table, and a Device has it
       // only once it has synced since (arrivals.ts).

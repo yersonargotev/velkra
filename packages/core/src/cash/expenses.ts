@@ -4,18 +4,22 @@
  */
 import type { Actor, BusinessEvent, Ports } from "../events";
 import { isPesos, type Pesos } from "../money";
+import { expenseCategories, STARTING_EXPENSE_CATEGORIES } from "./lists";
 import {
-  expenseCategories,
-  STARTING_EXPENSE_CATEGORIES,
-  transferAccounts,
-} from "./lists";
-import type { NamedItem } from "./named-list";
+  accountsById,
+  byId,
+  isPaymentMethod,
+  isRecord,
+  type Named,
+  named,
+  namedMethod,
+  type PaymentMethod,
+  storedMethod,
+  usable,
+} from "./payment-methods";
 
 const EXPENSE_RECORDED = "ExpenseRecorded";
 const EXPENSE_VOIDED = "ExpenseVoided";
-
-/** How an Expense is paid: in cash, or from one Transfer Account. */
-export type PaymentMethod = "cash" | { transferAccountId: string };
 
 export type ExpenseInput = {
   expenseCategoryId: string;
@@ -24,9 +28,6 @@ export type ExpenseInput = {
   description: string;
   paidWith: PaymentMethod;
 };
-
-/** A category or Transfer Account by id, with its current name. */
-type Named = { id: string; name: string };
 
 export type Expense = {
   id: string;
@@ -81,17 +82,13 @@ type ExpenseRecorded = {
   paidWith: PaymentMethod;
 };
 
-function byId(items: NamedItem[]) {
-  return new Map(items.map((item) => [item.id, item]));
-}
-
 /** The categories and Transfer Accounts Expenses name, by id. */
 async function references(ports: Pick<Ports, "events">) {
   const [categories, accounts] = await Promise.all([
     expenseCategories.list(ports),
-    transferAccounts.list(ports),
+    accountsById(ports),
   ]);
-  return { categories: byId(categories), accounts: byId(accounts) };
+  return { categories: byId(categories), accounts };
 }
 
 type References = Awaited<ReturnType<typeof references>>;
@@ -111,10 +108,7 @@ export async function recordExpense(
   const known = await references(ports);
   if (!known.categories.get(expenseCategoryId)?.active)
     return { ok: false, error: { kind: "CategoryUnavailable" } };
-  if (
-    paidWith !== "cash" &&
-    !known.accounts.get(paidWith.transferAccountId)?.active
-  )
+  if (!usable(paidWith, known.accounts))
     return { ok: false, error: { kind: "TransferAccountUnavailable" } };
   if (!description) return { ok: false, error: { kind: "DescriptionMissing" } };
 
@@ -122,10 +116,7 @@ export async function recordExpense(
     expenseCategoryId,
     amount,
     description,
-    paidWith:
-      paidWith === "cash"
-        ? "cash"
-        : { transferAccountId: paidWith.transferAccountId },
+    paidWith: storedMethod(paidWith),
   };
   const event = await ports.events.append({
     id: ports.ids.next(),
@@ -211,17 +202,6 @@ function toVoid(event: BusinessEvent): ExpenseVoid {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isPaymentMethod(value: unknown): value is PaymentMethod {
-  return (
-    value === "cash" ||
-    (isRecord(value) && typeof value.transferAccountId === "string")
-  );
-}
-
 /**
  * The Expense a Business Event records, or null when it is not one. Expenses
  * recorded before Expense Categories were managed name one of the five preset
@@ -260,23 +240,12 @@ function toExpense(
   const payload = expenseRecorded(event.payload);
   if (!payload)
     throw new Error(`Business Event ${event.id} is not a valid Expense.`);
-  const named = (item: NamedItem | undefined): Named => {
-    // Its creation syncs with or before the first Expense that names it.
-    if (!item)
-      throw new Error(
-        `Expense ${event.id} names an unknown category or account.`,
-      );
-    return { id: item.id, name: item.name };
-  };
   return {
     id: event.id,
-    category: named(known.categories.get(payload.expenseCategoryId)),
+    category: named(known.categories.get(payload.expenseCategoryId), event.id),
     amount: payload.amount,
     description: payload.description,
-    paidWith:
-      payload.paidWith === "cash"
-        ? "cash"
-        : named(known.accounts.get(payload.paidWith.transferAccountId)),
+    paidWith: namedMethod(payload.paidWith, known.accounts, event.id),
     recordedAt: event.deviceTime,
     recordedBy: event.userId,
     deviceId: event.deviceId,

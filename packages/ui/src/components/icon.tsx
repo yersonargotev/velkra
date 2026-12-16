@@ -2,7 +2,6 @@ const PATHS = {
   back: "M15 18l-6-6 6-6",
   bank: "M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-6 10 6z",
   backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
-  check: "M5 13l4 4L19 7",
   clip: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12l2 2 4-4",
   history: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
@@ -15,6 +14,10 @@ const PATHS = {
   users:
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   wallet: "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h2",
+  camera: "M4 7h4l2-3h4l2 3h4v13H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  check: "M5 13l4 4L19 7",
+  inflow: "M12 3v12M7 10l5 5 5-5M4 21h16",
+  transfer: "M4 8h15l-4-4M20 16H5l4 4",
 } as const;
 
 /** A decorative stroke icon from the Variant A prototype. */

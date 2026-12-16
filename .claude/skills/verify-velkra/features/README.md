@@ -36,7 +36,9 @@ The maintained source for verifying Velkra's user-facing behavior. Read this ind
 - [Offline app](./offline-app.md): the installed app opens Home without a network.
 - [Manage Transfer Accounts and Expense Categories](./manage-accounts-and-categories.md): the Administrator creates, renames, and deactivates Transfer Accounts and Expense Categories, each with its change history; Sellers cannot.
 - [Record an Expense](./record-expense.md): the Expense screen records an Expense in an active category, paid in cash or from one active Transfer Account, refuses incomplete ones, and works offline.
-- [Expense list](./expense-list.md): Home lists every Expense, newest first, in Bogota time, and keeps it across reloads.
+- [Record a Cash Movement](./record-cash-movement.md): the Administrator records Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers, and Other Income, each with one payment method (a transfer's source and destination) and an optional evidence photo, offline too; Sellers cannot.
+- [Cash Movement list](./cash-movement-list.md): Home lists every Cash Movement, Expenses included, newest first, in Bogota time, voided ones marked, and keeps it across reloads.
+- [Void a Cash Movement](./void-cash-movement.md): a Cash Movement's detail shows its evidence photo, and the User who recorded it voids it with a reason, keeping it listed as `Anulado`.
 - [Record a Customer](./record-customer.md): any User records a Customer with name, phone, and Data Consent after the privacy text, with optional address and identity document, offline too.
 - [Customer profile](./customer-profile.md): a Customer's details, Data Consent, and change history; any User edits, and only the Administrator anonymizes, erasing personal data while the Customer stays.
 - [Activity History](./activity-history.md): the Administrator's list of every record with who made it, on which Device, its Device time, and when the Store acknowledged it, filtered by person, kind, and date, offline too; Sellers never see it.

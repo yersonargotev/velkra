@@ -29,7 +29,7 @@ Preconditions:
 - **Pay from a Transfer Account.** Create the Transfer Account `Nequi` as in [Manage Transfer Accounts and Expense Categories](./manage-accounts-and-categories.md). On the Expense screen, `Pagado con` offers `Efectivo` and `Nequi`; click `getByRole('button', { name: 'Nequi' })`: `Nequi` is pressed and `Efectivo` is not. Record it: Home lists it with `Nequi · <description>`.
 - **Refuse.** Open the Expense screen again, fill only the amount `5000`, and click `Registrar gasto`. An alert reads `Falta la descripción.` and the heading `Gasto` stays. Clear the amount instead and the alert reads `Falta el monto.`.
 - **Back.** Click `getByRole('button', { name: 'Volver' })`. Home appears and the list did not change.
-- **Proof.** Snapshot and screenshot the filled form and Home after recording; reload and snapshot again as in [Expense list](./expense-list.md).
+- **Proof.** Snapshot and screenshot the filled form and Home after recording; reload and snapshot again as in [Cash Movement list](./cash-movement-list.md).
 
 ## Gotchas
 
