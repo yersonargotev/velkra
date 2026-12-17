@@ -15,7 +15,7 @@ import { execute, type StoreConnection } from "./pipeline";
 /** The EventStore on the Store's Turso database, one statement per request. */
 export function openStoreEvents(store: StoreConnection): EventStore {
   // Rows as arrays or objects, as Drizzle asks; its executor types take any.
-  async function rows(
+  async function all(
     sql: string,
     params: unknown[],
     mode?: "array" | "object",
@@ -28,9 +28,9 @@ export function openStoreEvents(store: StoreConnection): EventStore {
     );
   }
   const executors: SqliteProxyExecutors = {
-    all: rows,
+    all,
     get: async (sql: string, params: unknown[], mode?: "array" | "object") =>
-      (await rows(sql, params, mode))[0],
+      (await all(sql, params, mode))[0],
     run: (sql, params) => execute(store, sql, params),
   };
   // The codecs of a Device's database: the Store runs the same engine.

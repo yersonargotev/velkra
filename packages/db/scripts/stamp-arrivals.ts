@@ -14,5 +14,5 @@ if (!url) {
   console.error("Usage: bun run db:stamp-arrivals <store-database-url>");
   process.exit(1);
 }
-await stampArrivals(url, process.env["SYNC_AUTH_TOKEN"]);
+await stampArrivals({ url, authToken: process.env["SYNC_AUTH_TOKEN"] });
 console.log("The Store now stamps when each Business Event reaches it.");

@@ -27,7 +27,7 @@ async function storeWithPhone() {
   const url = await scratch.syncServer(scratch.file("store.db"));
   const phone = await scratch.device(url, 1);
   await phone.client.push();
-  await stampArrivals(url);
+  await stampArrivals({ url });
   await phone.client.pull();
   const api: Ports = {
     events: openStoreEvents({ url }),

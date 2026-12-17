@@ -63,6 +63,14 @@ function fromValue(cell: z.infer<typeof value>) {
   return cell.value;
 }
 
+function parsedJson(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return null;
+  }
+}
+
 /** Runs one statement and returns its column names and rows. */
 export async function execute(
   { url, authToken }: StoreConnection,
@@ -81,16 +89,14 @@ export async function execute(
     }),
   });
   const body = await response.text();
+  const refused = (reason: string) =>
+    new Error(`The Store refused \`${sql.slice(0, 80)}\`: ${reason}`);
   const parsed = response.ok
-    ? answer.safeParse(JSON.parse(body))
+    ? answer.safeParse(parsedJson(body))
     : { success: false as const };
-  if (!parsed.success)
-    throw new Error(
-      `The Store refused a statement: ${response.status} ${body}`,
-    );
+  if (!parsed.success) throw refused(`${response.status} ${body}`);
   const [result] = parsed.data.results;
-  if (result.type === "error")
-    throw new Error(`The Store refused a statement: ${result.error.message}`);
+  if (result.type === "error") throw refused(result.error.message);
   return {
     columns: result.response.result.cols.map((col) => col.name ?? ""),
     rows: result.response.result.rows.map((row) => row.map(fromValue)),

@@ -32,9 +32,9 @@ describe("the Store's database stamps when each Business Event reached it", () =
     const url = await scratch.syncServer(scratch.file("store.db"));
     const phone = await scratch.device(url, 1);
     await phone.client.push();
-    await stampArrivals(url);
+    await stampArrivals({ url });
     // Stamping again changes nothing.
-    await stampArrivals(url);
+    await stampArrivals({ url });
     // The trigger now reaches the phone too.
     await phone.client.pull();
 

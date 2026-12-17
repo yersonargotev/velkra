@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { execute } from "./pipeline";
+import { execute, type StoreConnection } from "./pipeline";
 
 /**
  * When each Business Event reached the Store's database, at the Store's clock
@@ -40,8 +40,8 @@ export const STAMP_ARRIVALS = [
  * `turso db shell` does: a local `tursodb` sync server needs no token, Turso
  * Cloud a database token.
  */
-export async function stampArrivals(url: string, authToken?: string) {
+export async function stampArrivals(store: StoreConnection) {
   for (const sql of STAMP_ARRIVALS)
     // oxlint-disable-next-line eslint/no-await-in-loop -- the trigger needs the table
-    await execute({ url, authToken }, sql);
+    await execute(store, sql);
 }
