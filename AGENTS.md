@@ -18,11 +18,7 @@ After every `/implement`, and any change a User can see or record, run the `veri
 
 ## Delivery
 
-Once `verify-velkra` reports every feature the change touches as verified, deliver the branch without waiting to be asked:
-
-1. Push the branch and open a pull request whose body follows the `pr` skill.
-2. Merge with `gh pr merge --squash --delete-branch` once every gate holds: `gh pr checks --watch` exits green, and the branch contains the latest `main` (`git fetch origin && git merge-base --is-ancestor origin/main HEAD`). A branch behind `main` takes `main` in, passes `bun run check` locally, is pushed, and returns to the gates. A red check is fixed and pushed, then the gates run again.
-3. Clean and sync, in the main checkout only: `git switch main`, `git pull --ff-only`, `git branch -d <branch>`, `git fetch --prune`. In a worktree (`git rev-parse --git-dir` differs from `--git-common-dir`), the merge is the last step; the worktree's owner removes it.
+Deliver a branch (push, pull request, merge, clean up) only when the user asks or `/deliver-ticket` or `/deliver-spec` runs. The steps are Deliver and Clean up in `.claude/skills/deliver-ticket/SKILL.md`.
 
 ## Architecture
 

@@ -106,6 +106,10 @@ _Avoid_: Shared login, account
 A phone or other device an Administrator has enrolled for the Store, on which Users unlock their own sessions with a personal PIN. Removing a User or revoking a Device takes effect on each Device when it next synchronizes.
 _Avoid_: Terminal, account
 
+**Agent Connection**:
+An AI agent's link to the Store, such as Claude Code on one computer, that the Administrator approves from her own Device and through which the agent acts as her. It ends 12 hours after she approves it, or at once when she revokes it, and Activity History names it as the Device of everything it records.
+_Avoid_: API key, bot, integration
+
 **Enrollment Code**:
 A single-use code, valid for 10 minutes, that an Administrator's Device issues to enroll another Device, carrying the Receipt Prefix she assigns to it. The Store's first Device, or a new first Device after losing all of them, uses a Bootstrap Code the operating developer issues on the server instead.
 _Avoid_: Password, invite link, pairing code
