@@ -39,6 +39,10 @@ const devicesSchema = z.object({
   ),
 });
 const revokedSchema = z.object({ revokedAt: z.coerce.date() });
+const agentConnectionSchema = z.object({
+  clientName: z.string(),
+  endsAt: z.coerce.date(),
+});
 
 /** This Device's enrollment, or null before it is enrolled. */
 export function enrollment(): Enrollment | null {
@@ -266,4 +270,35 @@ export async function revokeDevice(
     REVOKE_ERRORS,
   );
   return answer.ok ? { ok: true, revokedAt: answer.value.revokedAt } : answer;
+}
+
+const APPROVE_AGENT_ERRORS = [
+  "CodeNotApprovable",
+  "AdministratorOnly",
+  ...DEVICE_REFUSALS,
+] as const;
+
+export type ApproveAgentError =
+  { kind: (typeof APPROVE_AGENT_ERRORS)[number] } | Unreachable;
+
+export type ApprovedAgentConnection = z.infer<typeof agentConnectionSchema>;
+
+/**
+ * Approves the code an agent's authorization page shows, as the Administrator
+ * `userId`: the API checks her role in the Store's events and creates an
+ * Agent Connection that acts as her for 12 hours. Needs a connection.
+ */
+export async function approveAgentConnection(
+  code: string,
+  userId: string,
+): Promise<
+  | { ok: true; connection: ApprovedAgentConnection }
+  | { ok: false; error: ApproveAgentError }
+> {
+  const answer = await ask(
+    { method: "POST", path: "/agent-connections", body: { code, userId } },
+    agentConnectionSchema,
+    APPROVE_AGENT_ERRORS,
+  );
+  return answer.ok ? { ok: true, connection: answer.value } : answer;
 }

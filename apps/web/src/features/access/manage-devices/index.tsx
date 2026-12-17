@@ -46,9 +46,17 @@ const alertClass =
 /**
  * The Administrator's view of the Store's Devices, online: she designates the
  * Register Device, the one that confirms Daily Closes, and revokes a lost
- * one, which loses access at its next sync. What it sent before is kept.
+ * one, which loses access at its next sync. What it sent before is kept. She
+ * also connects AI agents from here.
  */
-export function ManageDevices({ onBack }: { onBack: () => void }) {
+export function ManageDevices({
+  onBack,
+  onConnectAgent,
+}: {
+  onBack: () => void;
+  /** Opens Conectar agente, where she approves an agent's code. */
+  onConnectAgent: () => void;
+}) {
   const devices = useQuery({
     queryKey: ["devices"],
     queryFn: async () => {
@@ -203,6 +211,26 @@ export function ManageDevices({ onBack }: { onBack: () => void }) {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section aria-labelledby="agents-title">
+          <h2
+            id="agents-title"
+            className="mb-2 text-[13px] font-semibold text-quiet"
+          >
+            Agentes
+          </h2>
+          <p className="text-[13px] leading-[1.45] text-quiet">
+            Un agente como Claude Code trabaja en la tienda como tú durante 12
+            horas, después de que apruebes su código con tu PIN.
+          </p>
+          <button
+            type="button"
+            className="mt-2 min-h-11 w-full rounded-xl bg-sunk text-[14px] font-semibold"
+            onClick={onConnectAgent}
+          >
+            Conectar agente
+          </button>
         </section>
       </div>
     </div>

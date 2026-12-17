@@ -4,10 +4,10 @@
  *
  *   bun run bootstrap-code [receipt prefix, default A]
  */
-import { openDeviceRegistry } from "./open-registry";
+import { openAccessDatabase } from "./open-registry";
 
 const prefix = process.argv[2] ?? "A";
-const devices = await openDeviceRegistry({ now: () => new Date() });
+const { devices } = await openAccessDatabase({ now: () => new Date() });
 const result = await devices.issueBootstrapCode(prefix);
 
 if (!result.ok) {

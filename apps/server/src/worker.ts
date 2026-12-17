@@ -1,13 +1,15 @@
 /**
  * The API on Cloudflare Workers, where it runs in production
- * (README.md#deployment). Its settings are the Worker's secrets, and its access
- * database is a Turso Cloud database it reaches over HTTP.
+ * (README.md#deployment). Its settings are the Worker's secrets, its access
+ * database is a Turso Cloud database it reaches over HTTP, and agents' OAuth
+ * state lives in its KV namespace.
  */
 import { createClient } from "@libsql/client/web";
 import { z } from "zod";
 
+import { openAccess } from "./access";
+import type { OAuthKv } from "./agents/memory-kv";
 import { createServer } from "./app";
-import { createDeviceRegistry } from "./devices/registry";
 import { storeEvents } from "./store/store-events";
 import { platformTokens } from "./sync/turso-tokens";
 
@@ -20,20 +22,24 @@ const settings = z.object({
   TURSO_ORGANIZATION: z.string().min(1),
   TURSO_DATABASE: z.string().min(1),
   TURSO_API_TOKEN: z.string().min(1),
+  OAUTH_KV: z.custom<OAuthKv>(
+    (binding) => typeof binding === "object" && binding !== null,
+    "OAUTH_KV must be a KV namespace binding",
+  ),
 });
 
 const clock = { now: () => new Date() };
 
-async function start(env: unknown) {
+/** The API, on the origin the Worker is served at, where agents reach its MCP server. */
+async function start(env: unknown, origin: string) {
   const config = settings.parse(env);
-  const devices = createDeviceRegistry(
+  const access = await openAccess(
     createClient({
       url: config.ACCESS_DATABASE_URL,
       authToken: config.ACCESS_DATABASE_AUTH_TOKEN,
     }),
     clock,
   );
-  await devices.prepare();
   const tokens = platformTokens(
     {
       organization: config.TURSO_ORGANIZATION,
@@ -44,10 +50,12 @@ async function start(env: unknown) {
   );
   return createServer({
     corsOrigin: config.CORS_ORIGIN,
-    devices,
+    ...access,
     tokens,
     syncUrl: config.SYNC_URL,
     store: storeEvents(config.SYNC_URL, tokens),
+    oauthKv: config.OAUTH_KV,
+    origin,
   });
 }
 
@@ -55,11 +63,17 @@ async function start(env: unknown) {
 let server: ReturnType<typeof start> | undefined;
 
 export default {
-  async fetch(request: Request, env: unknown) {
-    server ??= start(env).catch((error: unknown) => {
-      server = undefined;
-      throw error;
-    });
-    return (await server).fetch(request);
+  async fetch(
+    request: Request,
+    env: unknown,
+    context: Parameters<Awaited<ReturnType<typeof start>>["fetch"]>[1],
+  ) {
+    server ??= start(env, new URL(request.url).origin).catch(
+      (error: unknown) => {
+        server = undefined;
+        throw error;
+      },
+    );
+    return (await server).fetch(request, context);
   },
 };

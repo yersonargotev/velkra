@@ -11,7 +11,10 @@ function DevicesScreen() {
   const navigate = Route.useNavigate();
   return (
     <AdministratorOnly otherwise={<Navigate to="/" />}>
-      <ManageDevices onBack={() => void navigate({ to: "/" })} />
+      <ManageDevices
+        onBack={() => void navigate({ to: "/" })}
+        onConnectAgent={() => void navigate({ to: "/conectar-agente" })}
+      />
     </AdministratorOnly>
   );
 }

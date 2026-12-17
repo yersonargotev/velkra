@@ -1,6 +1,6 @@
 # Manage Devices
 
-The Administrator's `Teléfonos` screen lists every Device enrolled in the Store, from the API, with its receipt prefix and when it was enrolled or revoked, designates the Register Device that confirms Daily Closes, and revokes a lost Device. A revoked Device loses access at its next sync: it pushes what it recorded while its last token lasts, then shows `Este teléfono fue desvinculado` for good. Records it sent before are kept.
+The Administrator's `Teléfonos` screen lists every Device enrolled in the Store, from the API, with its receipt prefix and when it was enrolled or revoked, designates the Register Device that confirms Daily Closes, and revokes a lost Device. A revoked Device loses access at its next sync: it pushes what it recorded while its last token lasts, then shows `Este teléfono fue desvinculado` for good. Records it sent before are kept. Its `Agentes` section opens [Connect an agent](./connect-agent.md).
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ The Administrator's `Teléfonos` screen lists every Device enrolled in the Store
 - `devices-offline` offline, shows the alert `Sin conexión. Ver y desvincular teléfonos necesita internet.` and a `Reintentar` button.
 - `devices-register` `Usar como caja` (`Usar teléfono <prefix> como caja`) on any Device not revoked designates it the Register Device: the status reads `Teléfono <prefix> es ahora el teléfono de caja: solo él confirma el cierre.` and its row shows `Teléfono de caja`, with no `Usar como caja`. See [Daily Close](./daily-close.md).
 - `devices-revoke` asks before revoking another Device, then lists it as `Desvinculado · <Bogota time>`. This Device has no `Desvincular` button. Listing records each revocation the Store does not know yet as a Business Event, so every Device can flag what a revoked Device recorded afterwards.
+- `devices-agents` the section `Agentes` explains that an agent works as her for 12 hours once she approves its code, and its `Conectar agente` button opens [Connect an agent](./connect-agent.md).
 - `device-revoked` the revoked Device, at its next sync, sends its pending records and shows `Este teléfono fue desvinculado`, also after a reload. What it recorded after the revocation is flagged in the [Review List](./review-list.md).
 
 ## How to get to it (user POV)
