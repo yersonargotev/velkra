@@ -1,6 +1,6 @@
 # Phone-first SPA on Turso Sync, with a small Hono API on Bun
 
-Velkra v1 is an offline-first PWA for Android phones with no public pages. It is a React single-page app on TanStack Router (no SSR), stored on the device in Turso's local database and synchronized with Turso Sync. A small Hono API on Bun only enrolls and revokes Devices and issues short-lived Turso tokens. We chose this over TanStack Start and PowerSync with PostgreSQL. SSR adds nothing to an app that must boot from cache offline. The developer chose a SQLite-family backend over the research recommendation to keep PostgreSQL ([issue 15](https://github.com/yersonargotev/velkra/issues/15)).
+Velkra v1 is an offline-first PWA for Android phones with no public pages. It is a React single-page app on TanStack Router (no SSR), stored on the device in Turso's local database and synchronized with Turso Sync. A small Hono API on Bun only enrolls and revokes Devices and issues short-lived Turso tokens. ADR 0005 widens it to run agents' commands. We chose this over TanStack Start and PowerSync with PostgreSQL. SSR adds nothing to an app that must boot from cache offline. The developer chose a SQLite-family backend over the research recommendation to keep PostgreSQL ([issue 15](https://github.com/yersonargotev/velkra/issues/15)).
 
 ## Considered Options
 
