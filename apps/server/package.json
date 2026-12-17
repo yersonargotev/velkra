@@ -12,7 +12,9 @@
     "deploy:staging": "cf deploy --mode staging"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
     "@libsql/client": "0.18.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@velkra/core": "workspace:*",
     "@velkra/db": "workspace:*",
     "hono": "^5.0.0",

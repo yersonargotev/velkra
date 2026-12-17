@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import type { Client } from "@libsql/client";
 import { z } from "zod";
@@ -6,13 +6,12 @@ import { z } from "zod";
 import { parseReceiptPrefix } from "@velkra/core/access";
 import type { Clock } from "@velkra/core/events";
 
+import { hash, newCode, normalizeCode } from "../codes";
+
 /** A bootstrap code waits a day for the developer to hand it over. */
 const BOOTSTRAP_CODE_MINUTES = 24 * 60;
 /** An enrollment code is typed on the new Device right away. */
 const ENROLLMENT_CODE_MINUTES = 10;
-
-/** Easy to read aloud and type: no 0/O or 1/I/L. */
-const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 export type IssuedCode = { code: string; expiresAt: Date };
 
@@ -59,23 +58,6 @@ const deviceRow = z.object({
   enrolled_at: z.number(),
   revoked_at: z.number().nullable(),
 });
-
-function hash(secret: string) {
-  return createHash("sha256").update(secret).digest("hex");
-}
-
-/** Codes are compared in capitals without spaces or dashes, as people type them. */
-function normalizeCode(code: string) {
-  return code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-}
-
-function newCode() {
-  const letters = Array.from(
-    randomBytes(8),
-    (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length],
-  ).join("");
-  return `${letters.slice(0, 4)}-${letters.slice(4)}`;
-}
 
 /**
  * Enrolled Devices and the one-time codes that enroll them, kept in the

@@ -1,7 +1,12 @@
-import { Hono } from "hono";
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import type { AgentConnections } from "./agents/connections";
+import { mcpHandler } from "./agents/mcp";
+import type { OAuthKv } from "./agents/memory-kv";
+import { agentRoutes, type OAuthBindings } from "./agents/routes";
 import type { DeviceRegistry } from "./devices/registry";
 import { deviceRoutes } from "./devices/routes";
 import type { StoreEvents } from "./store/store-events";
@@ -10,34 +15,87 @@ import type { TokenIssuer } from "./sync/turso-tokens";
 
 export type AppDependencies = {
   devices: DeviceRegistry;
+  /** Agent Connections and the logins that create them. */
+  agents: AgentConnections;
   tokens: TokenIssuer;
   /** The Turso database Devices sync with, or null to keep each Device's records local. */
   syncUrl: string | null;
   /**
-   * The Business Events in that database, or null without one: what the agent
-   * routes (#92) run core against.
+   * The Business Events in that database, or null without one: what agents'
+   * tools run core against (ADR 0005).
    */
   store: StoreEvents | null;
+  /** Where the OAuth provider keeps clients, grants, and tokens: the Store's KV namespace. */
+  oauthKv: OAuthKv;
+  /** The API's origin as agents reach it, such as `https://velkra-api.example.dev`. */
+  origin: string;
 };
 
-/** The API's routes, wired to their dependencies. */
-export function createApp({ devices, tokens, syncUrl }: AppDependencies) {
-  return new Hono()
-    .get("/", (c) => c.text("OK"))
-    .route("/", deviceRoutes(devices, syncUrl))
-    .route("/", syncRoutes(devices, tokens));
+/** What a Worker hands each request; the provider sets the token's props on it. */
+export type RequestContext = {
+  waitUntil(promise: Promise<unknown>): void;
+  passThroughOnException(): void;
+  props: unknown;
+};
+
+/** A request's context on Bun, where nothing outlives the response. */
+function bunContext(): RequestContext {
+  return {
+    waitUntil: (promise) => {
+      promise.catch((error: unknown) => console.error(error));
+    },
+    passThroughOnException: () => {},
+    props: {},
+  };
 }
 
-/** The API as it runs: its routes, with request logging and CORS for the web app's origin. */
+/**
+ * The API: the Devices' routes, and the OAuth 2.1 provider that lets agents
+ * log in and reach the remote MCP server at `/mcp`. `middleware` runs on the
+ * Devices' routes and the authorization page.
+ */
+export function createApp(
+  { devices, agents, tokens, syncUrl, store, oauthKv, origin }: AppDependencies,
+  middleware: MiddlewareHandler[] = [],
+) {
+  const routes = new Hono<{ Bindings: OAuthBindings }>();
+  for (const handler of middleware) routes.use(handler);
+  routes
+    .get("/", (c) => c.text("OK"))
+    .route("/", deviceRoutes(devices, syncUrl))
+    .route("/", syncRoutes(devices, tokens))
+    .route("/", agentRoutes(devices, agents, store));
+
+  const provider = new OAuthProvider({
+    apiRoute: "/mcp",
+    apiHandler: mcpHandler(agents, store),
+    defaultHandler: routes,
+    authorizeEndpoint: "/authorize",
+    tokenEndpoint: "/oauth/token",
+    clientRegistrationEndpoint: "/oauth/register",
+    // Clients such as claude.ai name themselves by a metadata document's URL.
+    clientIdMetadataDocumentEnabled: true,
+    resourceMetadata: {
+      resource: `${origin}/mcp`,
+      authorization_servers: [origin],
+    },
+  });
+  const env = { OAUTH_KV: oauthKv };
+
+  return {
+    fetch(request: Request, context: RequestContext = bunContext()) {
+      return provider.fetch(request, env, context);
+    },
+  };
+}
+
+/** The API as it runs: request logging, and CORS for the web app's origin on the Devices' routes. */
 export function createServer({
   corsOrigin,
   ...dependencies
 }: AppDependencies & { corsOrigin: string }) {
-  return new Hono()
-    .use(logger())
-    .use(
-      "/*",
-      cors({ origin: corsOrigin, allowMethods: ["GET", "POST", "OPTIONS"] }),
-    )
-    .route("/", createApp(dependencies));
+  return createApp(dependencies, [
+    logger(),
+    cors({ origin: corsOrigin, allowMethods: ["GET", "POST", "OPTIONS"] }),
+  ]);
 }

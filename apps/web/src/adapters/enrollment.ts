@@ -39,6 +39,14 @@ const devicesSchema = z.object({
   ),
 });
 const revokedSchema = z.object({ revokedAt: z.coerce.date() });
+const agentApprovalSchema = z.object({
+  clientName: z.string(),
+  returnsTo: z.string(),
+});
+const agentConnectionSchema = z.object({
+  clientName: z.string(),
+  endsAt: z.coerce.date(),
+});
 
 /** This Device's enrollment, or null before it is enrolled. */
 export function enrollment(): Enrollment | null {
@@ -266,4 +274,58 @@ export async function revokeDevice(
     REVOKE_ERRORS,
   );
   return answer.ok ? { ok: true, revokedAt: answer.value.revokedAt } : answer;
+}
+
+const APPROVE_AGENT_ERRORS = [
+  "CodeNotApprovable",
+  "AdministratorOnly",
+  ...DEVICE_REFUSALS,
+] as const;
+
+export type ApproveAgentError =
+  { kind: (typeof APPROVE_AGENT_ERRORS)[number] } | Unreachable;
+
+export type ApprovedAgentConnection = z.infer<typeof agentConnectionSchema>;
+
+export type WaitingAgentLogin = z.infer<typeof agentApprovalSchema>;
+
+/**
+ * The agent login a code belongs to, while it waits: the agent's name and
+ * the host it returns to, shown before she confirms. Needs a connection.
+ */
+export async function findAgentLogin(
+  code: string,
+): Promise<
+  | { ok: true; login: WaitingAgentLogin }
+  | { ok: false; error: ApproveAgentError }
+> {
+  const answer = await ask(
+    {
+      method: "GET",
+      path: `/agent-approvals/${encodeURIComponent(code.trim())}`,
+    },
+    agentApprovalSchema,
+    APPROVE_AGENT_ERRORS,
+  );
+  return answer.ok ? { ok: true, login: answer.value } : answer;
+}
+
+/**
+ * Approves the code an agent's authorization page shows, as the Administrator
+ * `userId`: the API checks her role in the Store's events and creates an
+ * Agent Connection that acts as her for 12 hours. Needs a connection.
+ */
+export async function approveAgentConnection(
+  code: string,
+  userId: string,
+): Promise<
+  | { ok: true; connection: ApprovedAgentConnection }
+  | { ok: false; error: ApproveAgentError }
+> {
+  const answer = await ask(
+    { method: "POST", path: "/agent-connections", body: { code, userId } },
+    agentConnectionSchema,
+    APPROVE_AGENT_ERRORS,
+  );
+  return answer.ok ? { ok: true, connection: answer.value } : answer;
 }

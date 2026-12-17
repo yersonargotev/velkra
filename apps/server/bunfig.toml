@@ -1,1 +1,2 @@
 env = false
+preload = ["./src/bun-cloudflare-workers.ts"]

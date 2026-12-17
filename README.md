@@ -20,14 +20,14 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 
 ## Layout
 
-| Workspace         | Holds                                                                                                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only).                                                |
-| `apps/server`     | The Hono API on Bun: Device enrollment and revocation (`devices`), Turso tokens (`sync`), and the Store's Business Events for agents (`store`). One folder per capability. |
-| `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                                                               |
-| `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                                                                       |
-| `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                                                                  |
-| `packages/config` | Shared TypeScript configuration.                                                                                                                                           |
+| Workspace         | Holds                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only).                                                                                               |
+| `apps/server`     | The Hono API on Bun: Device enrollment and revocation (`devices`), Turso tokens (`sync`), the Store's Business Events for agents (`store`), and agents' OAuth login and MCP server (`agents`). One folder per capability. |
+| `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                                                                                                              |
+| `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                                                                                                                      |
+| `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                                                                                                                 |
+| `packages/config` | Shared TypeScript configuration.                                                                                                                                                                                          |
 
 ## Local database
 
@@ -45,13 +45,13 @@ bun run --cwd apps/server bootstrap-code A   # A is the Device's receipt prefix
 
 A Device in a Store with no Users asks for the Store's first Administrator, who creates herself with a personal 4-digit PIN and then creates the other Users under **Usuarios**. Users and their PIN hashes (PBKDF2-SHA256, salted) are Business Events, so they sync to every Device, and a User unlocks offline against the hashes the Device last synced. Sessions belong to the tab, survive a reload, and lock after 10 idle minutes or with **Cambiar usuario**.
 
-An Administrator's session then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
+An Administrator's session then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices, Agent Connections, and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
 
 An Administrator removes a departed User under **Usuarios** and revokes a lost Device under **Teléfonos**; both take effect on each Device at its next sync, and nothing recorded before is deleted. A removal is a Business Event: once a Device syncs it, the User drops off its list and an open session of theirs locks. A revocation lives in the access database: the API refuses the Device new tokens and every other request (`DeviceRevoked`), and codes it issued stop enrolling. Once the API confirms it, the Administrator's Device also records it as a Business Event, so every Device learns of it at its next sync. What a removed User or a revoked Device records from the removal or revocation on, before its Device learns of it, is kept and flagged in the Administrator's Review List (**Revisión**), beside Expenses above her Expense threshold and Expenses a Seller voided. A Device asks for a token on every sync, so its next sync is when it learns; it then pushes what it recorded while its last token lasts and shows **Este teléfono fue desvinculado** for good. The API reuses each Turso token it mints until five minutes before it expires, so asking every sync mints no extra tokens.
 
 With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
 
-The API also reads and appends Business Events in that database itself, to run `packages/core` for agents ([ADR 0005](./docs/adr/0005-agents-act-through-a-server-side-write-path.md)): [store-events.ts](./apps/server/src/store/store-events.ts) opens core's EventStore on `SYNC_URL` over the database's HTTP API, one statement per request, with a token from the same issuer ([store.ts](./packages/db/src/store.ts)). An event it appends reaches every Device on its next pull, with its arrival stamped like a push's, and a Device's later push leaves it untouched ([store.test.ts](./packages/db/test/store.test.ts)). Each call reads the whole event log; `SYNC_AUTH_TOKEN=<token> bun run db:time-store-reads <url>` times what that costs.
+The API also reads and appends Business Events in that database itself, to run `packages/core` for agents ([ADR 0005](./docs/adr/0005-agents-act-through-a-server-side-write-path.md)): [store-events.ts](./apps/server/src/store/store-events.ts) opens core's EventStore on `SYNC_URL` over the database's HTTP API, one statement per request, with a token from the same issuer ([store.ts](./packages/db/src/store.ts)). An event it appends reaches every Device on its next pull, with its arrival stamped like a push's, and a Device's later push leaves it untouched ([store.test.ts](./packages/db/test/store.test.ts)). Each call reads the whole event log once and answers core's queries from that read; `SYNC_AUTH_TOKEN=<token> bun run db:time-store-reads <url>` times what reading and folding it costs.
 
 `turso dev` (`bun run db:local`) does not speak the Turso Sync protocol. To sync phones locally, run `tursodb`'s sync server, the engine Turso Cloud runs:
 
@@ -63,6 +63,12 @@ SYNC_URL=http://127.0.0.1:8081 bun run dev     # Devices enrolled from now on sy
 [packages/db/scripts/tursodb.ts](./packages/db/scripts/tursodb.ts) downloads `tursodb` on first use, at the version `@tursodatabase/sync-wasm` speaks, and checks its SHA-256. `bun run test:e2e` starts one too, so the two-device proof in [two-device-proof.e2e.ts](./apps/web/e2e/two-device-proof.e2e.ts) runs on every CI build: phone-sized browsers as Devices, offline and back, offline PIN unlock on both, a Device enrolled later, a second tab, and refused persistent storage. Revocation and the backup restore run beside it, and [arrival.test.ts](./packages/db/test/arrival.test.ts) shows the Store can stamp when each Business Event reached it ([research](./docs/research/server-arrival-time.md)). Real Android phones stay with the human proof (#23). The measurable targets run there too: [targets.e2e.ts](./apps/web/e2e/targets.e2e.ts) fills a Store of its own with 5,000 Products through `bun run db:seed-catalog <sync-url> <count>` ([packages/db/scripts/seed-catalog.ts](./packages/db/scripts/seed-catalog.ts)) and, offline with Chrome's CPU slowed to a mid-range phone's, times each search, a common Sale, and an Expense against the spec's 300 ms, 30 s, and 15 s. Its clicks are instant, so it guards the app against slow screens rather than timing a person; a person confirms the targets on the reference phone, against the staging Store (#50).
 
 The local sync server checks no tokens and allows any origin. The Device database opens in one tab at a time (a Web Lock); a second tab waits and says so. Devices apply the schema migrations to their own database and Turso Sync replicates them, so the first Device creates the schema in an empty Store database; do not run `db:migrate` against the synced database.
+
+## Agents
+
+An AI agent such as Claude Code, Codex, or claude.ai works for the Administrator through the Store's remote MCP server at `<API>/mcp` ([ADR 0005](./docs/adr/0005-agents-act-through-a-server-side-write-path.md)), for example `claude mcp add --transport http velkra-staging https://velkra-api-staging.yersonargotev.workers.dev/mcp`. It logs in with OAuth 2.1 through [`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider), with dynamic client registration (`/oauth/register`) and, on the Worker, Client ID Metadata Documents. Its authorization page shows a single-use code, valid for 5 minutes, and waits. The Administrator types it under **Teléfonos** → **Conectar agente** on her own Device and confirms with her PIN, checked on the phone against the hashes it synced, so her PIN never touches the computer. Her enrolled, unrevoked Device sends the code and her User to `POST /agent-connections`; the API checks in the Store's events that she is an Administrator and creates an **Agent Connection** in its access database, named after the agent's client, that acts as her until 12 hours after she approved it. The page then completes the login ([src/agents](./apps/server/src/agents)). Each MCP call checks its token's Agent Connection; the server, stateless Streamable HTTP through `@modelcontextprotocol/sdk`, offers one read-only tool so far, `oversight_review_list`.
+
+OAuth state (registered clients, grants, and tokens, stored only as hashes) lives in each Store's KV namespace on the Worker. On Bun it lives in memory ([memory-kv.ts](./apps/server/src/agents/memory-kv.ts)), so restarting the API forgets every login. The provider imports `cloudflare:workers`, which Bun lacks: [bun-cloudflare-workers.ts](./apps/server/src/bun-cloudflare-workers.ts), preloaded by the `bunfig.toml` files, stands in for it.
 
 ## Activity History
 
@@ -129,19 +135,19 @@ The other reports under **Reporte** show where the Store stands now, each with a
 
 The Store runs on Cloudflare Workers, deployed with [`cf`](https://developers.cloudflare.com/cf/) (it runs on Node, not Bun; sign in once with `npx cf auth login`):
 
-|                             | Web app          | API                  | Turso Cloud databases                           |
-| --------------------------- | ---------------- | -------------------- | ----------------------------------------------- |
-| Production, the Store's own | `velkra`         | `velkra-api`         | `velkra-store`, `velkra-access`                 |
-| Staging, a rehearsal Store  | `velkra-staging` | `velkra-api-staging` | `velkra-staging-store`, `velkra-staging-access` |
+|                             | Web app          | API                  | Turso Cloud databases                           | KV namespace           |
+| --------------------------- | ---------------- | -------------------- | ----------------------------------------------- | ---------------------- |
+| Production, the Store's own | `velkra`         | `velkra-api`         | `velkra-store`, `velkra-access`                 | `velkra-oauth`         |
+| Staging, a rehearsal Store  | `velkra-staging` | `velkra-api-staging` | `velkra-staging-store`, `velkra-staging-access` | `velkra-staging-oauth` |
 
-Each Worker is served at `https://<name>.yersonargotev.workers.dev`. Staging holds sample data, such as the 5,000 Products of `bun run db:seed-catalog`, for measuring the targets and trying the printer on real phones; nothing recorded there reaches the Store, and nothing recorded on the Store can be deleted, so rehearse on staging.
+Each Worker is served at `https://<name>.yersonargotev.workers.dev`, and each API's MCP server at its `/mcp`, so an agent connected to staging can never reach the Store. Staging holds sample data, such as the 5,000 Products of `bun run db:seed-catalog`, for measuring the targets and trying the printer on real phones; nothing recorded there reaches the Store, and nothing recorded on the Store can be deleted, so rehearse on staging.
 
 ```sh
 bun run deploy           # the API, then the web app built against it
 bun run deploy:staging   # the same, with --mode staging
 ```
 
-The web app is static assets ([apps/web/cloudflare.config.ts](./apps/web/cloudflare.config.ts)); [apps/web/public/_headers](./apps/web/public/_headers) sends the cross-origin isolation headers. The API is [src/worker.ts](./apps/server/src/worker.ts), which reaches its access database and the Store's database over HTTP; development and the end-to-end tests run the same routes on Bun ([src/index.ts](./apps/server/src/index.ts)). Its settings are Worker secrets, declared in [apps/server/cloudflare.config.ts](./apps/server/cloudflare.config.ts): `CORS_ORIGIN` (the web app's origin), `ACCESS_DATABASE_URL` and `ACCESS_DATABASE_AUTH_TOKEN` (`turso db tokens create <access-db>`), `SYNC_URL` (the Store database's `https://` URL), and `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN` (`turso auth api-tokens mint velkra-api`). A new Worker takes them from a file on its first deploy, kept outside the repository and deleted afterwards; later, change one at a time:
+The web app is static assets ([apps/web/cloudflare.config.ts](./apps/web/cloudflare.config.ts)); [apps/web/public/_headers](./apps/web/public/_headers) sends the cross-origin isolation headers. The API is [src/worker.ts](./apps/server/src/worker.ts), which reaches its access database and the Store's database over HTTP; development and the end-to-end tests run the same routes on Bun ([src/index.ts](./apps/server/src/index.ts)). Its settings are Worker secrets, declared in [apps/server/cloudflare.config.ts](./apps/server/cloudflare.config.ts): `CORS_ORIGIN` (the web app's origin), `ACCESS_DATABASE_URL` and `ACCESS_DATABASE_AUTH_TOKEN` (`turso db tokens create <access-db>`), `SYNC_URL` (the Store database's `https://` URL), and `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN` (`turso auth api-tokens mint velkra-api`). Each API keeps agents' OAuth state in its own KV namespace, bound as `OAUTH_KV` by id in the same file; a new Store's namespace is created once with `npx cf kv namespaces create --title <name>`, and its id goes there. A new Worker takes its secrets from a file on its first deploy, kept outside the repository and deleted afterwards; later, change one at a time:
 
 ```sh
 cf deploy --secrets-file <secrets.json>   # first deploy, from apps/server (add --mode staging for staging)
@@ -197,7 +203,7 @@ To restore, into a separate database, never over the Store's:
 
 A backup keeps a Customer's personal data as it was that day: one made before the Customer was anonymized holds it until the backup expires ([ADR 0004](./docs/adr/0004-anonymization-redacts-personal-data-in-place.md)).
 
-The access database (Devices and code hashes) is not backed up: it holds no Business Event, and losing it only means enrolling every phone again.
+The access database (Devices, Agent Connections, and code hashes) is not backed up: it holds no Business Event, and losing it only means enrolling every phone and connecting every agent again.
 
 ## Formatting and linting
 
