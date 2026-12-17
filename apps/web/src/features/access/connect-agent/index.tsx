@@ -9,7 +9,9 @@ import {
   approveAgentConnection,
   type ApproveAgentError,
   type ApprovedAgentConnection,
+  findAgentLogin,
   thisDeviceId,
+  type WaitingAgentLogin,
 } from "../../../adapters/enrollment";
 import { currentActor } from "../../../adapters/session";
 import { PinKeys } from "../unlock-session";
@@ -35,7 +37,9 @@ const alertClass =
  */
 export function ConnectAgent({ onBack }: { onBack: () => void }) {
   const [code, setCode] = useState("");
-  const [step, setStep] = useState<"code" | "pin">("code");
+  /** The login the code belongs to, once found: the PIN confirms it. */
+  const [login, setLogin] = useState<WaitingAgentLogin | null>(null);
+  const [finding, setFinding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState<ApprovedAgentConnection | null>(
     null,
@@ -51,10 +55,23 @@ export function ConnectAgent({ onBack }: { onBack: () => void }) {
     const result = await approveAgentConnection(code, actor.userId);
     if (result.ok) setConnected(result.connection);
     else {
-      setStep("code");
+      setLogin(null);
       setError(MESSAGES[result.error.kind]);
     }
     return null;
+  }
+
+  async function find() {
+    if (!code.trim()) {
+      setError("Primero escribe el código que muestra el agente.");
+      return;
+    }
+    setError(null);
+    setFinding(true);
+    const result = await findAgentLogin(code);
+    setFinding(false);
+    if (result.ok) setLogin(result.login);
+    else setError(MESSAGES[result.error.kind]);
   }
 
   return (
@@ -79,23 +96,19 @@ export function ConnectAgent({ onBack }: { onBack: () => void }) {
           <>
             <output className="rounded-xl bg-ink px-3.5 py-[11px] text-[13px] font-medium text-white">
               {connected.clientName} quedó conectado. Actúa como tú hasta el{" "}
-              {formatBogotaDateTime(connected.endsAt)}.
+              {/* Its "a. m." or "p. m." ends the sentence. */}
+              {formatBogotaDateTime(connected.endsAt)}
             </output>
             <p className="mt-3 text-[13px] leading-[1.45] text-quiet">
               Vuelve al computador: la página del agente continúa sola.
             </p>
           </>
-        ) : step === "code" ? (
+        ) : login === null ? (
           <form
             className="flex flex-1 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!code.trim()) {
-                setError("Primero escribe el código que muestra el agente.");
-                return;
-              }
-              setError(null);
-              setStep("pin");
+              void find();
             }}
           >
             <p className="text-[13px] leading-[1.45] text-quiet">
@@ -128,7 +141,8 @@ export function ConnectAgent({ onBack }: { onBack: () => void }) {
             <div className="mt-auto pt-5">
               <button
                 type="submit"
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand px-[18px] text-[15px] font-semibold text-white"
+                disabled={finding}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand px-[18px] text-[15px] font-semibold text-white disabled:opacity-45"
               >
                 Continuar
               </button>
@@ -136,15 +150,24 @@ export function ConnectAgent({ onBack }: { onBack: () => void }) {
           </form>
         ) : (
           <>
-            <p className="text-[13px] leading-[1.45] text-quiet">
-              El agente podrá ver y registrar en la tienda como tú durante 12
-              horas. Confírmalo con tu PIN.
+            <section
+              aria-label="Agente por conectar"
+              className="rounded-[14px] bg-surface px-4 py-3.5 shadow-[0_0_0_1px_var(--color-line)]"
+            >
+              <strong className="block text-[15px]">{login.clientName}</strong>
+              <span className="block text-xs text-quiet">
+                Vuelve a {login.returnsTo}
+              </span>
+            </section>
+            <p className="mt-3 text-[13px] leading-[1.45] text-quiet">
+              Podrá ver y registrar en la tienda como tú durante 12 horas.
+              Confírmalo con tu PIN solo si tú iniciaste este agente.
             </p>
             <PinKeys prompt="Tu PIN" onPin={confirm} />
             <button
               type="button"
               className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl px-[18px] text-[15px] font-semibold text-brand"
-              onClick={() => setStep("code")}
+              onClick={() => setLogin(null)}
             >
               Cambiar el código
             </button>

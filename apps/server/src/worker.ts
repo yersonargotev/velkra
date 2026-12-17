@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { openAccess } from "./access";
 import type { OAuthKv } from "./agents/memory-kv";
-import { createServer } from "./app";
+import { createServer, type RequestContext } from "./app";
 import { storeEvents } from "./store/store-events";
 import { platformTokens } from "./sync/turso-tokens";
 
@@ -63,11 +63,7 @@ async function start(env: unknown, origin: string) {
 let server: ReturnType<typeof start> | undefined;
 
 export default {
-  async fetch(
-    request: Request,
-    env: unknown,
-    context: Parameters<Awaited<ReturnType<typeof start>>["fetch"]>[1],
-  ) {
+  async fetch(request: Request, env: unknown, context: RequestContext) {
     server ??= start(env, new URL(request.url).origin).catch(
       (error: unknown) => {
         server = undefined;

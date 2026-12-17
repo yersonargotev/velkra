@@ -6,12 +6,14 @@ import { z } from "zod";
 
 import type { Clock } from "@velkra/core/events";
 
-import { codeFrom, hash, normalizeCode } from "../devices/codes";
+import { codeFrom, hash, normalizeCode } from "../codes";
 
 /** The authorization page's code waits a few minutes for the Administrator to type it. */
 const APPROVAL_MINUTES = 5;
 /** An Agent Connection acts for the Administrator until this long after she approves it. */
 const CONNECTION_HOURS = 12;
+/** Logins are forgotten this long after their code expired, approved or not. */
+const APPROVAL_KEPT_HOURS = 24;
 
 /** An AI agent's link to the Store, through which it acts as the Administrator who approved it. */
 export type AgentConnection = {
@@ -146,7 +148,13 @@ export function createAgentConnections(db: Client, clock: Clock) {
      */
     async start(clientName: string, request: AuthRequest) {
       const secret = randomBytes(32).toString("base64url");
-      const expiresAt = clock.now().getTime() + APPROVAL_MINUTES * 60_000;
+      const now = clock.now().getTime();
+      const expiresAt = now + APPROVAL_MINUTES * 60_000;
+      // Anyone may open the authorization page, so old logins do not pile up.
+      await db.execute({
+        sql: "delete from agent_approvals where expires_at < ?",
+        args: [now - APPROVAL_KEPT_HOURS * 60 * 60_000],
+      });
       await db.execute({
         sql: `insert into agent_approvals (secret_hash, code_hash, client_name, request, expires_at)
               values (?, ?, ?, ?, ?)`,
@@ -159,6 +167,30 @@ export function createAgentConnections(db: Client, clock: Clock) {
         ],
       });
       return { secret };
+    },
+
+    /**
+     * The login an unexpired, unused code belongs to, as her Device shows it
+     * before she confirms: the agent's name and the host it returns to, so
+     * she approves only the login she started.
+     */
+    async waitingFor(
+      code: string,
+    ): Promise<{ clientName: string; returnsTo: string } | null> {
+      const { rows } = await db.execute({
+        sql: `select client_name, request from agent_approvals
+              where code_hash = ? and connection_id is null and expires_at > ?`,
+        args: [hash(normalizeCode(code)), clock.now().getTime()],
+      });
+      const found = z
+        .object({ client_name: z.string(), request: z.string() })
+        .safeParse(rows[0]);
+      if (!found.success) return null;
+      const { redirectUri } = authRequest.parse(JSON.parse(found.data.request));
+      return {
+        clientName: found.data.client_name,
+        returnsTo: new URL(redirectUri).hostname,
+      };
     },
 
     /**

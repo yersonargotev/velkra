@@ -58,12 +58,10 @@ export function mcpHandler(
   return {
     async fetch(request: Request, _env: unknown, context: { props?: unknown }) {
       const props = tokenProps.safeParse(context.props);
-      const active = props.success
-        ? await agents.active(props.data.agentConnectionId)
-        : ({
-            ok: false,
-            error: { kind: "AgentConnectionNotFound" },
-          } as const);
+      // A token without an Agent Connection names none that exists.
+      const active = await agents.active(
+        props.success ? props.data.agentConnectionId : "",
+      );
       if (!active.ok)
         return Response.json({ error: active.error.kind }, { status: 403 });
       const server = agentServer(store);

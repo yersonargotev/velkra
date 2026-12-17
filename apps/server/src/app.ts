@@ -32,7 +32,7 @@ export type AppDependencies = {
 };
 
 /** What a Worker hands each request; the provider sets the token's props on it. */
-type RequestContext = {
+export type RequestContext = {
   waitUntil(promise: Promise<unknown>): void;
   passThroughOnException(): void;
   props: unknown;

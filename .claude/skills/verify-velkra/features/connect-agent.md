@@ -1,14 +1,15 @@
 # Connect an agent
 
-An AI agent such as Claude Code connects to the Store's MCP server (`$VELKRA_API_URL/mcp`) by logging in with OAuth 2.1. Its authorization page shows a single-use code, valid for 5 minutes. The Administrator types it under `Teléfonos` → `Conectar agente` on her own phone and confirms with her PIN, checked on the phone. The API checks she is an Administrator in the Store's events and creates an Agent Connection that acts as her for 12 hours; the page then completes the login, and the agent reads the Review List.
+An AI agent such as Claude Code connects to the Store's MCP server (`$VELKRA_API_URL/mcp`) by logging in with OAuth 2.1. Its authorization page shows a single-use code, valid for 5 minutes. The Administrator types it under `Teléfonos` → `Conectar agente` on her own phone, which names the agent and the host it returns to, and confirms with her PIN, checked on the phone. The API checks she is an Administrator in the Store's events and creates an Agent Connection that acts as her for 12 hours; the page then completes the login, and the agent reads the Review List.
 
 ## Sub-features
 
 - `agent-open` `Teléfonos` shows the section `Agentes` with the button `Conectar agente`, which opens the screen `Conectar agente`. Sellers never see `Teléfonos`, and `$VELKRA_APP_URL/conectar-agente` sends them Home.
-- `agent-approve` the agent's code (typed as shown, or in lower case without the dash) and her PIN show the status `<client> quedó conectado. Actúa como tú hasta el <Bogota date and time>.`, 12 hours on; the authorization page then sends the agent to its callback with an authorization code.
-- `agent-wrong-code` a code no page shows, or one already used or expired, returns to the code with the alert `Ese código no existe, ya se usó o venció. Inicia sesión de nuevo en el agente para obtener otro.`
+- `agent-confirm` a valid code shows the region `Agente por conectar` with the agent's name and `Vuelve a <host of its callback>` before asking for `Tu PIN`.
+- `agent-approve` the agent's code (typed as shown, or in lower case without the dash) and her PIN show the status `<client> quedó conectado. Actúa como tú hasta el <Bogota date and time>` (its `a. m.` or `p. m.` ends the sentence), 12 hours on; the authorization page then sends the agent to its callback with an authorization code.
+- `agent-wrong-code` a code no page shows, or one already used or expired, stays on the code, before any PIN, with the alert `Ese código no existe, ya se usó o venció. Inicia sesión de nuevo en el agente para obtener otro.`
 - `agent-wrong-pin` a wrong PIN shows `PIN incorrecto. Intenta de nuevo.` and connects nothing.
-- `agent-offline` offline, the PIN accepted, the alert reads `Sin conexión. Conectar un agente necesita internet.`
+- `agent-offline` offline, `Continuar`, or her PIN once the agent is named, leaves her on the code with the alert `Sin conexión. Conectar un agente necesita internet.`
 - `agent-page-ended` the authorization page, 5 minutes after it opened or once its login completed, reads `Este código ya no sirve` and `Vuelve a iniciar sesión desde el agente para obtener un código nuevo.`
 - `agent-read` with the token its login exchanged, the agent calls the MCP tool `oversight_review_list` and receives the Review List's items.
 
@@ -36,9 +37,10 @@ Preconditions:
   ```
   `playwright-cli -s=$VELKRA_SESSION-agent open <that URL>`: the page shows the heading `Conectar Claude Code a Velkra`, the code in `Código del agente`, and `Vence a las <Bogota time>`. Its address is now `$VELKRA_API_URL/authorize/<secret>`.
 - **Open.** On the phone, click `getByRole('link', { name: 'Teléfonos' })`, then `getByRole('button', { name: 'Conectar agente' })`: the heading `Conectar agente` and the subtitle `Actúa como tú por 12 horas`.
-- **Wrong code.** Fill `getByLabel('Código del agente')` with `ABCD-EFGH`, click `Continuar`, and tap `4821`: the alert above reads the wrong-code message.
-- **Wrong PIN.** Fill the page's code, click `Continuar`, and tap `1111`: `PIN incorrecto. Intenta de nuevo.` Then tap `4821`: the status reads `Claude Code quedó conectado. Actúa como tú hasta el <Bogota date and time>.`, 12 hours from now. Click `Listo`: back on `Teléfonos`.
-- **Page completes.** Within 3 seconds the agent session's address becomes `http://localhost:8976/callback?code=…&state=s&iss=…` (nothing listens there, so the browser shows an error page: the address is the proof). Read it with `playwright-cli -s=$VELKRA_SESSION-agent eval "() => location.href"` and keep its `code`.
+- **Wrong code.** Fill `getByLabel('Código del agente')` with `ABCD-EFGH` and click `Continuar`: the alert above reads the wrong-code message, and no PIN is asked.
+- **Confirm.** Fill the page's code and click `Continuar`: the region `Agente por conectar` reads `Claude Code` and `Vuelve a localhost`, above `Tu PIN`.
+- **Wrong PIN.** Tap `1111`: `PIN incorrecto. Intenta de nuevo.` Then tap `4821`: the status reads `Claude Code quedó conectado. Actúa como tú hasta el <Bogota date and time>`, 12 hours from now. Click `Listo`: back on `Teléfonos`.
+- **Page completes.** Within 3 seconds the agent session leaves for `http://localhost:8976/callback?code=…&state=s&iss=…`. Nothing listens there, so the browser shows an error page and `location.href` reads `chrome-error://chromewebdata/`: `playwright-cli -s=$VELKRA_SESSION-agent requests` lists the callback request, the proof, with its `code` URL-encoded.
 - **Agent reads.** Exchange the code and call the tool:
   ```sh
   TOKEN=$(curl -fsS $VELKRA_API_URL/oauth/token -d grant_type=authorization_code -d code=<code> \
@@ -49,13 +51,12 @@ Preconditions:
   ```
   It prints `{ "items": [...] }`, the same records as the phone's `Revisión`.
 - **Page ended.** `playwright-cli -s=$VELKRA_SESSION-agent goto $VELKRA_API_URL/authorize/<secret>` again: `Este código ya no sirve`. Typing that code on the phone again shows the wrong-code alert.
-- **Offline.** Start another login, go offline on the phone as in [Offline app](./offline-app.md), type its code and `4821`: the offline alert.
+- **Offline.** Start another login, go offline on the phone as in [Offline app](./offline-app.md), type its code and click `Continuar`: the offline alert. Back online, `Continuar` names the agent; offline again, tap `4821`: the offline alert, on the code step.
 - **Seller.** Create a Seller under `Usuarios`, `Cambiar usuario` to them: Home has no `Teléfonos` tile, and `goto $VELKRA_APP_URL/conectar-agente` lands on Home.
 - **Proof.** Snapshot and screenshot the authorization page, the phone before and after confirming, each alert, the callback address, the ended page, and save the tool's output under the run's evidence folder.
 
 ## Gotchas
 
 - The page refreshes itself every 3 seconds while it waits, so a snapshot may catch it mid-load: snapshot again.
-- On Bun the API keeps OAuth state (clients, grants, tokens) in memory: restarting it forgets every login, while Agent Connections stay in the access database.
-- The API logs that Client ID Metadata Documents are disabled on Bun: only the Worker has the flag they need. Dynamic registration, as above, works everywhere.
-- `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals.
+- Restarting the API on Bun forgets every login (see README's Agents section): register and log in again.
+- `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals.

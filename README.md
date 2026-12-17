@@ -45,7 +45,7 @@ bun run --cwd apps/server bootstrap-code A   # A is the Device's receipt prefix
 
 A Device in a Store with no Users asks for the Store's first Administrator, who creates herself with a personal 4-digit PIN and then creates the other Users under **Usuarios**. Users and their PIN hashes (PBKDF2-SHA256, salted) are Business Events, so they sync to every Device, and a User unlocks offline against the hashes the Device last synced. Sessions belong to the tab, survive a reload, and lock after 10 idle minutes or with **Cambiar usuario**.
 
-An Administrator's session then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
+An Administrator's session then issues single-use enrollment codes, valid for 10 minutes, under **Vincular teléfono**, assigning each new Device its own receipt prefix. The API keeps Devices, Agent Connections, and code hashes in its own access database (`ACCESS_DATABASE_URL`, a local `access.db` by default). That database never syncs to Devices.
 
 An Administrator removes a departed User under **Usuarios** and revokes a lost Device under **Teléfonos**; both take effect on each Device at its next sync, and nothing recorded before is deleted. A removal is a Business Event: once a Device syncs it, the User drops off its list and an open session of theirs locks. A revocation lives in the access database: the API refuses the Device new tokens and every other request (`DeviceRevoked`), and codes it issued stop enrolling. Once the API confirms it, the Administrator's Device also records it as a Business Event, so every Device learns of it at its next sync. What a removed User or a revoked Device records from the removal or revocation on, before its Device learns of it, is kept and flagged in the Administrator's Review List (**Revisión**), beside Expenses above her Expense threshold and Expenses a Seller voided. A Device asks for a token on every sync, so its next sync is when it learns; it then pushes what it recorded while its last token lasts and shows **Este teléfono fue desvinculado** for good. The API reuses each Turso token it mints until five minutes before it expires, so asking every sync mints no extra tokens.
 
@@ -203,7 +203,7 @@ To restore, into a separate database, never over the Store's:
 
 A backup keeps a Customer's personal data as it was that day: one made before the Customer was anonymized holds it until the backup expires ([ADR 0004](./docs/adr/0004-anonymization-redacts-personal-data-in-place.md)).
 
-The access database (Devices and code hashes) is not backed up: it holds no Business Event, and losing it only means enrolling every phone again.
+The access database (Devices, Agent Connections, and code hashes) is not backed up: it holds no Business Event, and losing it only means enrolling every phone and connecting every agent again.
 
 ## Formatting and linting
 

@@ -1,8 +1,8 @@
 /** The API on Bun, for development and the end-to-end tests; production runs worker.ts. */
 import { memoryKv } from "./agents/memory-kv";
 import { createServer } from "./app";
-import { openAccessDatabase } from "./devices/open-registry";
 import { ENV } from "./env.server";
+import { openAccessDatabase } from "./open-access";
 import { storeEvents } from "./store/store-events";
 import { platformTokens, unauthenticatedTokens } from "./sync/turso-tokens";
 
@@ -29,10 +29,10 @@ function tokenIssuer() {
 const tokens = tokenIssuer();
 const syncUrl = ENV.SYNC_URL || null;
 
-// Bun serves the default export on PORT, 3000 unless set.
-const origin = `http://localhost:${Bun.env["PORT"] ?? 3000}`;
+// Bun serves the default export on PORT.
+const origin = `http://localhost:${ENV.PORT}`;
 
-export default createServer({
+const server = createServer({
   corsOrigin: ENV.CORS_ORIGIN,
   ...(await openAccessDatabase(clock)),
   tokens,
@@ -42,3 +42,9 @@ export default createServer({
   oauthKv: memoryKv(),
   origin,
 });
+
+export default {
+  port: ENV.PORT,
+  // Bun passes its server as the second argument: each request gets a context of its own.
+  fetch: (request: Request) => server.fetch(request),
+};

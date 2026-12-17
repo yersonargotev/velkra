@@ -204,6 +204,38 @@ describe("an agent connects by the Administrator approving its code on her phone
     );
   });
 
+  test("her Device shows which agent a code connects, and where it returns, before she confirms", async () => {
+    const { api, a } = await store();
+    const login = await startLogin(api);
+
+    const waiting = await api.get(
+      `/agent-approvals/${login.code}`,
+      a.deviceSecret,
+    );
+    const wrong = await api.get(
+      `/agent-approvals/${login.code === "ABCD-EFGH" ? "HGFE-DCBA" : "ABCD-EFGH"}`,
+      a.deviceSecret,
+    );
+    api.clock.advanceMinutes(5);
+    const expired = await api.get(
+      `/agent-approvals/${login.code}`,
+      a.deviceSecret,
+    );
+
+    expect(waiting).toEqual({
+      status: 200,
+      body: { clientName: "Claude Code", returnsTo: "localhost" },
+    });
+    expect(wrong).toEqual({
+      status: 400,
+      body: { error: "CodeNotApprovable" },
+    });
+    expect(expired).toEqual({
+      status: 400,
+      body: { error: "CodeNotApprovable" },
+    });
+  });
+
   test("the code is accepted as people type it: lower case, without the dash", async () => {
     const { api, a, marta } = await store();
     const login = await startLogin(api);

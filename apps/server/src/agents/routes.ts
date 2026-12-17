@@ -72,6 +72,11 @@ export function agentRoutes(
       c.header("referrer-policy", "no-referrer");
       return c.redirect(redirectTo);
     })
+    .get("/agent-approvals/:code", requireDevice(devices), async (c) => {
+      const waiting = await agents.waitingFor(c.req.param("code"));
+      if (!waiting) return c.json({ error: "CodeNotApprovable" }, 400);
+      return c.json(waiting);
+    })
     .post("/agent-connections", requireDevice(devices), async (c) => {
       const body = z
         .object({ code: z.string(), userId: z.string() })

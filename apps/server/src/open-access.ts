@@ -2,8 +2,8 @@ import { createClient } from "@libsql/client";
 
 import type { Clock } from "@velkra/core/events";
 
-import { openAccess } from "../access";
-import { ENV } from "../env.server";
+import { openAccess } from "./access";
+import { ENV } from "./env.server";
 
 /** The registries on the configured access database, ready to use. */
 export async function openAccessDatabase(clock: Clock) {

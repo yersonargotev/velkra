@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { apiUrl } from "./ports";
 import {
@@ -56,13 +56,6 @@ async function startLogin() {
   return { clientId, verifier, page: page.url, code };
 }
 
-/** Types an agent's code under Conectar agente and confirms it with the Administrator's PIN. */
-async function approve(page: Page, code: string) {
-  await page.getByLabel("Código del agente").fill(code);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await typePin(page, ADMINISTRATOR.pin);
-}
-
 test("the Administrator approves an agent's code on her phone, and the agent's login completes", async ({
   page,
 }) => {
@@ -75,14 +68,24 @@ test("the Administrator approves an agent's code on her phone, and the agent's l
     page.getByRole("heading", { name: "Conectar agente" }),
   ).toBeVisible();
 
-  // A code no agent showed is refused before anything is connected.
-  await approve(page, login.code === "ABCD-EFGH" ? "HGFE-DCBA" : "ABCD-EFGH");
+  // A code no agent showed is refused before her PIN is asked.
+  await page
+    .getByLabel("Código del agente")
+    .fill(login.code === "ABCD-EFGH" ? "HGFE-DCBA" : "ABCD-EFGH");
+  await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByRole("alert")).toHaveText(
     "Ese código no existe, ya se usó o venció. Inicia sesión de nuevo en el agente para obtener otro.",
   );
 
-  await page.getByLabel("Código del agente").fill("");
-  await approve(page, login.code.replace("-", "").toLowerCase());
+  // Her phone names the agent before she confirms.
+  await page
+    .getByLabel("Código del agente")
+    .fill(login.code.replace("-", "").toLowerCase());
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(
+    page.getByRole("region", { name: "Agente por conectar" }),
+  ).toHaveText(/Claude Code\s*Vuelve a localhost/);
+  await typePin(page, ADMINISTRATOR.pin);
   await expect(page.getByRole("status")).toContainText(
     "Claude Code quedó conectado. Actúa como tú hasta el",
   );
@@ -146,7 +149,7 @@ test("the Administrator approves an agent's code on her phone, and the agent's l
 test("a Seller never reaches Conectar agente", async ({ page }) => {
   await enroll(page);
   const seller = {
-    name: `Vendedor ${Math.random().toString(36).slice(2, 7)}`,
+    name: `Agentless ${Math.random().toString(36).slice(2, 7)}`,
     role: "Vendedor" as const,
     pin: "2468",
   };

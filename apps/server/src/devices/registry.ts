@@ -6,7 +6,7 @@ import { z } from "zod";
 import { parseReceiptPrefix } from "@velkra/core/access";
 import type { Clock } from "@velkra/core/events";
 
-import { hash, newCode, normalizeCode } from "./codes";
+import { hash, newCode, normalizeCode } from "../codes";
 
 /** A bootstrap code waits a day for the developer to hand it over. */
 const BOOTSTRAP_CODE_MINUTES = 24 * 60;

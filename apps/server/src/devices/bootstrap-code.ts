@@ -4,7 +4,7 @@
  *
  *   bun run bootstrap-code [receipt prefix, default A]
  */
-import { openAccessDatabase } from "./open-registry";
+import { openAccessDatabase } from "../open-access";
 
 const prefix = process.argv[2] ?? "A";
 const { devices } = await openAccessDatabase({ now: () => new Date() });
