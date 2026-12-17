@@ -40,6 +40,7 @@ describe("an Administrator's Device lists the Store's Devices", () => {
             revokedAt: null,
           },
         ],
+        agentConnections: [],
       },
     });
   });

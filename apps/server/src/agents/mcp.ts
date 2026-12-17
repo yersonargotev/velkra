@@ -1,14 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { z } from "zod";
 
 import { reviewList } from "@velkra/core/oversight";
 
 import type { StoreEvents } from "../store/store-events";
-import type { AgentConnections } from "./connections";
-
-/** What the OAuth provider decrypts from an agent's access token. */
-const tokenProps = z.object({ agentConnectionId: z.string() });
+import { type AgentConnections, REFUSAL_MESSAGES } from "./connections";
+import { connectionId } from "./tokens";
 
 /** A tool's answer: the JSON as text, which every client reads, and as structured content. */
 function answer(value: Record<string, unknown>) {
@@ -57,13 +54,21 @@ export function mcpHandler(
 ) {
   return {
     async fetch(request: Request, _env: unknown, context: { props?: unknown }) {
-      const props = tokenProps.safeParse(context.props);
-      // A token without an Agent Connection names none that exists.
-      const active = await agents.active(
-        props.success ? props.data.agentConnectionId : "",
-      );
-      if (!active.ok)
-        return Response.json({ error: active.error.kind }, { status: 403 });
+      const active = await agents.active(connectionId(context.props));
+      if (!active.ok) {
+        const message = REFUSAL_MESSAGES[active.error.kind];
+        // An invalid token by OAuth's rules, so the client asks for a new
+        // login rather than retrying; the message says why.
+        return Response.json(
+          { error: active.error.kind, message },
+          {
+            status: 401,
+            headers: {
+              "www-authenticate": `Bearer error="invalid_token", error_description="${message}"`,
+            },
+          },
+        );
+      }
       const server = agentServer(store);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,

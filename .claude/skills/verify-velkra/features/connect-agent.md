@@ -55,6 +55,8 @@ Preconditions:
 - **Seller.** Create a Seller under `Usuarios`, `Cambiar usuario` to them: Home has no `Teléfonos` tile, and `goto $VELKRA_APP_URL/conectar-agente` lands on Home.
 - **Proof.** Snapshot and screenshot the authorization page, the phone before and after confirming, each alert, the callback address, the ended page, and save the tool's output under the run's evidence folder.
 
+Listing and revoking Agent Connections are in [Manage Devices](./manage-devices.md) (`agents-list`, `agents-revoke`), and their records in [Activity History](./activity-history.md).
+
 ## Gotchas
 
 - The page refreshes itself every 3 seconds while it waits, so a snapshot may catch it mid-load: snapshot again.

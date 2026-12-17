@@ -409,6 +409,230 @@ describe("only the Administrator, from an enrolled Device not revoked, approves"
   });
 });
 
+/** The Administrator connects Claude Code: an approved code, exchanged for tokens. */
+async function connected() {
+  const setup = await store();
+  const login = await startLogin(setup.api);
+  const approved = await setup.api.post(
+    "/agent-connections",
+    { code: login.code, userId: setup.marta.id },
+    setup.a.deviceSecret,
+  );
+  const tokens = await finishLogin(setup.api, login);
+  return {
+    ...setup,
+    clientId: login.clientId,
+    agentConnectionId: String(approved.body.agentConnectionId),
+    tokens,
+  };
+}
+
+/** The agent's MCP call to read the Review List, with its access token as it holds it. */
+async function readReviewList(api: InProcessApi, accessToken: string) {
+  const response = await api.fetch("/mcp", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "oversight_review_list", arguments: {} },
+    }),
+  });
+  return {
+    status: response.status,
+    challenge: response.headers.get("www-authenticate"),
+    body: (await response.json()) as Record<string, unknown>,
+  };
+}
+
+/** The agent renews its access token with its refresh token, as MCP clients do on their own. */
+async function refresh(
+  api: InProcessApi,
+  clientId: string,
+  refreshToken: string,
+) {
+  const response = await api.fetch("/oauth/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      client_id: clientId,
+    }),
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as Record<string, unknown>,
+  };
+}
+
+describe("Teléfonos lists Agent Connections apart from phones, and revokes them", () => {
+  test("each with its name, approval, end, and no revocation yet", async () => {
+    const { api, a, b, agentConnectionId } = await connected();
+
+    const listed = await api.get("/devices", a.deviceSecret);
+
+    expect(listed.status).toBe(200);
+    expect(
+      listed.body.devices.map(
+        (device: { deviceId: string }) => device.deviceId,
+      ),
+    ).toEqual([a.deviceId, b.deviceId]);
+    expect(listed.body.agentConnections).toEqual([
+      {
+        agentConnectionId,
+        clientName: "Claude Code",
+        approvedAt: "2026-12-15T15:00:00.000Z",
+        endsAt: "2026-12-16T03:00:00.000Z",
+        revokedAt: null,
+      },
+    ]);
+  });
+
+  test("revoked through the Devices' revoke route, its next call is refused", async () => {
+    const { api, a, clientId, agentConnectionId, tokens } = await connected();
+    const before = await readReviewList(api, tokens.access_token);
+    api.clock.advanceMinutes(10);
+
+    const revoked = await api.post(
+      `/devices/${agentConnectionId}/revoke`,
+      {},
+      a.deviceSecret,
+    );
+    const after = await readReviewList(api, tokens.access_token);
+    const renewed = await refresh(api, clientId, tokens.refresh_token);
+    const listed = await api.get("/devices", a.deviceSecret);
+
+    expect(before.status).toBe(200);
+    expect(revoked).toEqual({
+      status: 200,
+      body: {
+        deviceId: agentConnectionId,
+        revokedAt: "2026-12-15T15:10:00.000Z",
+      },
+    });
+    expect(after.status).toBe(401);
+    expect(after.body).toEqual({
+      error: "AgentConnectionRevoked",
+      message: expect.stringMatching(/^connection revoked: /),
+    });
+    expect(after.challenge).toContain('error="invalid_token"');
+    expect(renewed.status).toBe(400);
+    expect(renewed.body).toEqual({
+      error: "invalid_grant",
+      error_description: expect.stringMatching(/^connection revoked: /),
+    });
+    expect(listed.body.agentConnections[0].revokedAt).toBe(
+      "2026-12-15T15:10:00.000Z",
+    );
+  });
+
+  test("revoking it again keeps the first time, and an unknown id is not found", async () => {
+    const { api, a, agentConnectionId } = await connected();
+    await api.post(`/devices/${agentConnectionId}/revoke`, {}, a.deviceSecret);
+    api.clock.advanceMinutes(10);
+
+    const again = await api.post(
+      `/devices/${agentConnectionId}/revoke`,
+      {},
+      a.deviceSecret,
+    );
+    const unknown = await api.post(
+      "/devices/no-such-device/revoke",
+      {},
+      a.deviceSecret,
+    );
+
+    expect(again.body.revokedAt).toBe("2026-12-15T15:00:00.000Z");
+    expect(unknown).toEqual({ status: 404, body: { error: "DeviceNotFound" } });
+  });
+
+  test("only an enrolled Device revokes it", async () => {
+    const { api, agentConnectionId, tokens } = await connected();
+
+    const anonymous = await api.post(
+      `/devices/${agentConnectionId}/revoke`,
+      {},
+    );
+
+    expect(anonymous).toEqual({
+      status: 401,
+      body: { error: "DeviceNotEnrolled" },
+    });
+    expect((await readReviewList(api, tokens.access_token)).status).toBe(200);
+  });
+});
+
+describe("an Agent Connection's tokens last 1 hour, and refresh stops 12 hours after approval", () => {
+  test("a refresh after 1 hour works, and its token reads the Review List", async () => {
+    const { api, clientId, tokens } = await connected();
+    api.clock.advanceMinutes(61);
+
+    const renewed = await refresh(api, clientId, tokens.refresh_token);
+    const read = await readReviewList(api, String(renewed.body.access_token));
+
+    expect(tokens.expires_in).toBe(60 * 60);
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.expires_in).toBe(60 * 60);
+    expect(read.status).toBe(200);
+  });
+
+  test("near its end, a refreshed token lasts only until the connection ends", async () => {
+    const { api, clientId, tokens } = await connected();
+    api.clock.advanceMinutes(11.5 * 60);
+
+    const renewed = await refresh(api, clientId, tokens.refresh_token);
+
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.expires_in).toBe(30 * 60);
+  });
+
+  test("nothing works past 12 hours: no call, no refresh", async () => {
+    const { api, clientId, tokens } = await connected();
+    api.clock.advanceMinutes(12 * 60);
+
+    const read = await readReviewList(api, tokens.access_token);
+    const renewed = await refresh(api, clientId, tokens.refresh_token);
+
+    expect(read.status).toBe(401);
+    expect(read.body).toEqual({
+      error: "AgentConnectionEnded",
+      message: expect.stringMatching(/^connection ended: /),
+    });
+    expect(renewed.status).toBe(400);
+    expect(renewed.body).toEqual({
+      error: "invalid_grant",
+      error_description: expect.stringMatching(/^connection ended: /),
+    });
+  });
+
+  test("a login completed in the connection's last minute gets no refresh token, and its token stops at the end", async () => {
+    const { api, a, marta } = await store();
+    const login = await startLogin(api);
+    await api.post(
+      "/agent-connections",
+      { code: login.code, userId: marta.id },
+      a.deviceSecret,
+    );
+    api.clock.advanceMinutes(12 * 60 - 0.5);
+
+    const tokens = await finishLogin(api, login);
+    const before = await readReviewList(api, tokens.access_token);
+    api.clock.advanceMinutes(0.5);
+    const after = await readReviewList(api, tokens.access_token);
+
+    expect(tokens.expires_in).toBe(60);
+    expect(tokens.refresh_token).toBeUndefined();
+    expect(before.status).toBe(200);
+    expect(after.body.error).toBe("AgentConnectionEnded");
+  });
+});
+
 test("an authorization request from an unregistered client is refused on the page", async () => {
   const { api } = await store();
 

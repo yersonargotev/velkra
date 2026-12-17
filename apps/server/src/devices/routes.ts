@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 
+import type { AgentConnections } from "../agents/connections";
 import type { DeviceRegistry } from "./registry";
 import { requireDevice } from "./require-device";
 
@@ -19,8 +20,15 @@ async function field(request: Request, key: string) {
   return body.success ? (body.data[key] ?? "") : "";
 }
 
-/** Enrollment: issuing one-time codes and redeeming them; listing and revoking Devices. */
-export function deviceRoutes(devices: DeviceRegistry, syncUrl: string | null) {
+/**
+ * Enrollment: issuing one-time codes and redeeming them; listing and revoking
+ * Devices, and beside them the Agent Connections they approved.
+ */
+export function deviceRoutes(
+  devices: DeviceRegistry,
+  agents: AgentConnections,
+  syncUrl: string | null,
+) {
   return new Hono()
     .post("/enrollment-codes", requireDevice(devices), async (c) => {
       const result = await devices.issueEnrollmentCode(
@@ -50,7 +58,10 @@ export function deviceRoutes(devices: DeviceRegistry, syncUrl: string | null) {
       return c.json({ ...result.device, syncUrl }, 201);
     })
     .get("/devices", requireDevice(devices), async (c) => {
-      const listed = await devices.list();
+      const [listed, connections] = await Promise.all([
+        devices.list(),
+        agents.list(),
+      ]);
       return c.json({
         devices: listed.map((device) => ({
           deviceId: device.deviceId,
@@ -58,11 +69,24 @@ export function deviceRoutes(devices: DeviceRegistry, syncUrl: string | null) {
           enrolledAt: device.enrolledAt.toISOString(),
           revokedAt: device.revokedAt?.toISOString() ?? null,
         })),
+        // Apart from phones: no Receipt Prefix, and an end of their own.
+        agentConnections: connections.map((connection) => ({
+          agentConnectionId: connection.id,
+          clientName: connection.clientName,
+          approvedAt: connection.approvedAt.toISOString(),
+          endsAt: connection.endsAt.toISOString(),
+          revokedAt: connection.revokedAt?.toISOString() ?? null,
+        })),
       });
     })
     .post("/devices/:deviceId/revoke", requireDevice(devices), async (c) => {
       const deviceId = c.req.param("deviceId");
-      const result = await devices.revoke(deviceId, c.var.deviceId);
+      let result = await devices.revoke(deviceId, c.var.deviceId);
+      // Agent Connections are revoked through the same route, by their id.
+      if (!result.ok && result.error.kind === "DeviceNotFound") {
+        const revoked = await agents.revoke(deviceId);
+        if (revoked.ok) result = revoked;
+      }
       if (!result.ok)
         return c.json(
           { error: result.error.kind },

@@ -11,7 +11,7 @@ import { codeFrom, hash, normalizeCode } from "../codes";
 /** The authorization page's code waits a few minutes for the Administrator to type it. */
 const APPROVAL_MINUTES = 5;
 /** An Agent Connection acts for the Administrator until this long after she approves it. */
-const CONNECTION_HOURS = 12;
+export const CONNECTION_HOURS = 12;
 /** Logins are forgotten this long after their code expired, approved or not. */
 const APPROVAL_KEPT_HOURS = 24;
 
@@ -44,17 +44,34 @@ export type ApproveResult =
   | { ok: true; connection: AgentConnection }
   | { ok: false; error: { kind: "CodeNotApprovable" } };
 
+/** Why a token's Agent Connection may no longer act. */
+export type ConnectionRefusal =
+  "AgentConnectionNotFound" | "AgentConnectionRevoked" | "AgentConnectionEnded";
+
 export type ActiveConnectionResult =
-  | { ok: true; connection: AgentConnection }
   | {
-      ok: false;
-      error: {
-        kind:
-          | "AgentConnectionNotFound"
-          | "AgentConnectionRevoked"
-          | "AgentConnectionEnded";
-      };
-    };
+      ok: true;
+      connection: AgentConnection;
+      /** Whole seconds until it ends, so no token outlives it. */
+      secondsLeft: number;
+    }
+  | { ok: false; error: { kind: ConnectionRefusal } };
+
+/**
+ * What an agent reads when its connection is refused: the reason first, so
+ * it tells the person to log in again instead of retrying.
+ */
+export const REFUSAL_MESSAGES: Record<ConnectionRefusal, string> = {
+  AgentConnectionNotFound:
+    "connection not found: log in again and have the Administrator approve the new code on her phone",
+  AgentConnectionRevoked:
+    "connection revoked: the Administrator revoked this Agent Connection; log in again and have her approve the new code on her phone",
+  AgentConnectionEnded: `connection ended: an Agent Connection lasts ${CONNECTION_HOURS} hours after its approval; log in again and have the Administrator approve the new code on her phone`,
+};
+
+export type RevokeConnectionResult =
+  | { ok: true; revokedAt: Date }
+  | { ok: false; error: { kind: "AgentConnectionNotFound" } };
 
 /** An authorization request as the OAuth provider parsed it, and start() kept it. */
 const authRequest = z.looseObject({
@@ -286,9 +303,39 @@ export function createAgentConnections(db: Client, clock: Clock) {
         return { ok: false, error: { kind: "AgentConnectionNotFound" } };
       if (found.revokedAt)
         return { ok: false, error: { kind: "AgentConnectionRevoked" } };
-      if (found.endsAt.getTime() <= clock.now().getTime())
+      const left = found.endsAt.getTime() - clock.now().getTime();
+      if (left <= 0)
         return { ok: false, error: { kind: "AgentConnectionEnded" } };
-      return { ok: true, connection: found };
+      return {
+        ok: true,
+        connection: found,
+        secondsLeft: Math.floor(left / 1000),
+      };
+    },
+
+    /** Every Agent Connection ever approved, ended and revoked ones included, newest first. */
+    async list(): Promise<AgentConnection[]> {
+      const { rows } = await db.execute(
+        `select id, client_name, user_id, approved_at, ends_at, revoked_at
+         from agent_connections order by approved_at desc, id`,
+      );
+      return rows.map(toConnection);
+    },
+
+    /**
+     * Revokes an Agent Connection: its next call is refused. Revoking it
+     * again keeps the first time.
+     */
+    async revoke(id: string): Promise<RevokeConnectionResult> {
+      const { rows } = await db.execute({
+        sql: `update agent_connections set revoked_at = coalesce(revoked_at, ?)
+              where id = ? returning revoked_at`,
+        args: [clock.now().getTime(), id],
+      });
+      const revokedAt = rows[0]?.["revoked_at"];
+      if (revokedAt == null)
+        return { ok: false, error: { kind: "AgentConnectionNotFound" } };
+      return { ok: true, revokedAt: new Date(Number(revokedAt)) };
     },
   };
 }

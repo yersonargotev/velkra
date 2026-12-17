@@ -13,6 +13,7 @@ import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
 import { devicePorts } from "../../../adapters/device-ports";
 import {
+  type AgentConnection,
   type DeviceRequestError,
   listDevices,
   revokeDevice,
@@ -47,7 +48,8 @@ const alertClass =
  * The Administrator's view of the Store's Devices, online: she designates the
  * Register Device, the one that confirms Daily Closes, and revokes a lost
  * one, which loses access at its next sync. What it sent before is kept. She
- * also connects AI agents from here.
+ * also connects AI agents from here, sees each Agent Connection that may act
+ * as her, and revokes one, which is refused from its next call.
  */
 export function ManageDevices({
   onBack,
@@ -90,6 +92,14 @@ export function ManageDevices({
     else setDesignateError(DESIGNATE_MESSAGES[result.error.kind]);
   }
   const listed = devices.data?.ok ? devices.data.devices : [];
+  // Only those that may still act as her, as of the listing: ended and
+  // revoked ones cannot.
+  const agents = devices.data?.ok
+    ? devices.data.agentConnections.filter(
+        (agent) =>
+          !agent.revokedAt && agent.endsAt.getTime() > devices.dataUpdatedAt,
+      )
+    : [];
   const failure =
     devices.data && !devices.data.ok ? MESSAGES[devices.data.error.kind] : null;
 
@@ -195,8 +205,11 @@ export function ManageDevices({
                   </button>
                 )}
                 {revoking === device.deviceId ? (
-                  <RevokeDevice
-                    device={device}
+                  <ConfirmRevoke
+                    id={device.deviceId}
+                    label={`Desvincular teléfono ${device.receiptPrefix}`}
+                    warning={`El teléfono ${device.receiptPrefix} deja de funcionar en su próxima sincronización y no se puede volver a vincular. Lo que ya registró se conserva.`}
+                    confirm="Sí, desvincular"
                     onDone={async (revoked) => {
                       if (revoked) {
                         await devices.refetch();
@@ -224,6 +237,38 @@ export function ManageDevices({
             Un agente como Claude Code trabaja en la tienda como tú durante 12
             horas, después de que apruebes su código con tu PIN.
           </p>
+          {devices.data?.ok ? (
+            <ul
+              aria-label="Agentes conectados"
+              className="mt-2 flex flex-col gap-1.5"
+            >
+              {agents.length === 0 ? (
+                <li className="px-3 py-3 text-center text-[13px] text-quiet">
+                  Ningún agente conectado.
+                </li>
+              ) : null}
+              {agents.map((agent) => (
+                <AgentRow
+                  key={agent.agentConnectionId}
+                  agent={agent}
+                  confirming={revoking === agent.agentConnectionId}
+                  onRevoke={() => {
+                    setRevoking(agent.agentConnectionId);
+                    setNotice(null);
+                  }}
+                  onDone={async (revoked) => {
+                    if (revoked) {
+                      await devices.refetch();
+                      setNotice(
+                        `${agent.clientName} revocado: ya no actúa como tú.`,
+                      );
+                    }
+                    setRevoking(null);
+                  }}
+                />
+              ))}
+            </ul>
+          ) : null}
           <button
             type="button"
             className="mt-2 min-h-11 w-full rounded-xl bg-sunk text-[14px] font-semibold"
@@ -272,12 +317,69 @@ function describe(device: StoreDevice) {
     : enrolled;
 }
 
-/** Asks before revoking a Device: it cannot be undone. */
-function RevokeDevice({
-  device,
+/**
+ * An Agent Connection that may still act as her: its name, when she approved
+ * it, when it ends, and Revocar.
+ */
+function AgentRow({
+  agent,
+  confirming,
+  onRevoke,
   onDone,
 }: {
-  device: StoreDevice;
+  agent: AgentConnection;
+  confirming: boolean;
+  onRevoke: () => void;
+  onDone: (revoked: boolean) => Promise<void>;
+}) {
+  return (
+    <li className="rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <strong className="block truncate text-sm">{agent.clientName}</strong>
+          <span className="block text-xs text-quiet">
+            Aprobado · {formatBogotaDateTime(agent.approvedAt)}
+          </span>
+          <span className="block text-xs text-quiet">
+            Termina · {formatBogotaDateTime(agent.endsAt)}
+          </span>
+        </span>
+        {confirming ? null : (
+          <button
+            type="button"
+            aria-label={`Revocar ${agent.clientName}`}
+            className="min-h-9 rounded-full bg-bad-soft px-[13px] text-[13px] font-semibold text-bad"
+            onClick={onRevoke}
+          >
+            Revocar
+          </button>
+        )}
+      </div>
+      {confirming ? (
+        <ConfirmRevoke
+          id={agent.agentConnectionId}
+          label={`Revocar ${agent.clientName}`}
+          warning={`${agent.clientName} deja de actuar como tú en su próxima llamada. Para volver a usarlo, apruebas un código nuevo. Lo que ya registró se conserva.`}
+          confirm="Sí, revocar"
+          onDone={onDone}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/** Asks before revoking a Device or an Agent Connection: it cannot be undone. */
+function ConfirmRevoke({
+  id,
+  label,
+  warning,
+  confirm,
+  onDone,
+}: {
+  id: string;
+  label: string;
+  warning: string;
+  confirm: string;
   onDone: (revoked: boolean) => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -286,8 +388,8 @@ function RevokeDevice({
   async function revoke() {
     setRevoking(true);
     setError(null);
-    const result = await revokeDevice(device.deviceId);
-    // Listing again records the revocation as a Business Event.
+    const result = await revokeDevice(id);
+    // For a phone, listing again records the revocation as a Business Event.
     if (result.ok) await onDone(true);
     else {
       setRevoking(false);
@@ -296,15 +398,8 @@ function RevokeDevice({
   }
 
   return (
-    <fieldset
-      aria-label={`Desvincular teléfono ${device.receiptPrefix}`}
-      className="mt-3"
-    >
-      <p className="text-[13px] leading-[1.45] text-quiet">
-        El teléfono {device.receiptPrefix} deja de funcionar en su próxima
-        sincronización y no se puede volver a vincular. Lo que ya registró se
-        conserva.
-      </p>
+    <fieldset aria-label={label} className="mt-3">
+      <p className="text-[13px] leading-[1.45] text-quiet">{warning}</p>
       {error ? (
         <p role="alert" className={`mt-3 ${alertClass}`}>
           {error}
@@ -324,7 +419,7 @@ function RevokeDevice({
           className="min-h-11 rounded-xl bg-bad text-[14px] font-semibold text-white disabled:opacity-45"
           onClick={() => void revoke()}
         >
-          Sí, desvincular
+          {confirm}
         </button>
       </div>
     </fieldset>

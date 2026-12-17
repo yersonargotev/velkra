@@ -7,6 +7,11 @@ import type { AgentConnections } from "./agents/connections";
 import { mcpHandler } from "./agents/mcp";
 import type { OAuthKv } from "./agents/memory-kv";
 import { agentRoutes, type OAuthBindings } from "./agents/routes";
+import {
+  ACCESS_TOKEN_SECONDS,
+  agentTokenLifetimes,
+  REFRESH_TOKEN_SECONDS,
+} from "./agents/tokens";
 import type { DeviceRegistry } from "./devices/registry";
 import { deviceRoutes } from "./devices/routes";
 import type { StoreEvents } from "./store/store-events";
@@ -62,7 +67,7 @@ export function createApp(
   for (const handler of middleware) routes.use(handler);
   routes
     .get("/", (c) => c.text("OK"))
-    .route("/", deviceRoutes(devices, syncUrl))
+    .route("/", deviceRoutes(devices, agents, syncUrl))
     .route("/", syncRoutes(devices, tokens))
     .route("/", agentRoutes(devices, agents, store));
 
@@ -73,6 +78,11 @@ export function createApp(
     authorizeEndpoint: "/authorize",
     tokenEndpoint: "/oauth/token",
     clientRegistrationEndpoint: "/oauth/register",
+    // An hour per access token, renewed until the Agent Connection ends,
+    // 12 hours after approval: the exchange checks it and bounds both.
+    accessTokenTTL: ACCESS_TOKEN_SECONDS,
+    refreshTokenTTL: REFRESH_TOKEN_SECONDS,
+    tokenExchangeCallback: agentTokenLifetimes(agents),
     // Clients such as claude.ai name themselves by a metadata document's URL.
     clientIdMetadataDocumentEnabled: true,
     resourceMetadata: {
