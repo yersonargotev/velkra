@@ -10,7 +10,7 @@ import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime } from "@velkra/ui/lib/format";
 
 import { useActivityHistory } from "../../../adapters/activity-history";
-import { devicePrefixes, listDevices } from "../../../adapters/enrollment";
+import { deviceNames, listDevices } from "../../../adapters/enrollment";
 import { kindLabel } from "./kinds";
 
 function personName(person: ActivityPerson) {
@@ -31,16 +31,15 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
   const history = useActivityHistory();
   const entries = history.data?.ok ? history.data.entries : [];
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  // Online, the Store's list names every Device; offline, the last one fetched.
+  // Online, the Store's list names every Device, Agent Connections included;
+  // offline, the last one fetched.
   const devices = useQuery({
     queryKey: ["devices"],
     queryFn: listDevices,
     networkMode: "always",
     retry: false,
   });
-  const prefixes = devicePrefixes(
-    devices.data?.ok ? devices.data.devices : null,
-  );
+  const names = deviceNames(devices.data?.ok ? devices.data : null);
   const [userId, setUserId] = useState("");
   const [type, setType] = useState("");
   const [date, setDate] = useState("");
@@ -158,7 +157,7 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
                   </strong>
                   <span className="block">
                     {personName(entry.by)} ·{" "}
-                    {deviceName(prefixes, entry.deviceId)}
+                    {names[entry.deviceId] ?? "Teléfono sin identificar"}
                   </span>
                   <span className="block">
                     Registrado: {formatBogotaDateTime(entry.deviceTime)}
@@ -184,11 +183,6 @@ export function ActivityHistory({ onBack }: { onBack: () => void }) {
       </div>
     </div>
   );
-}
-
-function deviceName(prefixes: Record<string, string>, deviceId: string) {
-  const prefix = prefixes[deviceId];
-  return prefix ? `Teléfono ${prefix}` : "Teléfono sin identificar";
 }
 
 /** The record a correction corrects, as its own row names it. */

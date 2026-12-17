@@ -5,6 +5,8 @@ import { ENV } from "../env";
 const ENROLLMENT_KEY = "velkra.enrollment";
 /** The receipt prefix of each Device in the Store's list, as last fetched. */
 const DEVICE_PREFIXES_KEY = "velkra.devicePrefixes";
+/** The client name of each Agent Connection in the Store's list, as last fetched. */
+const AGENT_NAMES_KEY = "velkra.agentNames";
 
 /** What this Device received when it was enrolled. */
 const enrollmentSchema = z.object({
@@ -34,6 +36,15 @@ const devicesSchema = z.object({
       deviceId: z.string(),
       receiptPrefix: z.string(),
       enrolledAt: z.coerce.date(),
+      revokedAt: z.coerce.date().nullable(),
+    }),
+  ),
+  agentConnections: z.array(
+    z.object({
+      agentConnectionId: z.string(),
+      clientName: z.string(),
+      approvedAt: z.coerce.date(),
+      endsAt: z.coerce.date(),
       revokedAt: z.coerce.date().nullable(),
     }),
   ),
@@ -196,10 +207,20 @@ export async function requestSyncToken(): Promise<
 
 export type StoreDevice = z.infer<typeof devicesSchema>["devices"][number];
 
-/** Every Device enrolled in the Store, revoked ones included. Needs a connection. */
+/** An AI agent's link to the Store, acting as the Administrator who approved it. */
+export type AgentConnection = z.infer<
+  typeof devicesSchema
+>["agentConnections"][number];
+
+/** The Store's Devices: its phones, and apart from them its Agent Connections. */
+export type StoreDevices = z.infer<typeof devicesSchema>;
+
+/**
+ * Every Device enrolled in the Store and every Agent Connection approved,
+ * revoked and ended ones included. Needs a connection.
+ */
 export async function listDevices(): Promise<
-  | { ok: true; devices: StoreDevice[] }
-  | { ok: false; error: DeviceRequestError }
+  ({ ok: true } & StoreDevices) | { ok: false; error: DeviceRequestError }
 > {
   const answer = await ask(
     { method: "GET", path: "/devices" },
@@ -211,10 +232,26 @@ export async function listDevices(): Promise<
     DEVICE_PREFIXES_KEY,
     JSON.stringify(prefixesOf(answer.value.devices)),
   );
-  return { ok: true, devices: answer.value.devices } as const;
+  localStorage.setItem(
+    AGENT_NAMES_KEY,
+    JSON.stringify(agentNamesOf(answer.value.agentConnections)),
+  );
+  return { ok: true, ...answer.value } as const;
 }
 
 const prefixesSchema = z.record(z.string(), z.string());
+
+/** A record of names by id kept on this Device, or none when it is unreadable. */
+function cachedNames(key: string): Record<string, string> {
+  try {
+    const stored = prefixesSchema.safeParse(
+      JSON.parse(localStorage.getItem(key) ?? "null"),
+    );
+    return stored.success ? stored.data : {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * Each Device's receipt prefix, by Device id: from `listed`, else from the
@@ -224,18 +261,9 @@ const prefixesSchema = z.record(z.string(), z.string());
 export function devicePrefixes(
   listed: StoreDevice[] | null,
 ): Record<string, string> {
-  let cached: Record<string, string> = {};
-  try {
-    const stored = prefixesSchema.safeParse(
-      JSON.parse(localStorage.getItem(DEVICE_PREFIXES_KEY) ?? "null"),
-    );
-    if (stored.success) cached = stored.data;
-  } catch {
-    // An unreadable cache names no Device.
-  }
   const own = enrollment();
   return {
-    ...cached,
+    ...cachedNames(DEVICE_PREFIXES_KEY),
     ...(own ? { [own.deviceId]: own.receiptPrefix } : {}),
     ...prefixesOf(listed ?? []),
   };
@@ -244,6 +272,39 @@ export function devicePrefixes(
 function prefixesOf(devices: StoreDevice[]): Record<string, string> {
   return Object.fromEntries(
     devices.map((device) => [device.deviceId, device.receiptPrefix]),
+  );
+}
+
+/**
+ * Each Device's name as Activity History shows it, by Device id: a phone by
+ * its receipt prefix, an Agent Connection by its client's name. From `listed`,
+ * else from the Store's list as last fetched online, so they are named
+ * offline too.
+ */
+export function deviceNames(
+  listed: StoreDevices | null,
+): Record<string, string> {
+  const agents = {
+    ...cachedNames(AGENT_NAMES_KEY),
+    ...agentNamesOf(listed?.agentConnections ?? []),
+  };
+  const phones = devicePrefixes(listed?.devices ?? null);
+  return {
+    ...Object.fromEntries(
+      Object.entries(agents).map(([id, name]) => [id, `Agente ${name}`]),
+    ),
+    ...Object.fromEntries(
+      Object.entries(phones).map(([id, prefix]) => [id, `Teléfono ${prefix}`]),
+    ),
+  };
+}
+
+function agentNamesOf(connections: AgentConnection[]): Record<string, string> {
+  return Object.fromEntries(
+    connections.map((connection) => [
+      connection.agentConnectionId,
+      connection.clientName,
+    ]),
   );
 }
 
@@ -258,7 +319,8 @@ export type RevokeDeviceError =
 
 /**
  * Revokes another Device: the API refuses it new tokens, so it loses access
- * at its next sync. Needs a connection.
+ * at its next sync. An Agent Connection's id revokes it at once: its next
+ * call is refused. Needs a connection.
  */
 export async function revokeDevice(
   deviceId: string,
