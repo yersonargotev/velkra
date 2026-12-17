@@ -204,7 +204,11 @@ test(`with ${PRODUCTS} Products, offline on a mid-range phone, a search shows wi
     .click();
   await page.getByRole("button", { name: "Cobrar" }).click();
   await page.getByRole("button", { name: /Confirmar venta/ }).click();
-  await expect(page.getByRole("status")).toContainText("Venta registrada");
+  // The Sale has its whole target to record, not the default 5 s: confirming
+  // reads the 5,000 Products, so on a slowed CPU it alone can take seconds.
+  await expect(page.getByRole("status")).toContainText("Venta registrada", {
+    timeout: SALE_TARGET_MS,
+  });
   const saleMs = Date.now() - saleStarted;
   await page.getByRole("button", { name: "Ir al inicio" }).click();
 
@@ -214,7 +218,9 @@ test(`with ${PRODUCTS} Products, offline on a mid-range phone, a search shows wi
   await page.getByRole("button", { name: "Transporte" }).click();
   await page.getByLabel("Descripción").fill("Taxi al banco");
   await page.getByRole("button", { name: /Registrar gasto/ }).click();
-  await expect(page.getByRole("status")).toContainText("Gasto registrado");
+  await expect(page.getByRole("status")).toContainText("Gasto registrado", {
+    timeout: EXPENSE_TARGET_MS,
+  });
   const expenseMs = Date.now() - expenseStarted;
   test.info().annotations.push({
     type: "recording times (ms)",
