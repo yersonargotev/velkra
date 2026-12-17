@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { createServer } from "./app";
 import { createDeviceRegistry } from "./devices/registry";
+import { storeEvents } from "./store/store-events";
 import { platformTokens } from "./sync/turso-tokens";
 
 const settings = z.object({
@@ -33,18 +34,20 @@ async function start(env: unknown) {
     clock,
   );
   await devices.prepare();
+  const tokens = platformTokens(
+    {
+      organization: config.TURSO_ORGANIZATION,
+      database: config.TURSO_DATABASE,
+      apiToken: config.TURSO_API_TOKEN,
+    },
+    clock,
+  );
   return createServer({
     corsOrigin: config.CORS_ORIGIN,
     devices,
-    tokens: platformTokens(
-      {
-        organization: config.TURSO_ORGANIZATION,
-        database: config.TURSO_DATABASE,
-        apiToken: config.TURSO_API_TOKEN,
-      },
-      clock,
-    ),
+    tokens,
     syncUrl: config.SYNC_URL,
+    store: storeEvents(config.SYNC_URL, tokens),
   });
 }
 

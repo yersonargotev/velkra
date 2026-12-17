@@ -22,6 +22,7 @@
       "dependencies": {
         "@libsql/client": "0.18.0",
         "@velkra/core": "workspace:*",
+        "@velkra/db": "workspace:*",
         "hono": "^5.0.0",
         "varlock": "catalog:",
         "zod": "catalog:",

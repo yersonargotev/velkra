@@ -24,6 +24,7 @@ export async function inProcessApi(
   const app = createApp({
     devices,
     syncUrl: "libsql://velkra-store.turso.io",
+    store: null,
     tokens: {
       // Shaped like the Turso Platform API's answer: a JWT that lasts one hour.
       issue: async () => ({

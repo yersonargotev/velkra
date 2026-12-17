@@ -20,14 +20,14 @@ Environment variables are declared with defaults in each workspace's `.env.schem
 
 ## Layout
 
-| Workspace         | Holds                                                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only). |
-| `apps/server`     | The Hono API on Bun: Device enrollment and revocation (`devices`) and Turso tokens (`sync`). One folder per capability.     |
-| `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                |
-| `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                        |
-| `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                   |
-| `packages/config` | Shared TypeScript configuration.                                                                                            |
+| Workspace         | Holds                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`        | The PWA: React with React Compiler, TanStack Router (SPA), Query, Form, Table, Charts, DB, and Devtools (development only).                                                |
+| `apps/server`     | The Hono API on Bun: Device enrollment and revocation (`devices`), Turso tokens (`sync`), and the Store's Business Events for agents (`store`). One folder per capability. |
+| `packages/core`   | The domains as pure TypeScript. No React, Drizzle, or Turso.                                                                                                               |
+| `packages/db`     | The Drizzle schema, migrations, and the EventStore adapter on Turso.                                                                                                       |
+| `packages/ui`     | The design system: Base UI and Tailwind, no domain logic.                                                                                                                  |
+| `packages/config` | Shared TypeScript configuration.                                                                                                                                           |
 
 ## Local database
 
@@ -50,6 +50,8 @@ An Administrator's session then issues single-use enrollment codes, valid for 10
 An Administrator removes a departed User under **Usuarios** and revokes a lost Device under **Teléfonos**; both take effect on each Device at its next sync, and nothing recorded before is deleted. A removal is a Business Event: once a Device syncs it, the User drops off its list and an open session of theirs locks. A revocation lives in the access database: the API refuses the Device new tokens and every other request (`DeviceRevoked`), and codes it issued stop enrolling. Once the API confirms it, the Administrator's Device also records it as a Business Event, so every Device learns of it at its next sync. What a removed User or a revoked Device records from the removal or revocation on, before its Device learns of it, is kept and flagged in the Administrator's Review List (**Revisión**), beside Expenses above her Expense threshold and Expenses a Seller voided. A Device asks for a token on every sync, so its next sync is when it learns; it then pushes what it recorded while its last token lasts and shows **Este teléfono fue desvinculado** for good. The API reuses each Turso token it mints until five minutes before it expires, so asking every sync mints no extra tokens.
 
 With `SYNC_URL` set, Devices sync their Business Events with that Turso database: they push and pull on start, after each record, every 30 seconds, and on reconnecting, using tokens from `POST /sync/token` that last 60 minutes or less. The API mints them through the Turso Platform API with `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN`. Home shows the Device's prefix, its last sync time, and its count of records not yet sent. A Device's first start downloads the Store's database, so enrollment happens online; later starts work offline.
+
+The API also reads and appends Business Events in that database itself, to run `packages/core` for agents ([ADR 0005](./docs/adr/0005-agents-act-through-a-server-side-write-path.md)): [store-events.ts](./apps/server/src/store/store-events.ts) opens core's EventStore on `SYNC_URL` over the database's HTTP API, one statement per request, with a token from the same issuer ([store.ts](./packages/db/src/store.ts)). An event it appends reaches every Device on its next pull, with its arrival stamped like a push's, and a Device's later push leaves it untouched ([store.test.ts](./packages/db/test/store.test.ts)). Each call reads the whole event log; `SYNC_AUTH_TOKEN=<token> bun run db:time-store-reads <url>` times what that costs.
 
 `turso dev` (`bun run db:local`) does not speak the Turso Sync protocol. To sync phones locally, run `tursodb`'s sync server, the engine Turso Cloud runs:
 
@@ -139,7 +141,7 @@ bun run deploy           # the API, then the web app built against it
 bun run deploy:staging   # the same, with --mode staging
 ```
 
-The web app is static assets ([apps/web/cloudflare.config.ts](./apps/web/cloudflare.config.ts)); [apps/web/public/_headers](./apps/web/public/_headers) sends the cross-origin isolation headers. The API is [src/worker.ts](./apps/server/src/worker.ts), which reaches its access database over HTTP; development and the end-to-end tests run the same routes on Bun ([src/index.ts](./apps/server/src/index.ts)). Its settings are Worker secrets, declared in [apps/server/cloudflare.config.ts](./apps/server/cloudflare.config.ts): `CORS_ORIGIN` (the web app's origin), `ACCESS_DATABASE_URL` and `ACCESS_DATABASE_AUTH_TOKEN` (`turso db tokens create <access-db>`), `SYNC_URL` (the Store database's `https://` URL), and `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN` (`turso auth api-tokens mint velkra-api`). A new Worker takes them from a file on its first deploy, kept outside the repository and deleted afterwards; later, change one at a time:
+The web app is static assets ([apps/web/cloudflare.config.ts](./apps/web/cloudflare.config.ts)); [apps/web/public/_headers](./apps/web/public/_headers) sends the cross-origin isolation headers. The API is [src/worker.ts](./apps/server/src/worker.ts), which reaches its access database and the Store's database over HTTP; development and the end-to-end tests run the same routes on Bun ([src/index.ts](./apps/server/src/index.ts)). Its settings are Worker secrets, declared in [apps/server/cloudflare.config.ts](./apps/server/cloudflare.config.ts): `CORS_ORIGIN` (the web app's origin), `ACCESS_DATABASE_URL` and `ACCESS_DATABASE_AUTH_TOKEN` (`turso db tokens create <access-db>`), `SYNC_URL` (the Store database's `https://` URL), and `TURSO_ORGANIZATION`, `TURSO_DATABASE`, and `TURSO_API_TOKEN` (`turso auth api-tokens mint velkra-api`). A new Worker takes them from a file on its first deploy, kept outside the repository and deleted afterwards; later, change one at a time:
 
 ```sh
 cf deploy --secrets-file <secrets.json>   # first deploy, from apps/server (add --mode staging for staging)

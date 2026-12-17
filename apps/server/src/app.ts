@@ -4,6 +4,7 @@ import { logger } from "hono/logger";
 
 import type { DeviceRegistry } from "./devices/registry";
 import { deviceRoutes } from "./devices/routes";
+import type { StoreEvents } from "./store/store-events";
 import { syncRoutes } from "./sync/routes";
 import type { TokenIssuer } from "./sync/turso-tokens";
 
@@ -12,6 +13,11 @@ export type AppDependencies = {
   tokens: TokenIssuer;
   /** The Turso database Devices sync with, or null to keep each Device's records local. */
   syncUrl: string | null;
+  /**
+   * The Business Events in that database, or null without one: what the agent
+   * routes (#92) run core against.
+   */
+  store: StoreEvents | null;
 };
 
 /** The API's routes, wired to their dependencies. */
