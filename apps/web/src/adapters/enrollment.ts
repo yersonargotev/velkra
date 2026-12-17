@@ -212,7 +212,7 @@ export type AgentConnection = z.infer<
   typeof devicesSchema
 >["agentConnections"][number];
 
-/** The Store's Devices: its phones, and apart from them its Agent Connections. */
+/** The Store's Devices, and apart from them its Agent Connections. */
 export type StoreDevices = z.infer<typeof devicesSchema>;
 
 /**
@@ -239,12 +239,13 @@ export async function listDevices(): Promise<
   return { ok: true, ...answer.value } as const;
 }
 
-const prefixesSchema = z.record(z.string(), z.string());
+/** Names or prefixes by id, as this Device keeps them. */
+const namesSchema = z.record(z.string(), z.string());
 
 /** A record of names by id kept on this Device, or none when it is unreadable. */
 function cachedNames(key: string): Record<string, string> {
   try {
-    const stored = prefixesSchema.safeParse(
+    const stored = namesSchema.safeParse(
       JSON.parse(localStorage.getItem(key) ?? "null"),
     );
     return stored.success ? stored.data : {};

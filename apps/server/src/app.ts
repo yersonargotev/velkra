@@ -4,13 +4,14 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
 import type { AgentConnections } from "./agents/connections";
+import { mcpHandler } from "./agents/mcp";
+import type { OAuthKv } from "./agents/memory-kv";
+import { agentRoutes, type OAuthBindings } from "./agents/routes";
 import {
   ACCESS_TOKEN_SECONDS,
   agentTokenLifetimes,
-  mcpHandler,
-} from "./agents/mcp";
-import type { OAuthKv } from "./agents/memory-kv";
-import { agentRoutes, type OAuthBindings } from "./agents/routes";
+  REFRESH_TOKEN_SECONDS,
+} from "./agents/tokens";
 import type { DeviceRegistry } from "./devices/registry";
 import { deviceRoutes } from "./devices/routes";
 import type { StoreEvents } from "./store/store-events";
@@ -80,7 +81,7 @@ export function createApp(
     // An hour per access token, renewed until the Agent Connection ends,
     // 12 hours after approval: the exchange checks it and bounds both.
     accessTokenTTL: ACCESS_TOKEN_SECONDS,
-    refreshTokenTTL: 12 * 60 * 60,
+    refreshTokenTTL: REFRESH_TOKEN_SECONDS,
     tokenExchangeCallback: agentTokenLifetimes(agents),
     // Clients such as claude.ai name themselves by a metadata document's URL.
     clientIdMetadataDocumentEnabled: true,

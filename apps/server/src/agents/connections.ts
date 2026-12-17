@@ -11,7 +11,7 @@ import { codeFrom, hash, normalizeCode } from "../codes";
 /** The authorization page's code waits a few minutes for the Administrator to type it. */
 const APPROVAL_MINUTES = 5;
 /** An Agent Connection acts for the Administrator until this long after she approves it. */
-const CONNECTION_HOURS = 12;
+export const CONNECTION_HOURS = 12;
 /** Logins are forgotten this long after their code expired, approved or not. */
 const APPROVAL_KEPT_HOURS = 24;
 
@@ -66,8 +66,7 @@ export const REFUSAL_MESSAGES: Record<ConnectionRefusal, string> = {
     "connection not found: log in again and have the Administrator approve the new code on her phone",
   AgentConnectionRevoked:
     "connection revoked: the Administrator revoked this Agent Connection; log in again and have her approve the new code on her phone",
-  AgentConnectionEnded:
-    "connection ended: an Agent Connection lasts 12 hours after its approval; log in again and have the Administrator approve the new code on her phone",
+  AgentConnectionEnded: `connection ended: an Agent Connection lasts ${CONNECTION_HOURS} hours after its approval; log in again and have the Administrator approve the new code on her phone`,
 };
 
 export type RevokeConnectionResult =

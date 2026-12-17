@@ -389,7 +389,7 @@ function ConfirmRevoke({
     setRevoking(true);
     setError(null);
     const result = await revokeDevice(id);
-    // Listing again records the revocation as a Business Event.
+    // For a phone, listing again records the revocation as a Business Event.
     if (result.ok) await onDone(true);
     else {
       setRevoking(false);

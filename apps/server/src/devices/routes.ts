@@ -22,7 +22,7 @@ async function field(request: Request, key: string) {
 
 /**
  * Enrollment: issuing one-time codes and redeeming them; listing and revoking
- * Devices, Agent Connections among them.
+ * Devices, and beside them the Agent Connections they approved.
  */
 export function deviceRoutes(
   devices: DeviceRegistry,
@@ -82,7 +82,7 @@ export function deviceRoutes(
     .post("/devices/:deviceId/revoke", requireDevice(devices), async (c) => {
       const deviceId = c.req.param("deviceId");
       let result = await devices.revoke(deviceId, c.var.deviceId);
-      // An Agent Connection is a Device too: its id is revoked the same way.
+      // Agent Connections are revoked through the same route, by their id.
       if (!result.ok && result.error.kind === "DeviceNotFound") {
         const revoked = await agents.revoke(deviceId);
         if (revoked.ok) result = revoked;
