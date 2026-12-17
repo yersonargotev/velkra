@@ -1,13 +1,14 @@
 import { asc, eq, sql } from "drizzle-orm";
-import type { TursoDatabaseDatabase } from "drizzle-orm/tursodatabase";
+import type { SQLiteAsyncDatabase } from "drizzle-orm/sqlite-core";
 
 import type { BusinessEvent, EventStore } from "@velkra/core/events";
 
 import { eventArrivals } from "./arrivals";
 import { businessEvents } from "./schema";
 
-// oxlint-disable-next-line typescript/no-explicit-any -- any relations config
-type TursoDatabase = TursoDatabaseDatabase<any>;
+/** A Device's Turso database, or the Store's reached over HTTP (store.ts). */
+// oxlint-disable-next-line typescript/no-explicit-any -- any driver, any relations config
+type Database = SQLiteAsyncDatabase<"async", any, any>;
 
 type Row = typeof businessEvents.$inferSelect;
 
@@ -23,7 +24,7 @@ function toEvent(row: Row): BusinessEvent {
 }
 
 /** The EventStore on a Turso database, local (OPFS or in memory) or remote. */
-export function createEventStore(db: TursoDatabase): EventStore {
+export function createEventStore(db: Database): EventStore {
   return {
     async append(event) {
       const { authorization, ...rest } = event;

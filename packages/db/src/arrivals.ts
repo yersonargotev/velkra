@@ -1,11 +1,13 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { z } from "zod";
+
+import { execute } from "./pipeline";
 
 /**
  * When each Business Event reached the Store's database, at the Store's clock
  * (docs/research/server-arrival-time.md). Turso Sync has no server hook, so a
- * trigger on the Store's database stamps each event as a push delivers it,
- * and every Device receives the stamps on its next pull.
+ * trigger on the Store's database stamps each event as a push delivers it, or
+ * as the API appends it (store.ts), and every Device receives the stamps on
+ * its next pull.
  *
  * Neither the table nor the trigger is in a Device migration: they are
  * created once on the Store's database with `bun run db:stamp-arrivals`.
@@ -33,41 +35,13 @@ export const STAMP_ARRIVALS = [
   END`,
 ] as const;
 
-const pipelineAnswer = z.object({
-  results: z.array(z.object({ type: z.string() })),
-});
-
-/** Whether a pipeline answer reports its one statement as run. */
-function executed(body: string) {
-  try {
-    const answer = pipelineAnswer.safeParse(JSON.parse(body));
-    return answer.success && answer.data.results[0]?.type === "ok";
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Runs the statements on the Store's database itself, over its HTTP API, as
  * `turso db shell` does: a local `tursodb` sync server needs no token, Turso
  * Cloud a database token.
  */
 export async function stampArrivals(url: string, authToken?: string) {
-  for (const sql of STAMP_ARRIVALS) {
+  for (const sql of STAMP_ARRIVALS)
     // oxlint-disable-next-line eslint/no-await-in-loop -- the trigger needs the table
-    const response = await fetch(`${url.replace(/\/$/, "")}/v2/pipeline`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(authToken ? { authorization: `Bearer ${authToken}` } : {}),
-      },
-      body: JSON.stringify({ requests: [{ type: "execute", stmt: { sql } }] }),
-    });
-    // oxlint-disable-next-line eslint/no-await-in-loop -- read with its request
-    const body = await response.text();
-    if (!response.ok || !executed(body))
-      throw new Error(
-        `The Store refused the arrival stamp: ${response.status} ${body}`,
-      );
-  }
+    await execute({ url, authToken }, sql);
 }

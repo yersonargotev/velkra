@@ -2,6 +2,7 @@
 import { createServer } from "./app";
 import { openDeviceRegistry } from "./devices/open-registry";
 import { ENV } from "./env.server";
+import { storeEvents } from "./store/store-events";
 import { platformTokens, unauthenticatedTokens } from "./sync/turso-tokens";
 
 const clock = { now: () => new Date() };
@@ -24,9 +25,13 @@ function tokenIssuer() {
   return unauthenticatedTokens(clock);
 }
 
+const tokens = tokenIssuer();
+const syncUrl = ENV.SYNC_URL || null;
+
 export default createServer({
   corsOrigin: ENV.CORS_ORIGIN,
   devices: await openDeviceRegistry(clock),
-  tokens: tokenIssuer(),
-  syncUrl: ENV.SYNC_URL || null,
+  tokens,
+  syncUrl,
+  store: syncUrl ? storeEvents(syncUrl, tokens) : null,
 });
