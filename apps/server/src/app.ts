@@ -3,9 +3,13 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import type { Clock } from "@velkra/core/events";
+
+import { agentApi } from "./agents/api";
 import type { AgentConnections } from "./agents/connections";
-import { mcpHandler } from "./agents/mcp";
+import { mcpAnswer } from "./agents/mcp";
 import type { OAuthKv } from "./agents/memory-kv";
+import { REST_ROUTE, restAnswer } from "./agents/rest";
 import { agentRoutes, type OAuthBindings } from "./agents/routes";
 import {
   ACCESS_TOKEN_SECONDS,
@@ -34,6 +38,7 @@ export type AppDependencies = {
   oauthKv: OAuthKv;
   /** The API's origin as agents reach it, such as `https://velkra-api.example.dev`. */
   origin: string;
+  clock: Clock;
 };
 
 /** What a Worker hands each request; the provider sets the token's props on it. */
@@ -56,11 +61,21 @@ function bunContext(): RequestContext {
 
 /**
  * The API: the Devices' routes, and the OAuth 2.1 provider that lets agents
- * log in and reach the remote MCP server at `/mcp`. `middleware` runs on the
- * Devices' routes and the authorization page.
+ * log in and reach the command catalog: the remote MCP server at `/mcp`, and
+ * REST at `/api/<command>`. `middleware` runs on the Devices' routes and the
+ * authorization page.
  */
 export function createApp(
-  { devices, agents, tokens, syncUrl, store, oauthKv, origin }: AppDependencies,
+  {
+    devices,
+    agents,
+    tokens,
+    syncUrl,
+    store,
+    oauthKv,
+    origin,
+    clock,
+  }: AppDependencies,
   middleware: MiddlewareHandler[] = [],
 ) {
   const routes = new Hono<{ Bindings: OAuthBindings }>();
@@ -72,8 +87,10 @@ export function createApp(
     .route("/", agentRoutes(devices, agents, store));
 
   const provider = new OAuthProvider({
-    apiRoute: "/mcp",
-    apiHandler: mcpHandler(agents, store),
+    apiHandlers: {
+      "/mcp": agentApi({ agents, store, clock }, mcpAnswer),
+      [REST_ROUTE]: agentApi({ agents, store, clock }, restAnswer),
+    },
     defaultHandler: routes,
     authorizeEndpoint: "/authorize",
     tokenEndpoint: "/oauth/token",
@@ -85,8 +102,9 @@ export function createApp(
     tokenExchangeCallback: agentTokenLifetimes(agents),
     // Clients such as claude.ai name themselves by a metadata document's URL.
     clientIdMetadataDocumentEnabled: true,
+    // The whole API is the one resource agents' tokens are for: MCP and REST.
     resourceMetadata: {
-      resource: `${origin}/mcp`,
+      resource: origin,
       authorization_servers: [origin],
     },
   });

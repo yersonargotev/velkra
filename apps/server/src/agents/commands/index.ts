@@ -1,0 +1,46 @@
+import { CASH } from "./cash";
+import { CATALOG } from "./catalog";
+import type { AgentCommand } from "./command";
+import { OVERSIGHT } from "./oversight";
+import { PURCHASING } from "./purchasing";
+import { REPORTS } from "./reports";
+import { STOCK } from "./stock";
+
+export type {
+  AgentCommand,
+  CommandContext,
+  OpenContext,
+  Outcome,
+  Refusal,
+} from "./command";
+export { refusalJson } from "./command";
+
+/**
+ * Every command agents reach. The MCP tools and the REST routes are made
+ * from it, so names, inputs, and refusals match on both.
+ */
+export const COMMANDS: readonly AgentCommand[] = [
+  ...REPORTS,
+  ...CATALOG,
+  ...STOCK,
+  ...PURCHASING,
+  ...CASH,
+  ...OVERSIGHT,
+];
+
+const byName = new Map(COMMANDS.map((command) => [command.name, command]));
+
+/** Runs the command named, or refuses a name the catalog does not hold. */
+export function callCommand(
+  name: string,
+  input: unknown,
+  open: Parameters<AgentCommand["call"]>[1],
+) {
+  const command = byName.get(name);
+  if (!command)
+    return Promise.resolve({
+      ok: false as const,
+      error: { kind: "CommandNotFound", name },
+    });
+  return command.call(input, open);
+}

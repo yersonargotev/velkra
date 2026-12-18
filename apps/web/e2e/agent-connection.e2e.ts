@@ -50,7 +50,7 @@ async function startLogin(clientName = "Claude Code") {
     state: "agent-state",
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
-    resource: `${apiUrl}/mcp`,
+    resource: apiUrl,
   }).toString();
   // The browser follows the authorization page to its own address.
   const page = await fetch(authorize);
@@ -81,7 +81,7 @@ async function finishLogin(login: Login) {
       redirect_uri: CALLBACK,
       client_id: login.clientId,
       code_verifier: login.verifier,
-      resource: `${apiUrl}/mcp`,
+      resource: apiUrl,
     }),
   });
   expect(exchanged.status).toBe(200);

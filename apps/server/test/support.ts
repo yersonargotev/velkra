@@ -65,6 +65,7 @@ export async function inProcessApi(
     store: async () => readOnce(events),
     oauthKv: memoryKv(),
     origin: API_ORIGIN,
+    clock,
     tokens: {
       // Shaped like the Turso Platform API's answer: a JWT that lasts one hour.
       issue: async () => ({
