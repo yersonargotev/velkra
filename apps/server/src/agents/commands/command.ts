@@ -165,7 +165,7 @@ export function write<Input extends z.ZodObject>(command: {
         const recorded = await recordedFor(ports.events, requestId);
         if (recorded.length > 0) return answer(recorded, true);
       }
-      const { events, appended } = recording(ports.events, dryRun);
+      const { events, appended, commit } = recording(ports.events);
       const result = await command.run(
         {
           actor,
@@ -177,7 +177,8 @@ export function write<Input extends z.ZodObject>(command: {
         },
         own,
       );
-      return result.ok ? answer(appended, false) : result;
+      if (!result.ok) return result;
+      return answer(dryRun ? appended : await commit(), false);
     },
   };
 }
