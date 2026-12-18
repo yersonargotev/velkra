@@ -26,8 +26,8 @@ function byDeviceTime(a: ArrivedEvent, b: ArrivedEvent) {
 /**
  * The Store's event log, kept between calls: the first call reads it whole,
  * and each later one reads only what the Store recorded or redacted since
- * (`StoreEventLog.changes`), so a call costs one request and the fold
- * whatever the log's size. Redactions change events in place (ADR 0004), and
+ * (`StoreEventLog.changes`), so a warm call costs one request and the
+ * fold whatever the log's size. Redactions change events in place (ADR 0004), and
  * phones make them too; a Store without the redaction log is read whole on
  * every call.
  *
@@ -43,6 +43,7 @@ export function keptLog() {
   async function catchUp(store: StoreEventLog) {
     const changes = await store.changes(cursor);
     if (cursor && changes.cursor) {
+      if (changes.events.length === 0) return kept;
       // A redacted event keeps its place; a new one joins at the end.
       const byId = new Map(kept.map((event) => [event.id, event]));
       for (const event of changes.events) byId.set(event.id, event);
@@ -62,8 +63,10 @@ export function keptLog() {
     }
     return {
       async append(event) {
+        // Read first, so a read after the append cannot see it twice.
+        const log = await events();
         const appended = await store.append(event);
-        (await events()).push({ ...appended, arrivedAt: null });
+        log.push({ ...appended, arrivedAt: null });
         return appended;
       },
       ofType: async (type) =>

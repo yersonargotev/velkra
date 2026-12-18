@@ -112,9 +112,9 @@ export function openStoreEvents(store: StoreConnection): StoreEventLog {
     async changes(since) {
       if (since) return changedSince(since);
       const logs = (await db.all(
-        sql`select 1 from sqlite_schema where type = 'table' and name in ('event_arrivals', 'event_redactions')`,
+        sql`select 1 from sqlite_schema where name in ('event_arrivals', 'event_redactions', 'log_redaction')`,
       )) as unknown[];
-      if (logs.length < 2) return { events: await events.all(), cursor: null };
+      if (logs.length < 3) return { events: await events.all(), cursor: null };
       return changedSince({ events: 0, redactions: 0 });
     },
   };

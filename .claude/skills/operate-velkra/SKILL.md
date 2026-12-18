@@ -40,6 +40,16 @@ The second reaches the access database, so a 500 there means an access secret is
 
 `bun run deploy:staging` or `bun run deploy`, from the repository root. Prove the API.
 
+## Prepare a Store
+
+A Store's database needs, once, the arrival stamp and the redaction log the API follows; without the log, every agent call reads the whole event log. `turso db shell <store-db> "select name from sqlite_schema where name in ('stamp_arrival', 'log_redaction')"` lists what it has. When one is missing, after the first Device has synced:
+
+```sh
+SYNC_AUTH_TOKEN=$(turso db tokens create <store-db> -e 1d) bun run db:prepare-store $(turso db show <store-db> --url)
+```
+
+It only creates what is missing. On production it runs on the user's explicit word.
+
 ## Rotate a secret
 
 `cf workers secrets list --worker <api>` lists the names; the README's Deployment section gives each one's source. Change one at a time, minting the new value into a shell variable so it stays out of logs, replies, files, and commits:
