@@ -1,0 +1,39 @@
+{
+  "name": "velkra",
+  "version": "0.1.0",
+  "description": "Manage a Velkra Store's back-office from the terminal, as an Agent Connection its Administrator approves.",
+  "keywords": [
+    "velkra",
+    "cli",
+    "mcp",
+    "agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yersonargotev/velkra.git",
+    "directory": "apps/cli"
+  },
+  "type": "module",
+  "bin": {
+    "velkra": "dist/velkra.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts --target node --outfile dist/velkra.js",
+    "check-types": "bun check",
+    "prepack": "bun run build"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@velkra/config": "workspace:*",
+    "@velkra/core": "workspace:*",
+    "server": "workspace:*",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  }
+}
