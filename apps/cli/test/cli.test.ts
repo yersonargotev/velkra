@@ -573,6 +573,32 @@ describe("a write takes --dry-run, generated with the command", () => {
     );
   });
 
+  test("a payment method takes cash as a word", async () => {
+    const { velkra } = await loggedIn();
+
+    const withdrawal = await velkra(
+      "cash",
+      "record_owner_withdrawal",
+      "--store",
+      "staging",
+      "--amount",
+      "50000",
+      "--paid-with",
+      "cash",
+      "--json",
+    );
+
+    expect(withdrawal.code).toBe(0);
+    expect(json(withdrawal.stdout)).toMatchObject({
+      events: [
+        {
+          type: "CashMovementRecorded",
+          payload: { kind: "ownerWithdrawal", amount: 50000, from: "cash" },
+        },
+      ],
+    });
+  });
+
   test("a refused write exits 1 with core's refusal", async () => {
     const { velkra } = await loggedIn();
     await velkra(

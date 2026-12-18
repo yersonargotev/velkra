@@ -4,9 +4,17 @@ import {
   activityHistory,
   filterActivity,
   reviewList,
+  setExpenseThreshold,
 } from "@velkra/core/oversight";
 
-import { bogotaDate, listed, noInput, read } from "./command";
+import {
+  bogotaDate,
+  listed,
+  noInput,
+  read,
+  write,
+  WRITE_NOTE,
+} from "./command";
 
 export const OVERSIGHT = [
   read({
@@ -52,5 +60,15 @@ export const OVERSIGHT = [
         value: { entries: entries.slice(0, limit), matched: entries.length },
       };
     },
+  }),
+  write({
+    domain: "oversight",
+    does: "set_expense_threshold",
+    title: "Set the Expense Threshold",
+    description: `Sets the Expense Threshold, as the Administrator does on the phone: every Expense recorded from then on above it is flagged in the Review List, never refused. Expenses recorded before keep the threshold then in effect.${WRITE_NOTE}`,
+    input: z.strictObject({
+      amount: z.number().describe("The threshold, in whole pesos above zero."),
+    }),
+    run: ({ ports, actor }, input) => setExpenseThreshold(ports, actor, input),
   }),
 ];
