@@ -1,3 +1,4 @@
+import skill from "../skill/SKILL.md" with { type: "text" };
 import { Failure, USAGE_EXIT } from "./failure";
 import {
   catalogHelp,
@@ -275,6 +276,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     const [first] = positionals;
     if (first === "login") return await loginCommand(deps, flags);
     if (first === "logout") return await logoutCommand(deps, flags);
+    if (first === "skill") {
+      deps.stdout(skill);
+      return 0;
+    }
     if (!first && !flags.has("store")) {
       deps.stdout(USAGE);
       return 0;

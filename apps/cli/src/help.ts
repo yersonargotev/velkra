@@ -57,6 +57,8 @@ Usage:
       List the Store's commands.
   velkra <domain> <command> --store <profile> --help
       Describe a command's input.
+  velkra skill
+      Print the Velkra skill, which teaches an agent the Store's workflows.
 
 Every command names its Store profile with --store: there is no default Store.
 --json prints the answer as JSON. A refused command exits 1 and prints its refusal as JSON.
