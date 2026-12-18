@@ -17,6 +17,7 @@ import {
   listStock,
   listStockCounts,
   recordStockCount,
+  serialsByProduct,
 } from "@velkra/core/stock";
 
 import { administrator, fixedClock, inMemoryCore, seller } from "./support";
@@ -333,5 +334,22 @@ describe("a sold serial", () => {
     expect(findSoldSerials(sales, "99")).toEqual([]);
     // Too short to tell one serial from another.
     expect(findSoldSerials(sales, "44")).toEqual([]);
+  });
+
+  test("still finds its Product in the catalog's search", async () => {
+    const { ports, fridge, sofa } = await store();
+    await sell(ports, {
+      productId: fridge,
+      quantity: 1,
+      unitPrice: 1_500_000,
+      serials: ["LG300-4412"],
+    });
+    const serials = serialsByProduct(
+      await listStock(ports),
+      await listSales(ports),
+    );
+
+    expect(serials.get(fridge)).toContain("LG300-4412");
+    expect(serials.get(sofa)).toEqual([]);
   });
 });

@@ -1,2 +1,7 @@
 env = false
+# The API's OAuth provider imports cloudflare:workers, which Bun lacks.
+# bun run reads the top-level preload; bun test reads only [test].preload.
+preload = ["./src/bun-cloudflare-workers.ts"]
+
+[test]
 preload = ["./src/bun-cloudflare-workers.ts"]

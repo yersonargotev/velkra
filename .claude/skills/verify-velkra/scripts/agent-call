@@ -1,0 +1,86 @@
+#!/usr/bin/env bun
+/**
+ * Calls the API at $VELKRA_API_URL as the agent agent-login connected, with
+ * $VELKRA_AGENT_TOKEN as its bearer.
+ *
+ *   agent-call <tool> [json]          MCP tools/call; prints the tool's JSON
+ *   agent-call --rest <name> [json]   POST /api/<name>; prints the JSON body
+ *   agent-call --list                 MCP tools/list; prints each tool's name
+ *                                     and whether it is read-only
+ *
+ * The input defaults to {}. Before the JSON it prints one status line:
+ * `HTTP <status>`, and for a tool error also `tool error`. It exits 0
+ * whenever the API answered, refusals included, so a recipe can read them.
+ */
+const api = process.env.VELKRA_API_URL;
+const token = process.env.VELKRA_AGENT_TOKEN;
+if (!api || !token) {
+  console.error("Set VELKRA_API_URL and VELKRA_AGENT_TOKEN (eval agent-login's last line).");
+  process.exit(64);
+}
+const [first, ...rest] = process.argv.slice(2);
+const auth = { authorization: `Bearer ${token}` };
+const print = (value: unknown) => console.log(JSON.stringify(value, null, 2));
+
+async function body(response: Response): Promise<unknown> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+async function mcp(method: string, params: object) {
+  const response = await fetch(new URL("/mcp", api), {
+    method: "POST",
+    headers: {
+      ...auth,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  console.log(`HTTP ${response.status}`);
+  return { response, answer: (await body(response)) as { result?: any; error?: unknown } };
+}
+
+if (first === "--rest") {
+  const [name, input = "{}"] = rest;
+  if (!name) process.exit(64);
+  const response = await fetch(new URL(`/api/${name}`, api), {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: input,
+  });
+  console.log(`HTTP ${response.status}`);
+  print(await body(response));
+} else if (first === "--list") {
+  const { answer } = await mcp("tools/list", {});
+  if (!answer.result) print(answer);
+  else
+    for (const tool of answer.result.tools)
+      console.log(`${tool.name}${tool.annotations?.readOnlyHint ? " (read-only)" : ""}`);
+} else if (first) {
+  const { answer } = await mcp("tools/call", {
+    name: first,
+    arguments: JSON.parse(rest[0] ?? "{}"),
+  });
+  const result = answer.result;
+  if (!result) print(answer);
+  else {
+    if (result.isError) console.log("tool error");
+    const text: unknown = result.content?.[0]?.text;
+    let shown: unknown = result.structuredContent ?? result;
+    if (!result.structuredContent && typeof text === "string")
+      try {
+        shown = JSON.parse(text);
+      } catch {
+        shown = text;
+      }
+    print(shown);
+  }
+} else {
+  console.error("Usage: agent-call <tool> [json] | --rest <name> [json] | --list");
+  process.exit(64);
+}
