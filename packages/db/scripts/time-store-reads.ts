@@ -1,21 +1,23 @@
 /**
  * Times what one agent call costs when the API runs core against the Store's
- * database over HTTP (ADR 0005): each query reads and folds the event log.
+ * database over HTTP (ADR 0005), as apps/server/src/store/store-events.ts
+ * reads it: a cold call reads the whole event log and folds it, a warm one
+ * reads only what changed since the last call and folds the log it kept.
  *
  *   SYNC_AUTH_TOKEN=$(turso db tokens create <db> -e 1d -r) bun run db:time-store-reads <https-url>
  *
- * For each query it prints the median of five runs over HTTP, how many
- * EventStore reads it made, and the median run with the database's answers replayed
- * from memory: parsing, decoding, and folding, the CPU time a Worker is billed
- * for. It only reads.
+ * For each query it prints the median of five cold calls, of five warm calls,
+ * and of five folds of the kept log alone: the CPU time a Worker is billed
+ * for. A Store without the redaction log (`bun run db:prepare-store`) has no
+ * warm calls. It only reads.
  */
 import { listProducts } from "@velkra/core/catalog";
-import type { EventStore, Ports } from "@velkra/core/events";
+import type { ArrivedEvent, EventStore, Ports } from "@velkra/core/events";
 import { reviewList } from "@velkra/core/oversight";
 import { periodReport, presetPeriod, stockReport } from "@velkra/core/reports";
 
 import { execute } from "../src/pipeline";
-import { openStoreEvents } from "../src/store";
+import { openStoreEvents, type StoreCursor } from "../src/store";
 
 const RUNS = 5;
 
@@ -37,35 +39,18 @@ const queries: Record<string, (ports: Ports) => Promise<unknown>> = {
     ),
 };
 
-/** Counts the EventStore calls a query makes. */
-function counted(events: EventStore) {
-  let calls = 0;
-  const counting: EventStore = {
-    append: (event) => (calls++, events.append(event)),
-    ofType: (type) => (calls++, events.ofType(type)),
-    byId: (id) => (calls++, events.byId(id)),
-    all: () => (calls++, events.all()),
-    redact: (id, payload) => (calls++, events.redact(id, payload)),
-  };
-  return { events: counting, calls: () => calls };
-}
+const refused = () => Promise.reject(new Error("Timing only reads."));
 
-/** Fetch, recording each answer, or replaying it once `replaying` is set. */
-const network = globalThis.fetch;
-const answers = new Map<string, string>();
-let replaying = false;
-globalThis.fetch = Object.assign(
-  async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-    const key = typeof init?.body === "string" ? init.body : "";
-    const recorded = replaying ? answers.get(key) : undefined;
-    if (recorded !== undefined) return new Response(recorded);
-    const response = await network(input, init);
-    const body = await response.text();
-    if (response.ok) answers.set(key, body);
-    return new Response(body, response);
-  },
-  network,
-);
+/** Core's reads answered from a log already in memory, as the API answers a call's. */
+function kept(log: ArrivedEvent[]): EventStore {
+  return {
+    append: refused,
+    redact: refused,
+    ofType: async (type) => log.filter((event) => event.type === type),
+    byId: async (id) => log.find((event) => event.id === id) ?? null,
+    all: async () => [...log],
+  };
+}
 
 async function median(run: () => Promise<unknown>) {
   const times: number[] = [];
@@ -94,22 +79,35 @@ const clock = { now: () => new Date() };
 const roundTrip = await median(() => execute(connection, "select 1"));
 console.log(`One statement's round trip: ${roundTrip} ms`);
 const readStarted = performance.now();
-const all = await store.all();
-const bytes = JSON.stringify(all).length;
+const whole = await store.changes(null);
+const bytes = JSON.stringify(whole.events).length;
 console.log(
-  `events.all(): ${all.length} events, ${Math.round(bytes / 1024)} KiB, ${Math.round(performance.now() - readStarted)} ms`,
+  `Whole log: ${whole.events.length} events, ${Math.round(bytes / 1024)} KiB, ${Math.round(performance.now() - readStarted)} ms`,
 );
-for (const [name, query] of Object.entries(queries)) {
-  const http = counted(store);
-  // oxlint-disable-next-line eslint/no-await-in-loop -- one query at a time
-  const overHttp = await median(() =>
-    query({ events: http.events, clock, ids }),
-  );
-  replaying = true;
-  // oxlint-disable-next-line eslint/no-await-in-loop -- one query at a time
-  const cpu = await median(() => query({ events: store, clock, ids }));
-  replaying = false;
+const cursor: StoreCursor | null = whole.cursor;
+if (cursor)
   console.log(
-    `${name}: ${overHttp} ms over HTTP (${http.calls() / RUNS} EventStore reads), ${cpu} ms with answers replayed`,
+    `Catching up when nothing changed: ${await median(() => store.changes(cursor))} ms`,
   );
+else
+  console.log(
+    "No redaction log, so every call reads the whole log: run `bun run db:prepare-store`.",
+  );
+
+const log = kept(whole.events);
+for (const [name, query] of Object.entries(queries)) {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- one query at a time
+  const cold = await median(async () =>
+    query({ events: kept((await store.changes(null)).events), clock, ids }),
+  );
+  const warm = cursor
+    ? // oxlint-disable-next-line eslint/no-await-in-loop -- one query at a time
+      `${await median(async () => {
+        await store.changes(cursor);
+        await query({ events: log, clock, ids });
+      })} ms warm`
+    : "no warm call";
+  // oxlint-disable-next-line eslint/no-await-in-loop -- one query at a time
+  const fold = await median(() => query({ events: log, clock, ids }));
+  console.log(`${name}: ${cold} ms cold, ${warm}, ${fold} ms folding`);
 }

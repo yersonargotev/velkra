@@ -10,7 +10,7 @@ import { execute, type StoreConnection } from "./pipeline";
  * its next pull.
  *
  * Neither the table nor the trigger is in a Device migration: they are
- * created once on the Store's database with `bun run db:stamp-arrivals`.
+ * created once on the Store's database with `bun run db:prepare-store`.
  * The table stays out of the Drizzle schema for the same reason.
  */
 export const eventArrivals = sqliteTable("event_arrivals", {

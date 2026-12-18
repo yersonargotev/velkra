@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { type Client, createClient } from "@libsql/client";
 
-import type { ArrivedEvent, EventStore, Ports } from "@velkra/core/events";
+import type { ArrivedEvent, Ports } from "@velkra/core/events";
+import type { StoreEventLog } from "@velkra/db/store";
 
 import { openAccess } from "../src/access";
 import { memoryKv } from "../src/agents/memory-kv";
 import { createApp } from "../src/app";
-import { readOnce } from "../src/store/store-events";
+import { keptLog } from "../src/store/store-events";
 
 /** A Clock the test moves by hand. */
 export function fixedClock(iso: string) {
@@ -21,13 +22,18 @@ export function fixedClock(iso: string) {
 }
 
 /**
- * The Store's Business Events in memory, as the API reads and appends them on
- * the Store's database. Core's rules are tested on Turso in packages/db.
+ * The Store's Business Events in memory, as the API reads, appends, and
+ * follows them on the Store's database, with how many events each of the
+ * API's reads returned. Core's rules, and the Store's reads, are tested on
+ * Turso in packages/db.
  */
-function memoryEventStore(): EventStore {
+function memoryEventStore() {
+  // In the order the Store received them, as its rowids number them.
   const stored: ArrivedEvent[] = [];
+  const redactions: string[] = [];
   const sequences = new Map<string, number>();
-  return {
+  const reads: number[] = [];
+  const store: StoreEventLog = {
     async append(event) {
       const deviceSeq = (sequences.get(event.deviceId) ?? 0) + 1;
       sequences.set(event.deviceId, deviceSeq);
@@ -39,10 +45,27 @@ function memoryEventStore(): EventStore {
     byId: async (id) => stored.find((event) => event.id === id) ?? null,
     all: async () => [...stored],
     async redact(id, payload) {
-      const found = stored.find((event) => event.id === id);
-      if (found) found.payload = payload;
+      const at = stored.findIndex((event) => event.id === id);
+      const found = stored[at];
+      if (!found) return;
+      // Readers hold copies of what they read, as from the Store's database.
+      stored[at] = { ...found, payload };
+      redactions.push(id);
+    },
+    async changes(since) {
+      const from = since ?? { events: 0, redactions: 0 };
+      const redacted = new Set(redactions.slice(from.redactions));
+      const events = stored.filter(
+        (event, i) => i >= from.events || redacted.has(event.id),
+      );
+      reads.push(events.length);
+      return {
+        events,
+        cursor: { events: stored.length, redactions: redactions.length },
+      };
     },
   };
+  return { store, reads };
 }
 
 /** Where the in-process API is served, as agents reach it. */
@@ -57,12 +80,13 @@ export async function inProcessApi(
 ) {
   const clock = fixedClock("2026-12-15T15:00:00Z");
   const access = await openAccess(accessDatabase, clock);
-  const events = memoryEventStore();
+  const { store: events, reads } = memoryEventStore();
+  const view = keptLog();
   const app = createApp({
     ...access,
     syncUrl: "libsql://velkra-store.turso.io",
-    // Each call reads the Store once, as the API does.
-    store: async () => readOnce(events),
+    // The log kept between calls, as a Worker's isolate keeps it.
+    store: async () => view(events),
     oauthKv: memoryKv(),
     origin: API_ORIGIN,
     clock,
@@ -138,6 +162,8 @@ export async function inProcessApi(
     bootstrapCode,
     enrolledDevice,
     ports,
+    /** How many events each of the API's reads of the Store returned, in order. */
+    storeReads: () => [...reads],
   };
 }
 

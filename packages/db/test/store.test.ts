@@ -1,11 +1,23 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { listExpenses, recordExpense } from "@velkra/core/cash";
+import {
+  anonymizeCustomer,
+  listCustomers,
+  recordCustomer,
+} from "@velkra/core/customers";
 import type { Actor, Ports } from "@velkra/core/events";
 
 import { stampArrivals } from "../src/arrivals";
+import { logRedactions } from "../src/redactions";
 import { openStoreEvents } from "../src/store";
-import { fixedClock, scratchSpace, seller, sequentialIds } from "./support";
+import {
+  administrator,
+  fixedClock,
+  scratchSpace,
+  seller,
+  sequentialIds,
+} from "./support";
 
 const scratch = scratchSpace();
 afterAll(scratch.cleanUp);
@@ -102,5 +114,109 @@ describe("an event the API records reaches phones on their next sync", () => {
         ["Recibo de luz", "device-a"],
         ["Taxi al banco", agent.deviceId],
       ]);
+  });
+});
+
+const laura = {
+  name: "Laura Gómez",
+  phone: "300 123 4567",
+  address: "",
+  identityDocument: "",
+  dataConsent: true,
+};
+
+/** Each event's type, and its Customer's name when it names one. */
+function described(events: { type: string; payload: unknown }[]) {
+  return events
+    .map(({ type, payload }) => {
+      const details = (payload as { details?: { name: string } | null })
+        .details;
+      return details === undefined ? type : `${type}: ${details?.name ?? null}`;
+    })
+    .toSorted();
+}
+
+describe("the API learns what changed in the Store since it last read", () => {
+  test("only the events a phone pushed since, with their arrival stamped", async () => {
+    const { url, phone, api } = await storeWithPhone();
+    await logRedactions({ url });
+    const store = openStoreEvents({ url });
+    await recordExpense(phone.ports, seller, rent);
+    await phone.client.push();
+
+    const whole = await store.changes(null);
+    expect(described(whole.events)).toEqual(["ExpenseRecorded"]);
+    if (!whole.cursor) throw new Error("The Store keeps a redaction log.");
+
+    await recordExpense(api, agent, taxi);
+    const pushStarted = Date.now();
+    await recordCustomer(phone.ports, seller, laura);
+    await phone.client.push();
+    const since = await store.changes(whole.cursor);
+
+    expect(described(since.events)).toEqual([
+      "CustomerRecorded: Laura Gómez",
+      "ExpenseRecorded",
+    ]);
+    const pushed = since.events.find(({ type }) => type === "CustomerRecorded");
+    expect(pushed?.arrivedAt?.getTime()).toBeGreaterThanOrEqual(pushStarted);
+    if (!since.cursor) throw new Error("The Store keeps a redaction log.");
+    expect((await store.changes(since.cursor)).events).toEqual([]);
+  });
+
+  test("the events a phone redacted since, even ones recorded before", async () => {
+    const { url, phone } = await storeWithPhone();
+    await logRedactions({ url });
+    const store = openStoreEvents({ url });
+    await recordCustomer(phone.ports, seller, laura);
+    await phone.client.push();
+    const { cursor } = await store.changes(null);
+    if (!cursor) throw new Error("The Store keeps a redaction log.");
+
+    const [customer] = await listCustomers(phone.ports);
+    await anonymizeCustomer(phone.ports, administrator, {
+      customerId: customer?.id ?? "",
+    });
+    await phone.client.push();
+    const since = await store.changes(cursor);
+
+    expect(described(since.events)).toEqual([
+      "CustomerAnonymized",
+      "CustomerRecorded: null",
+    ]);
+    if (!since.cursor) throw new Error("The Store keeps a redaction log.");
+    expect((await store.changes(since.cursor)).events).toEqual([]);
+  });
+
+  test("a redaction the API makes itself", async () => {
+    const { url, phone } = await storeWithPhone();
+    await logRedactions({ url });
+    const store = openStoreEvents({ url });
+    await recordCustomer(phone.ports, seller, laura);
+    await phone.client.push();
+    const { events, cursor } = await store.changes(null);
+    if (!cursor) throw new Error("The Store keeps a redaction log.");
+    const [recorded] = events;
+
+    await store.redact(recorded?.id ?? "", {
+      ...(recorded?.payload as object),
+      details: null,
+    });
+
+    expect(described((await store.changes(cursor)).events)).toEqual([
+      "CustomerRecorded: null",
+    ]);
+  });
+
+  test("a Store without the redaction log is only ever read whole", async () => {
+    const { url, phone } = await storeWithPhone();
+    const store = openStoreEvents({ url });
+    await recordExpense(phone.ports, seller, rent);
+    await phone.client.push();
+
+    expect(await store.changes(null)).toEqual({
+      events: await store.all(),
+      cursor: null,
+    });
   });
 });

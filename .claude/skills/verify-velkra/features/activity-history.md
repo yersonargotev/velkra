@@ -21,7 +21,7 @@ The Administrator's `Actividad` screen lists every Business Event the Device hol
 Preconditions:
 
 - Baseline from [README.md](./README.md), unlocked as `Marta`, with a Seller `Beto` (PIN `2580`) created as in [Manage Users](./manage-users.md).
-- For `activity-arrival`, a sync server and an API that points at it, as in [Device status](./device-status.md), and the Store stamping arrivals: once the first Device has enrolled and synced, run `bun run db:stamp-arrivals http://127.0.0.1:$VELKRA_SYNC_PORT` (it prints `The Store now stamps when each Business Event reaches it.`). Without a sync server every row reads `Sincronización sin confirmar`.
+- For `activity-arrival`, a sync server and an API that points at it, as in [Device status](./device-status.md), and the Store stamping arrivals: once the first Device has enrolled and synced, run `bun run db:prepare-store http://127.0.0.1:$VELKRA_SYNC_PORT` (it prints `The Store now stamps when each Business Event reaches it and logs each redaction.`). Without a sync server every row reads `Sincronización sin confirmar`.
 
 - **Open.** Click `getByRole('link', { name: 'Actividad' })`. The heading `Actividad` and the region `Registros (<n>)` appear, with Marta's `Usuario creado` rows.
 - **Rows.** Switch to Beto as in [Unlock a session](./unlock-session.md), record an Expense as in [Record an Expense](./record-expense.md), switch back to Marta, and reopen `Actividad`. The first row reads `Gasto registrado`, `Beto · Teléfono A`, and `Registrado:` with the current Bogota time (`TZ=America/Bogota date`), even though the browser runs in `Asia/Tokyo`.
