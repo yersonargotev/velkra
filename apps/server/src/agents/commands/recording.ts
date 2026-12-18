@@ -7,15 +7,18 @@ import type {
 } from "@velkra/core/events";
 
 /**
- * The Store's events as one write sees them: every event it appends is kept,
- * so its answer lists them. A dry run keeps them without storing them, and
- * its later reads see them as the Store would, so the command runs exactly
- * as a real call does.
+ * The Store's events as one write sees them: every event it appends is kept
+ * apart, numbered as the Store would number it, and its later reads see them
+ * as the Store would, so the command runs exactly as against the Store.
+ * Nothing reaches the Store until `commit`, which only a write whose
+ * commands all succeeded calls: a Purchase whose payment is refused records
+ * nothing, and a dry run never commits.
  */
-export function recording(store: EventStore, dryRun: boolean) {
+export function recording(store: EventStore) {
   const appended: BusinessEvent[] = [];
+  const redactions = new Map<string, unknown>();
   const own = (match: (event: BusinessEvent) => boolean) =>
-    dryRun ? appended.filter(match) : [];
+    appended.filter(match);
 
   /** The sequence the Store would give the event: its Device's next. */
   async function nextSeq(deviceId: string) {
@@ -27,11 +30,9 @@ export function recording(store: EventStore, dryRun: boolean) {
 
   const events: EventStore = {
     async append(event) {
-      const stored = dryRun
-        ? { ...event, deviceSeq: await nextSeq(event.deviceId) }
-        : await store.append(event);
-      appended.push(stored);
-      return stored;
+      const kept = { ...event, deviceSeq: await nextSeq(event.deviceId) };
+      appended.push(kept);
+      return kept;
     },
     ofType: async (type) => [
       ...(await store.ofType(type)),
@@ -48,10 +49,23 @@ export function recording(store: EventStore, dryRun: boolean) {
     async redact(id, payload) {
       const kept = own((event) => event.id === id)[0];
       if (kept) kept.payload = payload;
-      else if (!dryRun) await store.redact(id, payload);
+      else redactions.set(id, payload);
     },
   };
-  return { events, appended };
+
+  /** Stores what the write kept, in order, and answers the events as the Store numbered them. */
+  async function commit() {
+    const stored: BusinessEvent[] = [];
+    for (const { deviceSeq: _, ...event } of appended)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- in the order the command recorded them
+      stored.push(await store.append(event));
+    for (const [id, payload] of redactions)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time, as the command made them
+      await store.redact(id, payload);
+    return stored;
+  }
+
+  return { events, appended, commit };
 }
 
 /**

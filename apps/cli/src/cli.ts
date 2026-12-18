@@ -63,6 +63,13 @@ function coerce(value: string | true, schema: JsonSchema | undefined) {
   if (type === "boolean" && (value === "true" || value === "false"))
     return value === "true";
   if (type === "array" || type === "object") return parseJson(value) ?? value;
+  // A union with an object or a list, as a payment's source, takes JSON too.
+  if (
+    schema?.anyOf?.some(
+      ({ type: member }) => member === "object" || member === "array",
+    )
+  )
+    return parseJson(value) ?? value;
   return value;
 }
 

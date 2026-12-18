@@ -10,7 +10,7 @@ import {
   recordStockCount,
 } from "@velkra/core/stock";
 
-import { listed, noInput, read, write } from "./command";
+import { listed, noInput, read, write, WRITE_NOTE } from "./command";
 
 const productId = z.string().describe("The Product's id.");
 const countId = z
@@ -19,9 +19,6 @@ const countId = z
 const reason = z
   .string()
   .describe("Why, as the Administrator would write it on the phone.");
-
-const WRITE_NOTE =
-  " Records Business Events as the Administrator, with the Agent Connection as their Device.";
 
 const WRITES = [
   write({

@@ -16,7 +16,7 @@ import {
 import { listSales } from "@velkra/core/sales";
 import { listStock, serialsByProduct } from "@velkra/core/stock";
 
-import { listed, noInput, read, write } from "./command";
+import { listed, noInput, read, write, WRITE_NOTE } from "./command";
 
 const productId = z.string().describe("The Product's id.");
 const categoryId = z.string().describe("The Category's id.");
@@ -55,9 +55,6 @@ const categoryDetails = {
 /** Optional text as core's fields hold it: blank for none. */
 const text = (value: string | null | undefined, current: string) =>
   value === undefined ? current : (value ?? "");
-
-const WRITE_NOTE =
-  " Records Business Events as the Administrator, with the Agent Connection as their Device.";
 
 const WRITES = [
   write({

@@ -529,6 +529,50 @@ describe("a write takes --dry-run, generated with the command", () => {
     expect(help.stdout).toMatch(/--dry-run +Records nothing/);
   });
 
+  test("a union field, as a payment's source, takes its JSON", async () => {
+    const { velkra, api } = await loggedIn();
+    const supplier = await velkra(
+      "purchasing",
+      "record_supplier",
+      "--store",
+      "staging",
+      "--name",
+      "Muebles Andinos",
+      "--phone",
+      "3001234567",
+      "--json",
+    );
+    const { events } = json(supplier.stdout) as { events: { id: string }[] };
+    const supplierId = String(events[0]?.id);
+
+    const advance = await velkra(
+      "purchasing",
+      "record_supplier_payment",
+      "--store",
+      "staging",
+      "--supplier-id",
+      supplierId,
+      "--amount",
+      "500000",
+      "--source",
+      '{"kind":"register","method":"cash"}',
+      "--json",
+    );
+
+    expect(advance.code).toBe(0);
+    expect(json(advance.stdout)).toMatchObject({
+      events: [
+        {
+          type: "SupplierPaymentRecorded",
+          payload: { amount: 500000, source: { kind: "register" } },
+        },
+      ],
+    });
+    expect(await api.ports.events.all()).toContainEqual(
+      expect.objectContaining({ type: "SupplierPaymentRecorded" }),
+    );
+  });
+
   test("a refused write exits 1 with core's refusal", async () => {
     const { velkra } = await loggedIn();
     await velkra(

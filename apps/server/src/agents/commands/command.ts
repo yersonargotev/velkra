@@ -92,6 +92,10 @@ export function read<Input extends z.ZodObject>(command: {
   };
 }
 
+/** What every write's description ends with. */
+export const WRITE_NOTE =
+  " Records Business Events as the Administrator, with the Agent Connection as their Device.";
+
 /** What every write takes beside its own input. */
 const WRITE_OPTIONS = {
   dryRun: z
@@ -165,7 +169,7 @@ export function write<Input extends z.ZodObject>(command: {
         const recorded = await recordedFor(ports.events, requestId);
         if (recorded.length > 0) return answer(recorded, true);
       }
-      const { events, appended } = recording(ports.events, dryRun);
+      const { events, appended, commit } = recording(ports.events);
       const result = await command.run(
         {
           actor,
@@ -177,7 +181,8 @@ export function write<Input extends z.ZodObject>(command: {
         },
         own,
       );
-      return result.ok ? answer(appended, false) : result;
+      if (!result.ok) return result;
+      return answer(dryRun ? appended : await commit(), false);
     },
   };
 }

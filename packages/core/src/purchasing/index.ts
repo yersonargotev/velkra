@@ -86,4 +86,5 @@ export {
   type SupplierChange,
   type SupplierDetails,
   type SupplierDetailsInput,
+  supplierDetailsInput,
 } from "./suppliers";
