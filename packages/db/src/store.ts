@@ -4,24 +4,50 @@
  * next pull, as a push from another Device does, and the Store stamps their
  * arrival as it stamps a push's (arrivals.ts).
  */
+import { asc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { drizzle, type SqliteProxyExecutors } from "drizzle-orm/sqlite-proxy";
 import { tursoDatabaseCodecs } from "drizzle-orm/tursodatabase";
 
-import type { EventStore } from "@velkra/core/events";
+import type { ArrivedEvent, EventStore } from "@velkra/core/events";
 
-import { createEventStore } from "./event-store";
+import { eventArrivals } from "./arrivals";
+import { createEventStore, toEvent } from "./event-store";
 import { execute, type StoreConnection } from "./pipeline";
+import { eventRedactions } from "./redactions";
+import { businessEvents } from "./schema";
+
+/** Where a reader of the Store's events left off: the last row and the last redaction it read. */
+export type StoreCursor = { events: number; redactions: number };
+
+export type StoreChanges = {
+  /**
+   * The events recorded or redacted after the cursor asked from, in the
+   * order `all` reads them; every event when it asked from none, or when
+   * `cursor` is null.
+   */
+  events: ArrivedEvent[];
+  /**
+   * Where to ask from next. Null when the Store keeps no redaction log
+   * (`bun run db:prepare-store`): only a whole read then sees every redaction.
+   */
+  cursor: StoreCursor | null;
+};
+
+/** The Store's EventStore, which can also say what changed since a cursor. */
+export type StoreEventLog = EventStore & {
+  changes(since: StoreCursor | null): Promise<StoreChanges>;
+};
 
 /** The EventStore on the Store's Turso database, one statement per request. */
-export function openStoreEvents(store: StoreConnection): EventStore {
+export function openStoreEvents(store: StoreConnection): StoreEventLog {
   // Rows as arrays or objects, as Drizzle asks; its executor types take any.
   async function all(
-    sql: string,
+    statement: string,
     params: unknown[],
     mode?: "array" | "object",
     // oxlint-disable-next-line typescript/no-explicit-any -- see above
   ): Promise<any[]> {
-    const result = await execute(store, sql, params);
+    const result = await execute(store, statement, params);
     if (mode !== "object") return result.rows;
     return result.rows.map((row) =>
       Object.fromEntries(result.columns.map((name, i) => [name, row[i]])),
@@ -29,10 +55,67 @@ export function openStoreEvents(store: StoreConnection): EventStore {
   }
   const executors: SqliteProxyExecutors = {
     all,
-    get: async (sql: string, params: unknown[], mode?: "array" | "object") =>
-      (await all(sql, params, mode))[0],
-    run: (sql, params) => execute(store, sql, params),
+    get: async (
+      statement: string,
+      params: unknown[],
+      mode?: "array" | "object",
+    ) => (await all(statement, params, mode))[0],
+    run: (statement, params) => execute(store, statement, params),
   };
   // The codecs of a Device's database: the Store runs the same engine.
-  return createEventStore(drizzle(executors, { codecs: tursoDatabaseCodecs }));
+  const db = drizzle(executors, { codecs: tursoDatabaseCodecs });
+  const events = createEventStore(db);
+
+  /** The events past `from`, in one statement, so one consistent read. */
+  async function changedSince(from: StoreCursor): Promise<StoreChanges> {
+    // Rows are never deleted, so each new one takes a higher rowid.
+    const rowid = sql<number>`${businessEvents}.rowid`;
+    const rows = await db
+      .select({
+        rowid,
+        event: businessEvents,
+        arrivedAt: eventArrivals.arrivedAt,
+        redactions: sql<number>`(select coalesce(max(${eventRedactions.seq}), 0) from ${eventRedactions})`,
+      })
+      .from(businessEvents)
+      .leftJoin(eventArrivals, eq(eventArrivals.eventId, businessEvents.id))
+      .where(
+        or(
+          gt(rowid, from.events),
+          inArray(
+            businessEvents.id,
+            db
+              .select({ id: eventRedactions.eventId })
+              .from(eventRedactions)
+              .where(gt(eventRedactions.seq, from.redactions)),
+          ),
+        ),
+      )
+      .orderBy(asc(businessEvents.deviceTime), asc(businessEvents.id));
+    return {
+      events: rows.map(({ event, arrivedAt }) =>
+        Object.assign(toEvent(event), { arrivedAt }),
+      ),
+      cursor: {
+        events: rows.reduce(
+          (last, row) => Math.max(last, row.rowid),
+          from.events,
+        ),
+        // Every redaction names an event, so none past `from` returned no row.
+        redactions: rows[0]?.redactions ?? from.redactions,
+      },
+    };
+  }
+
+  return {
+    ...events,
+    async changes(since) {
+      if (since) return changedSince(since);
+      const logs = (await db.all(
+        sql`select 1 from sqlite_schema where name in ('event_arrivals', 'event_redactions', 'log_redaction')`,
+      )) as unknown[];
+      if (logs.length < 3) return { events: await events.all(), cursor: null };
+      return changedSince({ events: 0, redactions: 0 });
+    },
+  };
 }

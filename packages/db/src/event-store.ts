@@ -12,7 +12,8 @@ type Database = SQLiteAsyncDatabase<"async", any, any>;
 
 type Row = typeof businessEvents.$inferSelect;
 
-function toEvent(row: Row): BusinessEvent {
+/** A row of `business_events` as core reads it. */
+export function toEvent(row: Row): BusinessEvent {
   const { authorizedBy, authorizationReason, ...rest } = row;
   return {
     ...rest,

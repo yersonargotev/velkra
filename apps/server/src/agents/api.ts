@@ -13,8 +13,8 @@ import {
 import { connectionId } from "./tokens";
 
 /**
- * The context an Agent Connection's commands run in: the Store's events,
- * read once per call, acted on as the Administrator who approved it, while
+ * The context an Agent Connection's commands run in: the Store's events as
+ * of the call (store-events.ts), acted on as the Administrator who approved it, while
  * the Store's events still name her one. Every Business Event it records
  * names the Agent Connection as its Device.
  */
