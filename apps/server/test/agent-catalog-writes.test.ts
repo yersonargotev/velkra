@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import { listCategories, listProducts } from "@velkra/core/catalog";
 
-import { connected, mcpClient } from "./agent-login";
+import { connectedAgent as agent } from "./agent-login";
 
 /** Every catalog write agents reach, by the name both MCP and REST answer to. */
 const WRITES = [
@@ -15,44 +15,6 @@ const WRITES = [
   "catalog_edit_category",
   "catalog_deactivate_category",
 ];
-
-/** Claude Code connected to Marta's Store, over MCP and REST. */
-async function agent() {
-  const setup = await connected();
-  const { api, tokens } = setup;
-  const client = await mcpClient(api, tokens.access_token);
-
-  /** A command over MCP: its JSON, and whether it was a tool error. */
-  async function call(name: string, input: Record<string, unknown>) {
-    const result = await client.callTool({ name, arguments: input });
-    return {
-      isError: result.isError === true,
-      // Tests read the answer's fields directly.
-      // oxlint-disable-next-line typescript/no-explicit-any
-      body: result.structuredContent as Record<string, any>,
-    };
-  }
-
-  /** A command over REST. */
-  async function rest(name: string, input: unknown) {
-    const response = await api.fetch(`/api/${name}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${tokens.access_token}`,
-      },
-      body: JSON.stringify(input),
-    });
-    // oxlint-disable-next-line typescript/no-explicit-any
-    const body: Record<string, any> = JSON.parse(await response.text());
-    return { status: response.status, body };
-  }
-
-  /** Every event in the Store, as phones receive them. */
-  const stored = () => api.ports.events.all();
-
-  return { ...setup, client, call, rest, stored };
-}
 
 const SOFA = {
   name: "Sofá 3 puestos",
@@ -69,7 +31,8 @@ describe("the catalog's writes are MCP tools that are not read-only", () => {
     const { tools } = await client.listTools();
 
     const writes = tools.filter(
-      ({ annotations }) => annotations?.readOnlyHint === false,
+      ({ name, annotations }) =>
+        annotations?.readOnlyHint === false && name.startsWith("catalog_"),
     );
     expect(writes.map(({ name }) => name)).toEqual(WRITES);
     for (const tool of writes) {
