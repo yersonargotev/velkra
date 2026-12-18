@@ -7,16 +7,9 @@ import { join } from "node:path";
 import { store } from "server/test/agent-login";
 import { API_ORIGIN } from "server/test/support";
 
-import { listExpenses, recordExpense } from "@velkra/core/cash";
-import {
-  createCategory,
-  createProduct,
-  listCategories,
-} from "@velkra/core/catalog";
-import { reviewList } from "@velkra/core/oversight";
-import { listSuppliers, recordSupplier } from "@velkra/core/purchasing";
-import { periodReport } from "@velkra/core/reports";
-import { listStock } from "@velkra/core/stock";
+import { recordExpense } from "@velkra/core/cash";
+import { createCategory, createProduct } from "@velkra/core/catalog";
+import { recordSupplier } from "@velkra/core/purchasing";
 
 import { run } from "../src/cli";
 
@@ -108,11 +101,6 @@ function json(text: string) {
   return JSON.parse(text) as Record<string, unknown>;
 }
 
-/** A value as JSON carries it: dates as strings. */
-function asJson(value: unknown) {
-  return JSON.parse(JSON.stringify(value)) as unknown;
-}
-
 describe("velkra login opens the authorization page, and the Administrator approves it on her phone", () => {
   test("the login is saved as a profile, readable by its owner only, and names the computer", async () => {
     const { login, approvals, configDir } = await loggedIn();
@@ -162,8 +150,8 @@ describe("velkra login opens the authorization page, and the Administrator appro
   });
 });
 
-describe("every read of the catalog, one per domain, answers what core returns", () => {
-  test("reports, catalog, stock, purchasing, cash, and oversight", async () => {
+describe("every read of the catalog runs as velkra <domain> <command>", () => {
+  test("one per domain: reports, catalog, stock, purchasing, cash, and oversight", async () => {
     const { velkra, api, martaOnA } = await loggedIn();
     const ports = api.ports;
     const category = await createCategory(ports, martaOnA, {
@@ -246,35 +234,26 @@ describe("every read of the catalog, one per domain, answers what core returns",
         code: 0,
         stderr: "",
       });
-    const report = await periodReport(ports, martaOnA, period);
-    if (!report.ok) throw new Error(report.error.kind);
-    expect(json(reads.reports.stdout)).toEqual(
-      asJson({ report: report.report }) as Record<string, unknown>,
-    );
-    expect(json(reads.catalog.stdout)).toEqual(
-      asJson({ categories: await listCategories(ports) }) as Record<
-        string,
-        unknown
-      >,
-    );
-    expect(json(reads.stock.stdout)).toEqual(
-      asJson({ stock: await listStock(ports) }) as Record<string, unknown>,
-    );
-    expect(json(reads.purchasing.stdout)).toEqual(
-      asJson({ suppliers: await listSuppliers(ports) }) as Record<
-        string,
-        unknown
-      >,
-    );
-    expect(json(reads.cash.stdout)).toEqual(
-      asJson({ expenses: await listExpenses(ports) }) as Record<
-        string,
-        unknown
-      >,
-    );
-    expect(json(reads.oversight.stdout)).toEqual(
-      asJson({ items: await reviewList(ports) }) as Record<string, unknown>,
-    );
+    // Each read passes the API's answer through: what it answers is core's,
+    // as the API's own tests show.
+    expect(json(reads.reports.stdout)).toMatchObject({
+      report: { period },
+    });
+    expect(reads.reports.stdout).toContain("85000");
+    expect(json(reads.catalog.stdout)).toMatchObject({
+      categories: [{ id: category.category.id, name: "Salas" }],
+    });
+    expect(reads.stock.stdout).toContain(sofa.product.id);
+    expect(json(reads.purchasing.stdout)).toMatchObject({
+      suppliers: [{ details: { name: "Muebles Andes" } }],
+    });
+    expect(json(reads.cash.stdout)).toMatchObject({
+      expenses: [{ amount: 85_000, description: "Recibo de luz" }],
+    });
+    // A Product without a Reference Price is flagged for her review.
+    expect(json(reads.oversight.stdout)).toMatchObject({
+      items: [{ flag: { reason: "ProductWithoutReferencePrice" } }],
+    });
   });
 
   test("fields come from flags as their schema types them, and the answer reads as text without --json", async () => {

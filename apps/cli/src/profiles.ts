@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { Failure } from "./failure";
+import { parseJson } from "./json";
 
 const session = z.object({
   clientId: z.string(),
@@ -43,13 +44,8 @@ export async function readProfiles(dir: string) {
     if (missing(error)) return {};
     throw error;
   }
-  let parsed;
-  try {
-    parsed = profilesFile.safeParse(JSON.parse(text));
-  } catch {
-    parsed = null;
-  }
-  if (!parsed?.success)
+  const parsed = profilesFile.safeParse(parseJson(text));
+  if (!parsed.success)
     throw new Failure(
       `${path} is not a profiles file: delete it and log in again.`,
     );

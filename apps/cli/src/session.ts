@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { z } from "zod";
 
 import { Failure } from "./failure";
+import { parseJson } from "./json";
 import type { Profile, Session } from "./profiles";
 
 /** What reaching a Store takes: HTTP and a clock. */
@@ -67,14 +68,9 @@ async function reach(http: Http, url: string, init?: RequestInit) {
   }
 }
 
-/** A JSON body, or null when it is none. */
-async function jsonBody(response: Response): Promise<unknown> {
-  const text = await response.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+/** A response's JSON body, or undefined when it is none. */
+async function jsonBody(response: Response) {
+  return parseJson(await response.text());
 }
 
 /** The answer `schema` reads, or a failure naming what the server said instead. */

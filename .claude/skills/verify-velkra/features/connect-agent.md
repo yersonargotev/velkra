@@ -53,6 +53,7 @@ Listing and revoking Agent Connections are in [Manage Devices](./manage-devices.
 
 ## Gotchas
 
+- `velkra login` runs `open` (macOS) or `xdg-open` (Linux) on the authorization page, which would open the person's own browser: put a folder holding a no-op script of that name first on `PATH` for the run, and open the printed address in the agent session instead.
 - The page refreshes itself every 3 seconds while it waits, so a snapshot may catch it mid-load: snapshot again.
 - Restarting the API on Bun forgets every login (see README's Agents section): register and log in again.
 - `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals, and `apps/server/test/agent-commands.test.ts` every read over MCP and REST.

@@ -3,10 +3,12 @@ import {
   catalogHelp,
   catalogListing,
   commandHelp,
+  domainsOf,
   type JsonSchema,
   subcommand,
   USAGE,
 } from "./help";
+import { parseJson } from "./json";
 import { type Profile, readProfiles, saveProfile } from "./profiles";
 import { callApi, type Http, login, type LoginDeps, revoke } from "./session";
 
@@ -60,13 +62,7 @@ function coerce(value: string | true, schema: JsonSchema | undefined) {
   }
   if (type === "boolean" && (value === "true" || value === "false"))
     return value === "true";
-  if (type === "array" || type === "object") {
-    try {
-      return JSON.parse(value) as unknown;
-    } catch {
-      return value;
-    }
-  }
+  if (type === "array" || type === "object") return parseJson(value) ?? value;
   return value;
 }
 
@@ -76,20 +72,25 @@ function available(names: string[]) {
     : "No profiles yet: log in with velkra login --store <profile> --url <api-url>.";
 }
 
-/** The profile `--store` names; every command needs one, and none is the default. */
-async function chosenProfile(deps: Deps, flags: Args["flags"]) {
-  const profiles = await readProfiles(deps.configDir);
-  const names = Object.keys(profiles).toSorted();
+/** The profile name `--store` gives; every command needs one, and none is the default. */
+function storeFlag(flags: Args["flags"], profiles: Record<string, Profile>) {
   const name = flags.get("store");
   if (typeof name !== "string")
     throw new Failure(
-      `Name the Store's profile with --store <profile>: there is no default Store. ${available(names)}`,
+      `Name the Store's profile with --store <profile>: there is no default Store. ${available(Object.keys(profiles).toSorted())}`,
       USAGE_EXIT,
     );
+  return name;
+}
+
+/** The existing profile `--store` names. */
+async function chosenProfile(deps: Deps, flags: Args["flags"]) {
+  const profiles = await readProfiles(deps.configDir);
+  const name = storeFlag(flags, profiles);
   const profile = profiles[name];
   if (!profile)
     throw new Failure(
-      `No profile named "${name}". ${available(names)}`,
+      `No profile named "${name}". ${available(Object.keys(profiles).toSorted())}`,
       USAGE_EXIT,
     );
   return { name, profile };
@@ -131,12 +132,7 @@ function readable(value: unknown, indent = ""): string[] {
 
 async function loginCommand(deps: Deps, flags: Args["flags"]) {
   const profiles = await readProfiles(deps.configDir);
-  const name = flags.get("store");
-  if (typeof name !== "string")
-    throw new Failure(
-      `Name the profile to log in to with --store <profile>. ${available(Object.keys(profiles).toSorted())}`,
-      USAGE_EXIT,
-    );
+  const name = storeFlag(flags, profiles);
   const given = flags.get("url");
   const raw = typeof given === "string" ? given : profiles[name]?.url;
   if (!raw)
@@ -176,13 +172,8 @@ async function logoutCommand(deps: Deps, flags: Args["flags"]) {
 /** The Store's commands, from its `GET /api` answer. */
 async function readCatalog(response: Response) {
   const text = await response.text();
-  let listing;
-  try {
-    listing = catalogListing.safeParse(JSON.parse(text));
-  } catch {
-    listing = null;
-  }
-  if (!response.ok || !listing?.success)
+  const listing = catalogListing.safeParse(parseJson(text));
+  if (!response.ok || !listing.success)
     throw new Failure(
       `Listing the Store's commands failed (${response.status}): ${text}`,
     );
@@ -192,7 +183,7 @@ async function readCatalog(response: Response) {
 /** Runs a command of the Store's catalog, or shows its help. */
 async function storeCommand(
   deps: Deps,
-  [domain, does, ...extra]: string[],
+  [domain, commandName, ...extra]: string[],
   flags: Args["flags"],
 ) {
   const { name, profile } = await chosenProfile(deps, flags);
@@ -217,7 +208,7 @@ async function storeCommand(
     deps.stdout(catalogHelp(name, profile.url, commands));
     return help ? 0 : USAGE_EXIT;
   }
-  const domains = [...new Set(commands.map((command) => command.domain))];
+  const domains = domainsOf(commands);
   if (!domains.includes(domain))
     throw new Failure(
       `No domain named "${domain}". Domains: ${domains.join(", ")}.`,
@@ -225,12 +216,13 @@ async function storeCommand(
     );
   const command = commands.find(
     (candidate) =>
-      candidate.domain === domain && subcommand(candidate) === does,
+      candidate.domain === domain && subcommand(candidate) === commandName,
   );
   if (!command) {
-    if (does) deps.stderr(`No command named "${does}" in ${domain}.\n`);
+    if (commandName)
+      deps.stderr(`No command named "${commandName}" in ${domain}.\n`);
     deps.stdout(catalogHelp(name, profile.url, commands, domain));
-    return help && !does ? 0 : USAGE_EXIT;
+    return help && !commandName ? 0 : USAGE_EXIT;
   }
   if (help) {
     deps.stdout(commandHelp(command));
@@ -249,12 +241,9 @@ async function storeCommand(
     body: JSON.stringify(input),
   });
   const text = await response.text();
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
+  const body = parseJson(text);
+  if (body === undefined)
     throw new Failure(`The API answered ${response.status}: ${text}`);
-  }
   if (!response.ok) {
     deps.stderr(`${JSON.stringify(body, null, 2)}\n`);
     return 1;

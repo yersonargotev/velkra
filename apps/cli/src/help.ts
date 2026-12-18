@@ -33,6 +33,11 @@ export const catalogListing = z.object({
 /** One command of the Store's catalog. */
 export type CatalogCommand = z.infer<typeof catalogListing>["commands"][number];
 
+/** The domains the commands belong to, in catalog order. */
+export function domainsOf(commands: CatalogCommand[]) {
+  return [...new Set(commands.map((command) => command.domain))];
+}
+
 /** The command's name after its domain, as `list_products`. */
 export function subcommand({ name, domain }: CatalogCommand) {
   return name.slice(domain.length + 1);
@@ -131,9 +136,8 @@ export function catalogHelp(
   commands: CatalogCommand[],
   domain?: string,
 ) {
-  const domains = [...new Set(commands.map((command) => command.domain))];
   const lines = [`Commands of ${profile} (${url}):`];
-  for (const name of domain ? [domain] : domains) {
+  for (const name of domain ? [domain] : domainsOf(commands)) {
     lines.push("", name);
     lines.push(
       ...columns(
