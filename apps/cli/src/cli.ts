@@ -21,7 +21,7 @@ export type Deps = Omit<LoginDeps, "say"> & {
 };
 
 /** Flags that never take a value. */
-const SWITCHES = new Set(["json", "help"]);
+const SWITCHES = new Set(["json", "help", "dry-run", "dryRun"]);
 /** Flags of the CLI itself, never input fields. */
 const OWN_FLAGS = new Set(["store", "url", "json", "help"]);
 
@@ -64,6 +64,11 @@ function coerce(value: string | true, schema: JsonSchema | undefined) {
     return value === "true";
   if (type === "array" || type === "object") return parseJson(value) ?? value;
   return value;
+}
+
+/** The input field a flag names, written as it is or in kebab case: `--dry-run` is `dryRun`. */
+function fieldOf(flag: string) {
+  return flag.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
 function available(names: string[]) {
@@ -232,9 +237,11 @@ async function storeCommand(
     throw new Failure(`Unexpected arguments: ${extra.join(" ")}`, USAGE_EXIT);
 
   const input: Record<string, unknown> = {};
-  for (const [field, value] of flags)
-    if (!OWN_FLAGS.has(field))
+  for (const [flag, value] of flags)
+    if (!OWN_FLAGS.has(flag)) {
+      const field = fieldOf(flag);
       input[field] = coerce(value, command.inputSchema.properties?.[field]);
+    }
   const response = await call(`/api/${command.name}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

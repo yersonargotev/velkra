@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import type { Actor, Ports } from "@velkra/core/events";
 
+import { recordedFor, recording, requestIds } from "./recording";
+
 /**
  * The domains agents reach: the back-office only. Sales, Layaways, Daily
  * Closes, Customers, the Opening State, and access stay on the phones.
@@ -33,6 +35,8 @@ export type AgentCommand = {
   description: string;
   /** Whether it records Business Events. */
   writes: boolean;
+  /** Whether it ends something for good, as deactivating a Category does. */
+  destructive: boolean;
   /** Its input, which both surfaces validate and publish. */
   input: z.ZodObject;
   /** Validates the input, then runs the command in the context `open` gives. */
@@ -71,6 +75,7 @@ export function read<Input extends z.ZodObject>(command: {
     title,
     description,
     writes: false,
+    destructive: false,
     input,
     async call(raw, open) {
       const parsed = input.safeParse(raw ?? {});
@@ -83,6 +88,96 @@ export function read<Input extends z.ZodObject>(command: {
       return outcome.ok
         ? { ok: true, value: JSON.parse(JSON.stringify(outcome.value)) }
         : outcome;
+    },
+  };
+}
+
+/** What every write takes beside its own input. */
+const WRITE_OPTIONS = {
+  dryRun: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Records nothing: answers the Business Events the call would record, or the refusal it would get.",
+    ),
+  requestId: z
+    .uuid()
+    .optional()
+    .describe(
+      "A UUID you choose for this request. Its first event takes it as its id, and a retry with the same requestId records nothing again: it answers the events already recorded.",
+    ),
+};
+
+const writeOptions = z.object(WRITE_OPTIONS);
+
+/**
+ * A command that records Business Events. It takes a dry run and a request
+ * id, and answers the events it recorded: `{ dryRun, events }`, with
+ * `repeated: true` when its request id had already recorded them.
+ */
+export function write<Input extends z.ZodObject>(command: {
+  domain: CommandDomain;
+  /** What it does, as `create_product`; its name is its domain's, then this. */
+  does: string;
+  title: string;
+  description: string;
+  destructive?: boolean;
+  input: Input;
+  run(
+    context: CommandContext,
+    input: z.output<Input>,
+  ): Promise<{ ok: true } | { ok: false; error: Refusal }>;
+}): AgentCommand {
+  const { domain, does, title, description } = command;
+  const input = command.input.extend(WRITE_OPTIONS);
+  return {
+    name: `${domain}_${does}`,
+    domain,
+    title,
+    description,
+    writes: true,
+    destructive: command.destructive ?? false,
+    input,
+    async call(raw, open) {
+      const parsed = input.safeParse(raw ?? {});
+      if (!parsed.success)
+        return { ok: false, error: inputInvalid(parsed.error) };
+      // Read apart, as TypeScript cannot follow an extended schema's output.
+      const { dryRun, requestId } = writeOptions.parse(parsed.data);
+      const own = command.input.parse(
+        Object.fromEntries(
+          Object.entries(parsed.data).filter(
+            ([key]) => !(key in WRITE_OPTIONS),
+          ),
+        ),
+      );
+      const opened = await open();
+      if (!opened.ok) return opened;
+      const { ports, actor } = opened.context;
+      const answer = (events: unknown[], repeated: boolean) => ({
+        ok: true as const,
+        // Dates as JSON writes them, so both surfaces answer alike.
+        value: JSON.parse(
+          JSON.stringify({ dryRun, events, ...(repeated ? { repeated } : {}) }),
+        ),
+      });
+      if (requestId) {
+        const recorded = await recordedFor(ports.events, requestId);
+        if (recorded.length > 0) return answer(recorded, true);
+      }
+      const { events, appended } = recording(ports.events, dryRun);
+      const result = await command.run(
+        {
+          actor,
+          ports: {
+            ...ports,
+            events,
+            ids: requestId ? requestIds(requestId) : ports.ids,
+          },
+        },
+        own,
+      );
+      return result.ok ? answer(appended, false) : result;
     },
   };
 }

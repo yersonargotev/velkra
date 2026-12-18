@@ -93,7 +93,8 @@ export function commandHelp(command: CatalogCommand) {
   const { properties = {}, required = [] } = command.inputSchema;
   const fields = Object.entries(properties).map(
     ([name, schema]): [string, string] => [
-      `--${name} <${typeOf(schema)}>`,
+      // A write's dry run is a switch, as `--dry-run`.
+      name === "dryRun" ? "--dry-run" : `--${name} <${typeOf(schema)}>`,
       [
         schema.description ?? "",
         required.includes(name) ? "Required." : "",
@@ -111,7 +112,7 @@ export function commandHelp(command: CatalogCommand) {
     "",
     command.description,
     command.writes
-      ? "It records Business Events."
+      ? "It records Business Events: try it first with --dry-run, which records nothing."
       : "It only reads: it records nothing.",
     "",
     `Usage: velkra ${command.domain} ${subcommand(command)} --store <profile>${fields.length ? " [input]" : ""} [--json]`,
