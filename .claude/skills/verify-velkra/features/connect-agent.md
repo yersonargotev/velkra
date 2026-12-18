@@ -12,7 +12,8 @@ An AI agent such as Claude Code connects to the Store's MCP server (`$VELKRA_API
 - `agent-offline` offline, `Continuar`, or her PIN once the agent is named, leaves her on the code with the alert `Sin conexión. Conectar un agente necesita internet.`
 - `agent-page-ended` the authorization page, 5 minutes after it opened or once its login completed, reads `Este código ya no sirve` and `Vuelve a iniciar sesión desde el agente para obtener un código nuevo.`
 - `agent-read` with the token its login exchanged, the agent calls the MCP tool `oversight_review_list` and receives the Review List's items.
-- `agent-catalog` the same token lists every back-office read as a read-only MCP tool, and `POST $VELKRA_API_URL/api/<name>` answers each with the same JSON; an invalid input answers `InputInvalid` naming the field, and no Sales, Layaways, Daily Close, Customers, Opening State, or access command exists.
+- `agent-write` the agent creates and edits Products, sets Reference Prices, marks Products Serialized, and creates, edits, and deactivates Categories (`catalog_create_product`, …), each answering `{ "dryRun": false, "events": [...] }` with the events it recorded as `Marta` on the Agent Connection. With `"dryRun": true` it records nothing and answers the same events; repeating a `requestId` records nothing again and answers `"repeated": true`; a duplicate Category answers `NameTaken`. The Product it created shows on the phone's `Productos` after it syncs, with its price.
+- `agent-catalog` the same token lists every back-office read as a read-only MCP tool and each catalog write as not read-only, and `POST $VELKRA_API_URL/api/<name>` answers each with the same JSON; an invalid input answers `InputInvalid` naming the field, and no Sales, Layaways, Daily Close, Customers, Opening State, or access command exists.
 
 ## How to get to it (user POV)
 
@@ -40,6 +41,13 @@ Preconditions:
   .claude/skills/verify-velkra/scripts/agent-call --rest reports_period '{"from":"15/12/2026","to":"2026-12-15"}'
   ```
   The first lists that Product as the phone's search finds it, by a serial of a unit in Stock or sold too; the second answers `HTTP 400` with `InputInvalid` and the field `from`. `agent-call <name> '<json>'` over MCP answers the same JSON, the refusal after `tool error`.
+- **Writes.** With a fresh UUID as `<id>`:
+  ```sh
+  .claude/skills/verify-velkra/scripts/agent-call catalog_create_product '{"name":"Mesa del agente","referencePrice":100000,"requestId":"<id>","dryRun":true}'
+  .claude/skills/verify-velkra/scripts/agent-call catalog_create_product '{"name":"Mesa del agente","referencePrice":100000,"requestId":"<id>"}'
+  .claude/skills/verify-velkra/scripts/agent-call catalog_create_product '{"name":"Mesa del agente","referencePrice":100000,"requestId":"<id>"}'
+  ```
+  The dry run answers `"dryRun": true` and two events, `ProductCreated` (id `<id>`) and `ReferencePriceSet`, and the phone's `Productos` still lacks the Product after a sync; the second call answers the same events with `"dryRun": false`; the third adds `"repeated": true`. Within 30 seconds `Productos` lists `Mesa del agente` once, at `$ 100.000`. `agent-call catalog_create_category '{"name":"<an existing Category>"}'` answers `tool error` and `{ "error": "NameTaken" }`.
 - **Page ended.** `playwright-cli -s=$VELKRA_SESSION-agent goto $VELKRA_API_URL/authorize/<secret>` again: `Este código ya no sirve`. Typing that code on the phone again shows the wrong-code alert.
 - **Offline.** Start another `agent-login`, go offline on the phone as in [Offline app](./offline-app.md), type its code and click `Continuar`: the offline alert. Back online, `Continuar` names the agent; offline again, tap `4821`: the offline alert, on the code step.
 - **Seller.** Create a Seller under `Usuarios`, `Cambiar usuario` to them: Home has no `Teléfonos` tile, and `goto $VELKRA_APP_URL/conectar-agente` lands on Home.
@@ -51,4 +59,4 @@ Listing and revoking Agent Connections are in [Manage Devices](./manage-devices.
 
 - The page refreshes itself every 3 seconds while it waits, so a snapshot may catch it mid-load: snapshot again.
 - Restarting the API on Bun forgets every login (see README's Agents section): register and log in again.
-- `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals, and `apps/server/test/agent-commands.test.ts` every read over MCP and REST.
+- `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals, `apps/server/test/agent-commands.test.ts` every read over MCP and REST, and `apps/server/test/agent-catalog-writes.test.ts` the catalog's writes, dry runs, and request ids. The e2e's agent creates a Product with `catalog_create_product` and finds it in `Productos`.

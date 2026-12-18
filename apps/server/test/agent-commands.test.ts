@@ -152,11 +152,12 @@ function asJson(value: unknown) {
 }
 
 describe("every back-office read is reachable over MCP and REST by the same name", () => {
-  test("MCP lists exactly the reads, each read-only, with the schema REST validates", async () => {
+  test("MCP lists every read as read-only, with the schema REST validates", async () => {
     const { client } = await busyStore();
 
-    const { tools } = await client.listTools();
+    const { tools: all } = await client.listTools();
 
+    const tools = all.filter(({ annotations }) => annotations?.readOnlyHint);
     expect(tools.map(({ name }) => name)).toEqual(READS);
     for (const tool of tools) {
       expect(tool.annotations).toEqual({ readOnlyHint: true });
