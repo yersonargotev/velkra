@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   activityHistory,
   filterActivity,
+  markReviewed,
   reviewList,
   setExpenseThreshold,
 } from "@velkra/core/oversight";
@@ -25,6 +26,20 @@ export const OVERSIGHT = [
       "The Administrator's Review List: each record flagged for her attention, why it is flagged, and whether she has marked it reviewed.",
     input: noInput,
     run: async ({ ports }) => listed("items", await reviewList(ports)),
+  }),
+  write({
+    domain: "oversight",
+    does: "mark_reviewed",
+    title: "Mark a Review List item reviewed",
+    description: `Marks one Review List item reviewed, as the Administrator does on the phone: it leaves the items awaiting her, and the flagged record never changes. An item resolved by acting is refused with what to do instead: \`SetReferencePriceInstead\` (\`catalog_set_reference_price\`), \`ConfirmOrDiscardCountInstead\` (\`stock_confirm_count\` or \`stock_discard_count_line\`), \`CountOrAdjustStockInstead\` (\`stock_record_count\` or \`stock_adjust\`), \`CompleteCostsInstead\` (\`purchasing_complete_costs\`, or \`purchasing_void_purchase\`), and \`PayRefundInstead\`: a pending Refund is paid only on the phone, since agents pay no Refunds.${WRITE_NOTE}`,
+    input: z.strictObject({
+      itemId: z
+        .string()
+        .describe(
+          "The item's id, as `oversight_review_list` answers it: one per flag and record.",
+        ),
+    }),
+    run: ({ ports, actor }, input) => markReviewed(ports, actor, input),
   }),
   read({
     domain: "oversight",
