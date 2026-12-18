@@ -80,7 +80,7 @@ function requestEventId(requestId: string, n: number) {
 
 /**
  * The events a request id already recorded, in the order it drew their ids;
- * none when it recorded nothing. Every id a catalog command draws names one
+ * none when it recorded nothing. Every id a write draws names one
  * of its events, so the first id the Store lacks ends them.
  */
 export async function recordedFor(store: EventStore, requestId: string) {
