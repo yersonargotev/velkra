@@ -64,13 +64,12 @@ export function keptLog() {
     }
     return {
       async append(event) {
-        // Read first, so a read after the append cannot see it twice.
-        const log = await events();
-        const appended = await store.append(event);
-        log.push({ ...appended, arrivedAt: null });
+        const [appended] = await this.appendAll([event]);
+        if (!appended) throw new Error("The event was not stored.");
         return appended;
       },
       async appendAll(list) {
+        // Read first, so a read after the append cannot see it twice.
         const log = await events();
         const appended = await store.appendAll(list);
         for (const event of appended) log.push({ ...event, arrivedAt: null });

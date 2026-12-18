@@ -122,7 +122,8 @@ const WRITE_OPTIONS = {
 
 const writeOptions = z.object(WRITE_OPTIONS);
 
-type Recorded = { ok: true } | { ok: false; error: Refusal };
+/** How a write's run ended: its events kept for the commit, or its refusal. */
+type WriteResult = { ok: true } | { ok: false; error: Refusal };
 
 /** A command that records Business Events, as `write` takes it. */
 export type Write<Input extends z.ZodObject> = {
@@ -133,7 +134,7 @@ export type Write<Input extends z.ZodObject> = {
   description: string;
   destructive?: boolean;
   input: Input;
-  run(context: CommandContext, input: z.output<Input>): Promise<Recorded>;
+  run(context: CommandContext, input: z.output<Input>): Promise<WriteResult>;
 };
 
 /** A write's definition, typed by its input, for `write` and `writeEach` to share. */

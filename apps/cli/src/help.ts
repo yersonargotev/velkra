@@ -65,6 +65,17 @@ Every command names its Store profile with --store: there is no default Store.
 --json prints the answer as JSON. A refused command exits 1 and prints its refusal as JSON.
 `;
 
+/** Whether a field takes JSON: a list or an object, alone or among other types. */
+export function takesJson(schema: JsonSchema | undefined): boolean {
+  if (!schema) return false;
+  const types = new Set([schema.type ?? []].flat());
+  return (
+    types.has("array") ||
+    types.has("object") ||
+    (schema.anyOf ?? []).some(takesJson)
+  );
+}
+
 function typeOf(schema: JsonSchema): string {
   if (schema.enum) return schema.enum.map(String).join("|");
   if (schema.anyOf) return schema.anyOf.map(typeOf).join("|");
@@ -122,9 +133,7 @@ export function commandHelp(command: CatalogCommand) {
     "",
     "Input:",
     ...(fields.length ? columns(fields) : ["  none"]),
-    ...(Object.values(properties).some(
-      ({ type, items }) => type === "array" || type === "object" || items,
-    )
+    ...(Object.values(properties).some(takesJson)
       ? [
           "",
           "A list or an object is JSON: inline, read from a file as @<path>, or from stdin as @-.",

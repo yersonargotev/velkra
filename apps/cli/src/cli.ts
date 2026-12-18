@@ -7,6 +7,7 @@ import {
   domainsOf,
   type JsonSchema,
   subcommand,
+  takesJson,
   USAGE,
 } from "./help";
 import { parseJson } from "./json";
@@ -89,17 +90,6 @@ function coerce(value: string | true, schema: JsonSchema | undefined): unknown {
   return value;
 }
 
-/** Whether a field takes JSON: a list or an object, alone or among other types. */
-function takesJson(schema: JsonSchema | undefined): boolean {
-  if (!schema) return false;
-  const types = new Set([schema.type ?? []].flat());
-  return (
-    types.has("array") ||
-    types.has("object") ||
-    (schema.anyOf ?? []).some(takesJson)
-  );
-}
-
 /**
  * A JSON field's flag as `@<path>` reads its JSON from that file, and as
  * `@-` from stdin; any other value is the flag's own text.
@@ -113,20 +103,18 @@ async function flagText(
   if (typeof value !== "string" || !value.startsWith("@") || !takesJson(schema))
     return value;
   const path = value.slice(1);
+  const source = path === "-" ? "stdin" : path;
   let text;
   try {
     text = path === "-" ? await deps.readStdin() : await deps.readFile(path);
   } catch (error) {
     throw new Failure(
-      `--${flag}: could not read ${path === "-" ? "stdin" : path}: ${error instanceof Error ? error.message : String(error)}`,
+      `--${flag}: could not read ${source}: ${error instanceof Error ? error.message : String(error)}`,
       USAGE_EXIT,
     );
   }
   if (parseJson(text) === undefined)
-    throw new Failure(
-      `--${flag}: ${path === "-" ? "stdin" : path} holds no JSON.`,
-      USAGE_EXIT,
-    );
+    throw new Failure(`--${flag}: ${source} holds no JSON.`, USAGE_EXIT);
   return text;
 }
 
