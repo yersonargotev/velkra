@@ -13,11 +13,12 @@ import {
   recordSupplier,
   recordSupplierPayment,
   recordSupplierReturn,
+  supplierDetailsInput,
   voidPurchase,
 } from "@velkra/core/purchasing";
 import { listStock } from "@velkra/core/stock";
 
-import { listed, noInput, read, type Refusal, write } from "./command";
+import { listed, noInput, read, write, WRITE_NOTE } from "./command";
 
 const supplierId = z.string().describe("The Supplier's id.");
 const purchaseId = z
@@ -33,13 +34,15 @@ const pesos = (what: string) =>
   z.number().describe(`${what}, in whole pesos above zero.`);
 const dueDate = z
   .string()
-  .optional()
+  .nullable()
+  .default(null)
   .describe(
     "When the Payable is due, as a Bogota date such as 2026-12-15; none when left out.",
   );
 const referencePrice = z
   .number()
-  .optional()
+  .nullable()
+  .default(null)
   .describe(
     "A new Reference Price for the Product, in whole pesos, when the invoice updates it; it stays as it is when left out.",
   );
@@ -93,14 +96,6 @@ const reason = z
   .string()
   .describe("Why, as the Administrator would write it on the phone.");
 
-const WRITE_NOTE =
-  " Records Business Events as the Administrator, with the Agent Connection as their Device.";
-
-/** A refusal of one of a Purchase's payments, naming which one, from 0. */
-function paymentRefused(error: Refusal, payment: number): Refusal {
-  return { ...error, payment };
-}
-
 const WRITES = [
   write({
     domain: "purchasing",
@@ -149,16 +144,10 @@ const WRITES = [
         .describe("What was paid toward it when it arrived, if anything."),
     }),
     async run({ ports, actor }, input) {
-      const recorded = await recordPurchase(ports, actor, {
-        supplierId: input.supplierId,
-        dueDate: input.dueDate ?? null,
-        lines: input.lines.map((line) => ({
-          ...line,
-          referencePrice: line.referencePrice ?? null,
-        })),
-      });
+      const { payments, ...purchase } = input;
+      const recorded = await recordPurchase(ports, actor, purchase);
       if (!recorded.ok) return recorded;
-      for (const [index, { amount, source }] of input.payments.entries()) {
+      for (const [index, { amount, source }] of payments.entries()) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- each payment sees the balance the one before left
         const paid = await recordSupplierPayment(ports, actor, {
           supplierId: input.supplierId,
@@ -166,8 +155,9 @@ const WRITES = [
           amount,
           source,
         });
+        // The refusal names which payment, from 0.
         if (!paid.ok)
-          return { ok: false, error: paymentRefused(paid.error, index) };
+          return { ok: false, error: { ...paid.error, payment: index } };
       }
       return { ok: true };
     },
@@ -191,14 +181,7 @@ const WRITES = [
         .describe("One line per Product the Purchase received."),
     }),
     run: ({ ports, actor }, input) =>
-      completePurchaseCosts(ports, actor, {
-        purchaseId: input.purchaseId,
-        dueDate: input.dueDate ?? null,
-        lines: input.lines.map((line) => ({
-          ...line,
-          referencePrice: line.referencePrice ?? null,
-        })),
-      }),
+      completePurchaseCosts(ports, actor, input),
   }),
   write({
     domain: "purchasing",
@@ -229,13 +212,13 @@ const WRITES = [
         ({ id }) => id === input.supplierId,
       );
       if (!supplier) return { ok: false, error: { kind: "SupplierNotFound" } };
-      const { details } = supplier;
+      const current = supplierDetailsInput(supplier);
       return editSupplier(ports, actor, {
         supplierId: supplier.id,
-        name: input.name ?? details.name,
-        phone: input.phone ?? details.phone,
-        nit: input.nit ?? details.nit ?? "",
-        notes: input.notes ?? details.notes ?? "",
+        name: input.name ?? current.name,
+        phone: input.phone ?? current.phone,
+        nit: input.nit ?? current.nit,
+        notes: input.notes ?? current.notes,
       });
     },
   }),

@@ -10,6 +10,7 @@ import {
   type Supplier,
   type SupplierChange,
   type SupplierDetailsInput,
+  supplierDetailsInput,
 } from "@velkra/core/purchasing";
 import { Icon } from "@velkra/ui/components/icon";
 import { formatBogotaDateTime, formatPesos } from "@velkra/ui/lib/format";
@@ -286,9 +287,8 @@ function EditSupplier({
   onDone: (name: string | null) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const { name, phone, nit, notes } = supplier.details;
   const form = useForm({
-    defaultValues: { name, phone, nit: nit ?? "", notes: notes ?? "" },
+    defaultValues: supplierDetailsInput(supplier),
     onSubmit: async ({ value }) => {
       setError(null);
       const result = await editSupplier(devicePorts, currentActor(), {
@@ -302,7 +302,7 @@ function EditSupplier({
 
   return (
     <form
-      aria-label={`Editar ${name}`}
+      aria-label={`Editar ${supplier.details.name}`}
       className="mt-2"
       onSubmit={(event) => {
         event.preventDefault();

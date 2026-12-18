@@ -10,9 +10,9 @@ import type {
  * The Store's events as one write sees them: every event it appends is kept
  * apart, numbered as the Store would number it, and its later reads see them
  * as the Store would, so the command runs exactly as against the Store.
- * Nothing reaches the Store until `commit`: a write that runs several
- * commands, as a Purchase with its payments, records all of them or none,
- * and a dry run never commits.
+ * Nothing reaches the Store until `commit`, which only a write whose
+ * commands all succeeded calls: a Purchase whose payment is refused records
+ * nothing, and a dry run never commits.
  */
 export function recording(store: EventStore) {
   const appended: BusinessEvent[] = [];

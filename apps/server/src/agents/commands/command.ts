@@ -92,6 +92,10 @@ export function read<Input extends z.ZodObject>(command: {
   };
 }
 
+/** What every write's description ends with. */
+export const WRITE_NOTE =
+  " Records Business Events as the Administrator, with the Agent Connection as their Device.";
+
 /** What every write takes beside its own input. */
 const WRITE_OPTIONS = {
   dryRun: z

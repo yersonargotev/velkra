@@ -103,6 +103,18 @@ export async function recordSupplier(
   return { ok: true, supplier: newSupplier(event, checked.details) };
 }
 
+/** A Supplier's details as the fields that edit them hold them. */
+export function supplierDetailsInput({
+  details,
+}: Supplier): SupplierDetailsInput {
+  return {
+    name: details.name,
+    phone: details.phone,
+    nit: details.nit ?? "",
+    notes: details.notes ?? "",
+  };
+}
+
 /** The Administrator corrects a Supplier's details; the earlier ones stay in the history. */
 export async function editSupplier(
   ports: Ports,
