@@ -5,18 +5,15 @@
  * Connection, Activity History names it as the Device of its records, and
  * revoking it refuses the agent's next call.
  */
-import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { apiUrl, syncUrl } from "./ports";
+import { apiUrl } from "./ports";
 import {
   ADMINISTRATOR,
   createUser,
   enroll,
-  repoRoot,
   typePin,
   unlockAs,
 } from "./support";
@@ -120,68 +117,36 @@ async function approveOnPhone(page: Page, code: string) {
   await page.getByRole("button", { name: "Listo" }).click();
 }
 
-/**
- * Records a Product in the Store as the agent will once it writes (ADR 0005):
- * core's command on the Store's database, as the Administrator, with the
- * Agent Connection as its Device. Phones receive it on their next sync.
- */
-function recordAsAgent(agentConnectionId: string, productName: string) {
-  execFileSync(
-    "bun",
-    [
-      "--eval",
-      `
-      import { randomUUID } from "node:crypto";
-      import { listUsers } from "@velkra/core/access";
-      import { createProduct } from "@velkra/core/catalog";
-      import { openStoreEvents } from "./src/store.ts";
-      const events = openStoreEvents({ url: process.env.STORE_URL });
-      const ports = { events, clock: { now: () => new Date() }, ids: { next: randomUUID } };
-      const users = await listUsers({ events });
-      const administrator = users.find((user) => user.role === "administrator");
-      const created = await createProduct(
-        ports,
-        { userId: administrator.id, role: "administrator", deviceId: process.env.AGENT_CONNECTION_ID },
-        { name: process.env.PRODUCT_NAME, brand: "Agente", reference: "AG", color: "Gris",
-          categoryId: null, attributes: [], photo: null, serialized: null, referencePrice: 100000 },
-      );
-      if (!created.ok) throw new Error(created.error.kind);
-      `,
-    ],
-    {
-      cwd: join(repoRoot, "packages/db"),
-      env: {
-        ...process.env,
-        STORE_URL: syncUrl,
-        AGENT_CONNECTION_ID: agentConnectionId,
-        PRODUCT_NAME: productName,
-      },
-      stdio: ["ignore", "ignore", "inherit"],
+/** The agent creates a Product through its MCP tool, as the Administrator. */
+async function createProductAsAgent(accessToken: string, name: string) {
+  const called = await fetch(`${apiUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
     },
-  );
-}
-
-/** The Agent Connection the Store lists by this name, as her phone asks for it. */
-async function connectionNamed(page: Page, clientName: string) {
-  const deviceSecret = await page.evaluate(
-    () =>
-      (
-        JSON.parse(localStorage.getItem("velkra.enrollment") ?? "{}") as {
-          deviceSecret?: string;
-        }
-      ).deviceSecret,
-  );
-  const listed = await fetch(`${apiUrl}/devices`, {
-    headers: { authorization: `Bearer ${deviceSecret}` },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "catalog_create_product",
+        arguments: {
+          name,
+          brand: "Agente",
+          reference: "AG",
+          color: "Gris",
+          referencePrice: 100_000,
+        },
+      },
+    }),
   });
-  const { agentConnections } = (await listed.json()) as {
-    agentConnections: { agentConnectionId: string; clientName: string }[];
+  expect(called.status).toBe(200);
+  const { result } = (await called.json()) as {
+    result: { isError?: boolean; content: unknown };
   };
-  const found = agentConnections.find(
-    (connection) => connection.clientName === clientName,
-  );
-  if (!found) throw new Error(`No Agent Connection named ${clientName}.`);
-  return found.agentConnectionId;
+  expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
 }
 
 test("the Administrator approves an agent's code on her phone, and the agent's login completes", async ({
@@ -283,7 +248,7 @@ test("Teléfonos lists an Agent Connection, Activity History names it, and revok
 
   // What it records reaches the phone, named after it in Activity History.
   const product = `Mesa del agente ${clientName}`;
-  recordAsAgent(await connectionNamed(page, clientName), product);
+  await createProductAsAgent(accessToken, product);
   await page.getByRole("button", { name: "Volver" }).click();
   await page.getByRole("link", { name: "Actividad" }).click();
   await expect(async () => {
@@ -292,6 +257,15 @@ test("Teléfonos lists an Agent Connection, Activity History names it, and revok
       { timeout: 5_000 },
     );
   }).toPass({ timeout: 60_000 });
+
+  // The Product it created is in the phone's catalog, with its price.
+  await page.getByRole("button", { name: "Volver" }).click();
+  await page.getByRole("link", { name: "Productos" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Catálogo" })
+      .getByRole("button", { name: new RegExp(product) }),
+  ).toContainText("$ 100.000");
 
   // She revokes it: it leaves the list, and its next call is refused.
   await page.getByRole("button", { name: "Volver" }).click();

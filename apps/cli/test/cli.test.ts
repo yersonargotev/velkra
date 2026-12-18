@@ -488,6 +488,73 @@ describe("an access token lasts an hour, and the session the Agent Connection's 
   });
 });
 
+describe("a write takes --dry-run, generated with the command", () => {
+  test("--dry-run records nothing and prints the events a real run then records", async () => {
+    const { velkra, api } = await loggedIn();
+    const before = await api.ports.events.all();
+    const requestId = crypto.randomUUID();
+    const args = [
+      "catalog",
+      "create_category",
+      "--store",
+      "staging",
+      "--name",
+      "Neveras",
+      "--request-id",
+      requestId,
+      "--json",
+    ];
+
+    const dry = await velkra(...args, "--dry-run");
+    const unchanged = await api.ports.events.all();
+    const real = await velkra(...args);
+    const help = await velkra(
+      "catalog",
+      "create_category",
+      "--store",
+      "staging",
+      "--help",
+    );
+
+    expect(dry.code).toBe(0);
+    expect(unchanged).toEqual(before);
+    expect(json(dry.stdout)).toMatchObject({
+      dryRun: true,
+      events: [{ id: requestId, type: "CategoryCreated" }],
+    });
+    expect(real.code).toBe(0);
+    expect(json(real.stdout)).toEqual({ ...json(dry.stdout), dryRun: false });
+    expect(await api.ports.events.all()).toHaveLength(before.length + 1);
+    expect(help.stdout).toContain("try it first with --dry-run");
+    expect(help.stdout).toMatch(/--dry-run +Records nothing/);
+  });
+
+  test("a refused write exits 1 with core's refusal", async () => {
+    const { velkra } = await loggedIn();
+    await velkra(
+      "catalog",
+      "create_category",
+      "--store",
+      "staging",
+      "--name",
+      "Neveras",
+    );
+
+    const duplicate = await velkra(
+      "catalog",
+      "create_category",
+      "--store",
+      "staging",
+      "--name",
+      "neveras",
+      "--dry-run",
+    );
+
+    expect(duplicate.code).toBe(1);
+    expect(json(duplicate.stderr)).toEqual({ error: "NameTaken" });
+  });
+});
+
 test("the package npm installs runs on Node as velkra", async () => {
   const dir = await mkdtemp(join(tmpdir(), "velkra-dist-"));
   const bundle = join(dir, "velkra.js");
