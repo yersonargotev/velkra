@@ -159,6 +159,14 @@ describe("every back-office read is reachable over MCP and REST by the same name
 
     const tools = all.filter(({ annotations }) => annotations?.readOnlyHint);
     expect(tools.map(({ name }) => name)).toEqual(READS);
+    // Every other tool is one of the catalog's writes.
+    expect(
+      all
+        .filter(({ annotations }) => !annotations?.readOnlyHint)
+        .every(({ name }) =>
+          /^catalog_(create|edit|set|deactivate)_/.test(name),
+        ),
+    ).toBe(true);
     for (const tool of tools) {
       expect(tool.annotations).toEqual({ readOnlyHint: true });
       expect(tool.inputSchema).toMatchObject({
