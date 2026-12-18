@@ -1,3 +1,4 @@
+import skill from "../skill/SKILL.md" with { type: "text" };
 import { Failure, USAGE_EXIT } from "./failure";
 import {
   catalogHelp,
@@ -52,24 +53,35 @@ function parse(argv: string[]): Args {
   return { positionals, flags };
 }
 
-/** A flag's text as its field's schema reads it; the API judges the rest. */
-function coerce(value: string | true, schema: JsonSchema | undefined) {
-  if (value === true) return true;
-  const type = schema?.type;
+/** A flag's text as one JSON Schema type reads it, or the text itself. */
+function read(value: string, type: string) {
   if ((type === "integer" || type === "number") && value.trim() !== "") {
     const number = Number(value);
     return Number.isFinite(number) ? number : value;
   }
   if (type === "boolean" && (value === "true" || value === "false"))
     return value === "true";
+  if (type === "null" && value === "null") return null;
   if (type === "array" || type === "object") return parseJson(value) ?? value;
-  // A union with an object or a list, as a payment's source, takes JSON too.
-  if (
-    schema?.anyOf?.some(
-      ({ type: member }) => member === "object" || member === "array",
-    )
-  )
-    return parseJson(value) ?? value;
+  return value;
+}
+
+/**
+ * A flag's text as its field's schema reads it; the API judges the rest. A
+ * field of several types, or a union, reads as the first that takes the
+ * text: a nullable price as a number, `null` as null, a payment's source as
+ * JSON.
+ */
+function coerce(value: string | true, schema: JsonSchema | undefined): unknown {
+  if (value === true) return true;
+  for (const type of [schema?.type ?? []].flat()) {
+    const typed = read(value, type);
+    if (typed !== value) return typed;
+  }
+  for (const member of schema?.anyOf ?? []) {
+    const typed = coerce(value, member);
+    if (typed !== value) return typed;
+  }
   return value;
 }
 
@@ -275,6 +287,10 @@ export async function run(argv: string[], deps: Deps): Promise<number> {
     const [first] = positionals;
     if (first === "login") return await loginCommand(deps, flags);
     if (first === "logout") return await logoutCommand(deps, flags);
+    if (first === "skill") {
+      deps.stdout(skill);
+      return 0;
+    }
     if (!first && !flags.has("store")) {
       deps.stdout(USAGE);
       return 0;

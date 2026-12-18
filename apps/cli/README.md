@@ -40,10 +40,21 @@ velkra reports period --store staging --from 2026-12-01 --to 2026-12-15
 velkra catalog list_products --store staging --query "sofá gris" --limit 10 --json
 ```
 
-- Each input field is a flag, `--<field> <value>` or `--<field>=<value>`, read as its schema types it: numbers as numbers, and arrays or objects as JSON.
+- Each input field is a flag, `--<field> <value>` or `--<field>=<value>`, read as its schema types it: numbers as numbers, `true` and `false` as booleans, `null` as null where the field takes it, and arrays or objects as JSON.
 - `--json` prints the answer as JSON; without it the answer prints as indented text.
 - A refused command, or an invalid input, exits `1` and prints the API's structured refusal on stderr, as `{"error": "InputInvalid", "issues": [{"field": "from", "message": "..."}]}`. A usage mistake, such as a missing profile, exits `2`.
 - Reads see what the Store's phones have synced so far: an offline phone's records appear after it syncs.
+
+## Teach your agent
+
+`velkra skill` prints the Velkra skill: the Store's vocabulary, its back-office workflows (loading and repricing the catalog, receiving a Purchase and completing its costs, paying Suppliers, recording Expenses, counting Stock, working the Review List, reading Reports), how to connect, the dry run before every write, and what agents leave to the phone. It needs no profile. Install it where your agent reads skills, as for Claude Code:
+
+```sh
+mkdir -p ~/.claude/skills/velkra
+npx velkra skill > ~/.claude/skills/velkra/SKILL.md
+```
+
+An agent connected through the MCP server alone takes the same file. Run it again after upgrading the CLI to get the skill that matches its commands.
 
 ## Profiles
 
