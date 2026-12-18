@@ -18,6 +18,10 @@ jobs:
       - run: bun run lint
       - run: bun run check-types
       - run: bun run lint:boundaries
+      # Packs the CLI as npm would publish it, so a workspace package it bundles
+      # that cannot be packed (no version, say) fails here, not at publish.
+      - run: bun pm pack --dry-run
+        working-directory: apps/cli
       # Downloads tursodb once, so no test spends its timeout on the download.
       - run: bun packages/db/scripts/tursodb.ts --version
       - run: bun test

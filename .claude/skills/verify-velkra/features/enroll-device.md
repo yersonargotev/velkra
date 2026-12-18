@@ -22,13 +22,13 @@ Preconditions:
 - **Gate.** Run `playwright-cli -s=$VELKRA_SESSION goto $VELKRA_APP_URL/gasto`. The heading `Vincular este teléfono` appears, not `Gasto`.
 - **Offline.** Run `network-state-set offline`, fill `getByLabel('Código de vinculación')` with `ABCD-EFGH`, and click `getByRole('button', { name: 'Vincular' })`. An alert reads `Sin conexión. Vincular el teléfono necesita internet.` Run `network-state-set online`.
 - **Refuse.** Click `Vincular` again with `ABCD-EFGH`. The alert reads `El código no sirve: ya se usó, venció o no existe. Pide uno nuevo.`
-- **Bootstrap.** Run `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --cwd apps/server bootstrap-code A` and fill the printed code (`XXXX-XXXX`; lower case and without the dash also work). Save a screenshot, then click `Vincular`. A Device that knows no Users, as in this baseline without `SYNC_URL`, shows `Crea el Administrador`: create `Marta` as in [Unlock a session](./unlock-session.md). A Device that received Users on its first pull shows `¿Quién usa el teléfono?` instead: unlock as one of them. Home shows the heading `Inicio`, the status `Teléfono vinculado · recibos con prefijo A`, and `Teléfono A` in the region `Sincronización`.
+- **Bootstrap.** Run `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --silent --cwd apps/server bootstrap-code A` and fill the printed code (`XXXX-XXXX`; lower case and without the dash also work). Save a screenshot, then click `Vincular`. A Device that knows no Users, as in this baseline without `SYNC_URL`, shows `Crea el Administrador`: create `Marta` as in [Unlock a session](./unlock-session.md). A Device that received Users on its first pull shows `¿Quién usa el teléfono?` instead: unlock as one of them. Home shows the heading `Inicio`, the status `Teléfono vinculado · recibos con prefijo A`, and `Teléfono A` in the region `Sincronización`.
 - **Single use.** Open a second session (`playwright-cli -s=$VELKRA_SESSION-b open ...` as in Launch step 4) and redeem the same code. The alert from **Refuse** appears.
 - **Persist.** `reload` the first session. Home stays; `goto $VELKRA_APP_URL/vincular` lands on Home.
 - **Proof.** Snapshot and screenshot the refusal, the filled form, and Home after enrolling.
 
 ## Gotchas
 
-- The bootstrap command prints only the code on stdout; its explanation goes to stderr.
+- The bootstrap command prints the code on stdout and when it expires on stderr; without `--silent`, `bun run` first echoes `$ bun run …` on stderr too. With both streams merged, the code is the line shaped `XXXX-XXXX`, never the last one.
 - Each bootstrap code takes its receipt prefix: a second `bootstrap-code A` in the same access database fails with `already belongs to a Device`. Use `B`, `C`, and so on.
 - Close any extra session (`-s=$VELKRA_SESSION-b close`) in Cleanup.

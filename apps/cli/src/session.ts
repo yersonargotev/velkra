@@ -48,7 +48,7 @@ const oauthError = z.object({
 /** Why the API refused a revoked or ended Agent Connection. */
 const connectionRefusal = z.object({ error: z.string(), message: z.string() });
 
-/** The session ended, was revoked, or never existed: only a new login helps. */
+/** The login ended, was revoked, or never existed: only a new login helps. */
 export class SessionEnded extends Failure {
   constructor(profile: string, reason: string) {
     super(`${reason}\nLog in again: velkra login --store ${profile}`);
@@ -246,7 +246,7 @@ export async function login(deps: LoginDeps, url: string): Promise<Session> {
 
 /** A fresh access token from the refresh token, until the Agent Connection ends. */
 async function refreshed(http: Http, name: string, session: Session) {
-  if (!session.refreshToken) throw new SessionEnded(name, "The session ended.");
+  if (!session.refreshToken) throw new SessionEnded(name, "The login ended.");
   const response = await reach(http, session.tokenEndpoint, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -264,7 +264,7 @@ async function refreshed(http: Http, name: string, session: Session) {
   const reason = refused.success
     ? (refused.data.error_description ?? refused.data.error)
     : undefined;
-  throw new SessionEnded(name, reason ?? "The session ended.");
+  throw new SessionEnded(name, reason ?? "The login ended.");
 }
 
 /** Leaves the access token this long before it ends, renewing it instead. */
@@ -312,12 +312,12 @@ export async function callApi(
   // access token the server no longer takes, which renewing may fix once.
   const message = await refusalMessage(response);
   if (message) throw new SessionEnded(name, message);
-  if (renewed) throw new SessionEnded(name, "The session ended.");
+  if (renewed) throw new SessionEnded(name, "The login ended.");
   const again = await send((await renew(session)).accessToken);
   if (again.status !== 401) return again;
   throw new SessionEnded(
     name,
-    (await refusalMessage(again)) ?? "The session ended.",
+    (await refusalMessage(again)) ?? "The login ended.",
   );
 }
 

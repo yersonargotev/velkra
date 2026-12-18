@@ -27,7 +27,7 @@ velkra: connection revoked: the Administrator revoked this Agent Connection; ...
 Log in again: velkra login --store staging
 ```
 
-`velkra logout --store staging` forgets the profile's session and revokes its tokens; the profile keeps its URL.
+`velkra logout --store staging` forgets the profile's login and revokes its tokens; the profile keeps its URL.
 
 ## Run commands
 
@@ -47,4 +47,4 @@ velkra catalog list_products --store staging --query "sofá gris" --limit 10 --j
 
 ## Profiles
 
-Profiles live in `~/.config/velkra/profiles.json` (`$XDG_CONFIG_HOME/velkra` when set, or the folder `VELKRA_CONFIG_DIR` names), readable only by you, since they hold the sessions' tokens.
+Profiles live in `~/.config/velkra/profiles.json` (`$XDG_CONFIG_HOME/velkra` when set, or the folder `VELKRA_CONFIG_DIR` names), readable only by you, since they hold each login's tokens.

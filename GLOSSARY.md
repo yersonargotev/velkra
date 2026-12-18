@@ -110,6 +110,10 @@ _Avoid_: Terminal, account
 An AI agent's link to the Store, such as Claude Code on one computer, that the Administrator approves from her own Device and through which the agent acts as her. It ends 12 hours after she approves it, or at once when she revokes it, and Activity History names it as the Device of everything it records.
 _Avoid_: API key, bot, integration
 
+**Store profile**:
+The CLI's named login to one Store's API: its URL and its Agent Connection's tokens. Every CLI command names one with `--store`.
+_Avoid_: Session (a User's unlocked session on a Device), account
+
 **Enrollment Code**:
 A single-use code, valid for 10 minutes, that an Administrator's Device issues to enroll another Device, carrying the Receipt Prefix she assigns to it. The Store's first Device, or a new first Device after losing all of them, uses a Bootstrap Code the operating developer issues on the server instead.
 _Avoid_: Password, invite link, pairing code
