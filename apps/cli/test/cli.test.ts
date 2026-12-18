@@ -281,6 +281,39 @@ describe("every read of the catalog runs as velkra <domain> <command>", () => {
     expect(limited.stdout).toContain("    type: ExpenseRecorded\n");
     expect(limited.stdout).toEndWith("matched: 1\n");
   });
+
+  test("a nullable field reads as its type, or as null", async () => {
+    const { velkra } = await loggedIn();
+
+    const created = await velkra(
+      "catalog",
+      "create_product",
+      "--store",
+      "staging",
+      "--name",
+      "Sofá Lisboa gris",
+      "--reference-price",
+      "1800000",
+      "--serialized",
+      "true",
+      "--category-id",
+      "null",
+      "--dry-run",
+      "--json",
+    );
+
+    expect(created.stderr).toBe("");
+    expect(json(created.stdout)).toMatchObject({
+      dryRun: true,
+      events: [
+        {
+          type: "ProductCreated",
+          payload: { details: { categoryId: null }, serialized: true },
+        },
+        { type: "ReferencePriceSet", payload: { price: 1_800_000 } },
+      ],
+    });
+  });
 });
 
 describe("every command names its profile: there is no default Store", () => {

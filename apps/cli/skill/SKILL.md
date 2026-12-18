@@ -14,9 +14,9 @@ A Store is reached through its API. Staging is a rehearsal Store with sample dat
 - **CLI**, for agents with a shell: `npx velkra` (or `npm install -g velkra`, Node 20 or later). Log in once per **Store profile**, a named login to one Store: `velkra login --store staging --url <API>`. Every command then names its profile with `--store`; there is no default Store. Add `--json` to every command you parse.
 - **MCP**, for clients without a shell: add the remote server `<API>/mcp` over HTTP, as `claude mcp add --transport http velkra-staging <API>/mcp`, then log in from the client (`/mcp` in Claude Code).
 
-Either login opens an authorization page showing a short code. Tell the person: the Administrator types that code on her own phone under **Teléfonos → Conectar agente** and confirms with her PIN. Wait until the CLI prints `Logged in to <profile>`, or the client reports the server connected. The Agent Connection lasts 12 hours, or until she revokes it under **Teléfonos**. An answer that starts `connection ended` or `connection revoked` means stop and ask the person to log in again; retrying cannot succeed.
+Either login opens an authorization page showing a short code. Tell the person: the Administrator types that code on her own phone under **Teléfonos → Conectar agente** and confirms with her PIN. Wait until the CLI prints `Logged in to <profile>`, or the client reports the server connected. The Agent Connection lasts 12 hours, or until she revokes it under **Teléfonos**. An answer naming `connection ended` or `connection revoked` means the person logs in again; stop and tell them.
 
-Both surfaces offer the same commands with the same names and inputs: the MCP tool `purchasing_record_purchase` is `velkra purchasing record_purchase`. The command's schema is the source of truth for its input, so read it before the first call: `velkra <domain> <command> --store <profile> --help`, or the tool's input schema. `velkra --store <profile> --help` lists every command. In the CLI each input field is a flag (`--due-date 2026-12-31`), and a list or an object is JSON (`--lines '[...]'`).
+Both surfaces offer the same commands with the same names and inputs: the MCP tool `purchasing_record_purchase` is `velkra purchasing record_purchase`. The command's schema is the source of truth for its input, so read it before the first call: `velkra <domain> <command> --store <profile> --help`, or the tool's input schema. `velkra --store <profile> --help` lists every command. In the CLI each input field is a flag (`--due-date 2026-12-31`), `null` is null, and a list or an object is JSON (`--lines '[...]'`).
 
 Money is whole Colombian pesos. Dates are Bogota dates, as `2026-12-15`. Reads see what the Store's phones have synced so far: a record made on an offline phone appears once it syncs.
 
@@ -28,7 +28,7 @@ Money is whole Colombian pesos. Dates are Bogota dates, as `2026-12-15`. Reads s
 4. **Record** the same input without the dry run, with a `requestId`: a new UUID per write. When a call ends without an answer, retry it with the same `requestId`; an answer with `"repeated": true` means the first try had already recorded it.
 5. **Read back** what you recorded through the matching read, and report it in the Store's terms.
 
-A **refusal** answers `{"error": "<kind>", ...its fields}` and exits 1 in the CLI: the same reason the Administrator's phone would show. `InputInvalid` names each field it rejects; fix the input. Any other refusal is a rule of the Store: explain it to the person and take the path it names, never a workaround.
+A **refusal** answers `{"error": "<kind>", ...its fields}` and exits 1 in the CLI: the same reason the Administrator's phone would show. `InputInvalid` names each field it rejects; fix the input. Any other refusal is a rule of the Store: explain it to the person, and take the path it names or ask how to go on.
 
 ## What stays on the phone
 
@@ -36,18 +36,18 @@ Agents do back-office work only. Sales, Installments, Layaways, Customers, Daily
 
 ## Words of the Store
 
-Use these terms, as the Store's phones and Reports do; the words after "not" mean something else in Velkra or nothing at all.
+Speak and reason in these terms, as the Store's phones and Reports do.
 
-- **Product**: one model in one color and size, with its own Stock and Reference Price; the same model in another color is another Product (not a variant or SKU). A **Serialized Product**'s units each carry their manufacturer serial.
+- **Product**: one model in one color and size, with its own Stock and Reference Price; the same model in another color is another Product. A **Serialized Product**'s units each carry their manufacturer serial.
 - **Category**: a grouping of Products that suggests their attributes and whether they are Serialized by default. Expenses use **Expense Categories** instead.
 - **Reference Price**: the usual selling price the catalog shows; a Sale may agree another.
-- **Stock**: the units available to sell (not inventory). An **Uncounted Product**'s Stock is unknown, which is not zero: `null` in `stock_list`.
+- **Stock**: the units available to sell. An **Uncounted Product**'s Stock is unknown, `null` in `stock_list`: it can still be sold, and its first count sets its Stock.
 - **Stock Count**: a count of any subset of Products. Hers, and yours, apply at once; a Seller's proposes **Stock Adjustments** she confirms or discards. A Stock Adjustment is a reasoned correction of Stock.
 - **Purchase**: the products one Supplier delivered at once, recorded when they arrive, with each unit cost. Its unpaid balance is its **Payable**. A **Supplier Payment** pays one Payable, from the Register (cash or a Transfer Account, counted in the next Daily Close) or from outside it (naming who paid). What a Supplier is paid beyond a Payable, or before the products arrive, is a **Supplier Advance**, applied later to a Payable.
-- **Cash Movement**: money entering or leaving the Register for anything but a Sale, an Installment, or a Refund. An **Expense** is one, in an Expense Category; the others are Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers, and Other Income. A **Transfer Account** is a Store-named bank or wallet account.
+- **Cash Movement**: money entering or leaving the Register for anything but a Sale, an Installment, or a Refund. An **Expense** is one, in an Expense Category; the others are Worker Payments, Owner Withdrawals, Owner Contributions, Internal Transfers, Other Income, and a Supplier Payment made from the Register. A **Transfer Account** is a Store-named bank or wallet account.
 - **Expense Threshold**: an Expense above it is flagged in the Review List, never refused.
 - **Review List**: the records flagged for the Administrator's attention.
-- **Product Cost** and **Estimated Margin**: what the Store paid for a unit, and what a Sale Line brings in above it; never call it profit.
+- **Product Cost** and **Estimated Margin**: what the Store paid for a unit, and what a Sale Line brings in above it, before Expenses and every other cost.
 
 ## Workflows
 
@@ -65,11 +65,11 @@ Find the Supplier with `purchasing_list_suppliers`, or record it with `purchasin
 
 ### Pay Suppliers
 
-`reports_payables` shows what the Store owes each Supplier and by when; `purchasing_list_payables` gives each Payable's id. `purchasing_record_supplier_payment` pays one, with its `source`: `{"kind":"register","method":"cash"}`, `{"kind":"register","method":{"transferAccountId":"..."}}`, or `{"kind":"outside","paidBy":"..."}`. Left without `payableId`, it is a Supplier Advance; `purchasing_list_supplier_advances` shows what each Supplier holds and `purchasing_apply_supplier_advance` applies it.
+`reports_payables` shows what the Store owes each Supplier and by when; `purchasing_list_payables` gives each Payable's id. `purchasing_record_supplier_payment` pays one, with its `source`: from the Register in cash or from a Transfer Account, or from outside it, naming who paid. Left without `payableId`, it is a Supplier Advance; `purchasing_list_supplier_advances` shows what each Supplier holds and `purchasing_apply_supplier_advance` applies it.
 
 ### Record Expenses and Cash Movements
 
-Take the ids from `cash_list_expense_categories` and `cash_list_transfer_accounts`, then `cash_record_expense`, paid with `"cash"` or `{"transferAccountId":"..."}`. Each other kind has its own command: `cash_record_worker_payment`, `cash_record_owner_withdrawal`, `cash_record_owner_contribution`, `cash_record_internal_transfer`, and `cash_record_other_income`. To undo one, `cash_void_expense` or `cash_void_cash_movement` with a reason while no confirmed Daily Close covers it, and `cash_reverse` once one does; `reports_daily_closes` shows what the last confirmed Daily Close covered. `oversight_set_expense_threshold` sets the Expense Threshold.
+Take the ids from `cash_list_expense_categories` and `cash_list_transfer_accounts`, then `cash_record_expense`, paid in cash or from one Transfer Account. Each other kind has its own command: `cash_record_worker_payment`, `cash_record_owner_withdrawal`, `cash_record_owner_contribution`, `cash_record_internal_transfer`, and `cash_record_other_income`. To undo one, `cash_void_expense` or `cash_void_cash_movement` with a reason while no confirmed Daily Close covers it, and `cash_reverse` once one does; `reports_daily_closes` shows what the last confirmed Daily Close covered. `oversight_set_expense_threshold` sets the Expense Threshold.
 
 ### Count Stock
 

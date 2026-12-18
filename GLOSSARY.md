@@ -134,6 +134,10 @@ _Avoid_: Remote approval, override
 The Administrator's view of who recorded, corrected, or authorized each record, on which device, and when.
 _Avoid_: Log, audit table
 
+**Business Event**:
+One fact the Store recorded, such as a Sale, an Expense, or a Stock Adjustment, with the User who recorded it, the Device, and when. It is never changed or deleted: a correction is a later Business Event linked to it, with its reason.
+_Avoid_: Transaction, log entry
+
 **Review List**:
 The Administrator's single list of records flagged for her attention, each of which she marks as reviewed without changing the record. Five items are resolved by acting instead: a Product without a Reference Price leaves the list once she sets its price, a Seller's Stock Count once she confirms or discards each of its proposed Stock Adjustments, a Product with negative Stock once a count or a Stock Adjustment raises it, a Purchase pending costs once she completes its costs or voids it, and a pending Refund once she records it paid.
 _Avoid_: Inbox, approvals queue

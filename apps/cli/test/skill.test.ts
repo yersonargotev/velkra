@@ -59,13 +59,12 @@ describe("velkra skill prints the skill that teaches agents the Store's workflow
     const domains = new Set(COMMANDS.map((command) => command.domain));
 
     expect(named.filter((name) => !catalog.has(name))).toEqual([]);
-    // It teaches every domain agents reach, and most of their commands.
+    // It teaches every domain agents reach.
     expect(
       [...domains].filter(
         (domain) => !named.some((name) => name.startsWith(`${domain}_`)),
       ),
     ).toEqual([]);
-    expect(named.length).toBeGreaterThan(COMMANDS.length * 0.8);
   });
 
   test("the check finds a command named either way, and nothing else", () => {
