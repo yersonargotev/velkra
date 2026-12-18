@@ -86,10 +86,12 @@ export function createApp(
     .route("/", syncRoutes(devices, tokens))
     .route("/", agentRoutes(devices, agents, store));
 
+  // Who agents' commands act through, on both surfaces.
+  const acting = { agents, store, clock };
   const provider = new OAuthProvider({
     apiHandlers: {
-      "/mcp": agentApi({ agents, store, clock }, mcpAnswer),
-      [REST_ROUTE]: agentApi({ agents, store, clock }, restAnswer),
+      "/mcp": agentApi(acting, mcpAnswer),
+      [REST_ROUTE]: agentApi(acting, restAnswer),
     },
     defaultHandler: routes,
     authorizeEndpoint: "/authorize",

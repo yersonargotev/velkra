@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import { recordCashMovement, recordExpense } from "@velkra/core/cash";
-import { createCategory, createProduct } from "@velkra/core/catalog";
+import {
+  listExpenses,
+  recordCashMovement,
+  recordExpense,
+} from "@velkra/core/cash";
+import {
+  createCategory,
+  createProduct,
+  listProducts,
+  productSearch,
+} from "@velkra/core/catalog";
 import { activityHistory } from "@velkra/core/oversight";
 import {
   listPayables,
@@ -223,7 +232,7 @@ describe("a representative read per domain answers what core returns for the sam
   });
 
   test("catalog: a search finds Products as the phone's search box does", async () => {
-    const { client } = await busyStore();
+    const { api, client } = await busyStore();
 
     const found = await client.callTool({
       name: "catalog_list_products",
@@ -234,6 +243,10 @@ describe("a representative read per domain answers what core returns for the sam
       arguments: { query: "nevera" },
     });
 
+    const core = productSearch(await listProducts(api.ports))("sofa gris");
+    expect(found.structuredContent).toEqual(
+      asJson({ products: core, found: core.length }),
+    );
     expect(found.structuredContent).toMatchObject({
       products: [
         {
@@ -274,10 +287,13 @@ describe("a representative read per domain answers what core returns for the sam
   });
 
   test("cash: the Expenses", async () => {
-    const { client } = await busyStore();
+    const { api, client } = await busyStore();
 
     const result = await client.callTool({ name: "cash_list_expenses" });
 
+    expect(result.structuredContent).toEqual(
+      asJson({ expenses: await listExpenses(api.ports) }),
+    );
     expect(result.structuredContent).toMatchObject({
       expenses: [
         {
@@ -339,6 +355,33 @@ describe("invalid input and refusals answer structured errors", () => {
     expect(overMcp.isError).toBe(true);
     expect(overMcp.structuredContent).toEqual(refusal);
     expect(overRest).toMatchObject({ status: 400, body: refusal });
+  });
+
+  test("a date that is no calendar date is named as the field it is in", async () => {
+    const { api, tokens } = await busyStore();
+
+    const period = await rest(api, tokens.access_token, "reports_period", {
+      from: "2026-02-31",
+      to: "2026-03-01",
+    });
+    const activity = await rest(
+      api,
+      tokens.access_token,
+      "oversight_activity_history",
+      { date: "2026-13-01" },
+    );
+
+    expect(period).toMatchObject({
+      status: 400,
+      body: {
+        error: "InputInvalid",
+        issues: [{ field: "from", message: "A Bogota date, as 2026-12-15" }],
+      },
+    });
+    expect(activity.body).toMatchObject({
+      error: "InputInvalid",
+      issues: [{ field: "date" }],
+    });
   });
 
   test("a missing field and an out-of-range limit are named too", async () => {

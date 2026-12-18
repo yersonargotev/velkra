@@ -104,10 +104,17 @@ export function reported(
   return result.ok ? { ok: true, value: { report: result.report } } : result;
 }
 
+const DATE_MESSAGE = "A Bogota date, as 2026-12-15";
+
 /** A Bogota calendar date, as `2026-12-15`. */
 export const bogotaDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "A Bogota date, as 2026-12-15");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: DATE_MESSAGE, abort: true })
+  .refine((date) => {
+    // 2026-02-31 rolls over to 2026-03-03, so it is no calendar date.
+    const day = new Date(`${date}T00:00:00Z`);
+    return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
+  }, DATE_MESSAGE);
 
 /** An input with no fields. */
 export const noInput = z.strictObject({});

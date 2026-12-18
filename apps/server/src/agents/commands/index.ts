@@ -1,6 +1,6 @@
 import { CASH } from "./cash";
 import { CATALOG } from "./catalog";
-import type { AgentCommand } from "./command";
+import type { AgentCommand, OpenContext } from "./command";
 import { OVERSIGHT } from "./oversight";
 import { PURCHASING } from "./purchasing";
 import { REPORTS } from "./reports";
@@ -31,11 +31,7 @@ export const COMMANDS: readonly AgentCommand[] = [
 const byName = new Map(COMMANDS.map((command) => [command.name, command]));
 
 /** Runs the command named, or refuses a name the catalog does not hold. */
-export function callCommand(
-  name: string,
-  input: unknown,
-  open: Parameters<AgentCommand["call"]>[1],
-) {
+export function callCommand(name: string, input: unknown, open: OpenContext) {
   const command = byName.get(name);
   if (!command)
     return Promise.resolve({

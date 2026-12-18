@@ -5,6 +5,7 @@ import {
   listProducts,
   productSearch,
 } from "@velkra/core/catalog";
+import { listSales } from "@velkra/core/sales";
 import { listStock } from "@velkra/core/stock";
 
 import { listed, noInput, read } from "./command";
@@ -29,13 +30,19 @@ export const CATALOG = [
         .describe("The most Products to answer."),
     }),
     async run({ ports }, { query, limit }) {
-      const [products, stock] = await Promise.all([
+      const [products, stock, sales] = await Promise.all([
         listProducts(ports),
         listStock(ports),
+        listSales(ports),
       ]);
+      // As the phone's catalog: each Product found by its units' serials, in
+      // Stock or sold.
       const serialsById = new Map(
-        stock.map(({ productId, serials }) => [productId, serials]),
+        stock.map(({ productId, serials }) => [productId, [...serials]]),
       );
+      for (const sale of sales)
+        for (const line of sale.lines)
+          serialsById.get(line.productId)?.push(...line.serials);
       const found = productSearch(products, serialsById)(query);
       return {
         ok: true,
