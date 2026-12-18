@@ -82,7 +82,7 @@
       }
     },
     {
-      "files": ["tests/**", "**/*.test.ts", "**/e2e/**"],
+      "files": ["tests/**", "**/test/**", "**/*.test.ts", "**/e2e/**"],
       "rules": {
         "typescript/no-unsafe-type-assertion": "off"
       }

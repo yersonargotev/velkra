@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 
 import { type Product, productSearch } from "@velkra/core/catalog";
 import { findSoldSerials } from "@velkra/core/sales";
+import { serialsByProduct } from "@velkra/core/stock";
 import { Icon } from "@velkra/ui/components/icon";
 import {
   formatBogotaDateTime,
@@ -109,20 +110,17 @@ export function ProductList({
   );
   const quantities = new Map(stock.map((s) => [s.productId, s.quantity]));
   // Indexed only when the Products or their units change, so typing only
-  // scans the index. Each Product is found by its units' serials, in Stock
-  // or sold.
-  const search = useMemo(() => {
-    const serials = new Map(stock.map((s) => [s.productId, [...s.serials]]));
-    for (const sale of sales)
-      for (const line of sale.lines)
-        serials.get(line.productId)?.push(...line.serials);
-    return productSearch(
-      products.toSorted((a, b) =>
-        a.details.name.localeCompare(b.details.name, "es"),
+  // scans the index.
+  const search = useMemo(
+    () =>
+      productSearch(
+        products.toSorted((a, b) =>
+          a.details.name.localeCompare(b.details.name, "es"),
+        ),
+        serialsByProduct(stock, sales),
       ),
-      serials,
-    );
-  }, [products, stock, sales]);
+    [products, stock, sales],
+  );
   const [query, setQuery] = useState("");
   const found = search(query);
   const sold = findSoldSerials(sales, query);

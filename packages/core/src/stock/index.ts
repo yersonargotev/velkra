@@ -11,6 +11,7 @@
  * until a unit is sold.
  */
 import type { Ports } from "../events";
+import type { Sale } from "../sales";
 import { fold, readLedgerSource, type StockCount } from "./ledger";
 
 export {
@@ -60,6 +61,23 @@ export async function listStock({
           : 0,
     }),
   );
+}
+
+/**
+ * Each Product's unit serials, in Stock or sold, by its id: what the catalog's
+ * search finds a Product by, on the phone and for agents alike.
+ */
+export function serialsByProduct(
+  stock: readonly Pick<ProductStock, "productId" | "serials">[],
+  sales: readonly Pick<Sale, "lines">[],
+): Map<string, string[]> {
+  const byProduct = new Map(
+    stock.map(({ productId, serials }) => [productId, [...serials]]),
+  );
+  for (const sale of sales)
+    for (const line of sale.lines)
+      byProduct.get(line.productId)?.push(...line.serials);
+  return byProduct;
 }
 
 /** Every Stock Count, oldest first in Device time. */

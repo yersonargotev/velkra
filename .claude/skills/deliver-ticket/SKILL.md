@@ -4,7 +4,7 @@ description: "Deliver one ticket to main from a fresh worktree off origin/main: 
 disable-model-invocation: true
 ---
 
-Deliver the ticket the user names as one pull request to `main`. Fetch it with `gh issue view <n> --comments` and state its title, and its spec if it names one under `## Parent`. A ticket labelled `ready-for-human`, or with an open `blocked_by` issue (`docs/agents/issue-tracker.md`, Blocking), is not deliverable: name the reason and stop.
+Deliver the ticket the user names as one pull request to `main`. Fetch it with `gh issue view <n> --json title,body,labels,state,comments` (plain `gh issue view` prints nothing when piped and the issue has no comments) and state its title, and its spec if it names one under `## Parent`. A ticket labelled `ready-for-human`, or with an open `blocked_by` issue (`docs/agents/issue-tracker.md`, Blocking), is not deliverable: name the reason and stop.
 
 ## Steps
 

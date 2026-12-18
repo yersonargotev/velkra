@@ -6,7 +6,7 @@ import {
   productSearch,
 } from "@velkra/core/catalog";
 import { listSales } from "@velkra/core/sales";
-import { listStock } from "@velkra/core/stock";
+import { listStock, serialsByProduct } from "@velkra/core/stock";
 
 import { listed, noInput, read } from "./command";
 
@@ -35,15 +35,10 @@ export const CATALOG = [
         listStock(ports),
         listSales(ports),
       ]);
-      // As the phone's catalog: each Product found by its units' serials, in
-      // Stock or sold.
-      const serialsById = new Map(
-        stock.map(({ productId, serials }) => [productId, [...serials]]),
-      );
-      for (const sale of sales)
-        for (const line of sale.lines)
-          serialsById.get(line.productId)?.push(...line.serials);
-      const found = productSearch(products, serialsById)(query);
+      const found = productSearch(
+        products,
+        serialsByProduct(stock, sales),
+      )(query);
       return {
         ok: true,
         value: { products: found.slice(0, limit), found: found.length },

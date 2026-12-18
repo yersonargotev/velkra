@@ -25,40 +25,23 @@ Preconditions:
 
 - A sync server and an API that points at it, as in [Device status](./device-status.md): the API reads the Users from the Store's events, so without `SYNC_URL` it cannot approve, and the phone says `Sin conexión. Conectar un agente necesita internet.`
 - Baseline from [README.md](./README.md) on that API, unlocked as `Marta`, and Home reading `Sincronizado`, so the Store holds her.
-- `curl`, `jq`, and `openssl` in the shell. The agent's side runs there, and its authorization page in a second session, `-s=$VELKRA_SESSION-agent`, opened without a device so it is a desktop browser.
+- The agent's side runs in the shell through two Bun scripts in `.claude/skills/verify-velkra/scripts/`: `agent-login` logs in as an MCP client does, and `agent-call` calls as it. Its authorization page opens in a second session, `-s=$VELKRA_SESSION-agent`, without a device so it is a desktop browser.
 
-- **Agent logs in.** Register a client and print its authorization URL:
-  ```sh
-  CALLBACK=http://localhost:8976/callback
-  CLIENT=$(curl -fsS -X POST $VELKRA_API_URL/oauth/register -H 'content-type: application/json' \
-    -d "{\"client_name\":\"Claude Code\",\"redirect_uris\":[\"$CALLBACK\"],\"token_endpoint_auth_method\":\"none\"}" | jq -r .client_id)
-  VERIFIER=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
-  CHALLENGE=$(printf %s "$VERIFIER" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=')
-  echo "$VELKRA_API_URL/authorize?response_type=code&client_id=$CLIENT&redirect_uri=$(jq -rn --arg u $CALLBACK '$u|@uri')&state=s&code_challenge=$CHALLENGE&code_challenge_method=S256"
-  ```
-  `playwright-cli -s=$VELKRA_SESSION-agent open <that URL>`: the page shows the heading `Conectar Claude Code a Velkra`, the code in `Código del agente`, and `Vence a las <Bogota time>`. Its address is now `$VELKRA_API_URL/authorize/<secret>`.
+- **Agent logs in.** Start `.claude/skills/verify-velkra/scripts/agent-login` as a background task of your harness, since it waits for the callback, and keep its output file. Its first line is `authorize <URL>`: `playwright-cli -s=$VELKRA_SESSION-agent open <that URL>`. The page shows the heading `Conectar Claude Code a Velkra`, the code in `Código del agente`, and `Vence a las <Bogota time>`. Its address is now `$VELKRA_API_URL/authorize/<secret>`.
 - **Open.** On the phone, click `getByRole('link', { name: 'Teléfonos' })`, then `getByRole('button', { name: 'Conectar agente' })`: the heading `Conectar agente` and the subtitle `Actúa como tú por 12 horas`.
 - **Wrong code.** Fill `getByLabel('Código del agente')` with `ABCD-EFGH` and click `Continuar`: the alert above reads the wrong-code message, and no PIN is asked.
 - **Confirm.** Fill the page's code and click `Continuar`: the region `Agente por conectar` reads `Claude Code` and `Vuelve a localhost`, above `Tu PIN`.
 - **Wrong PIN.** Tap `1111`: `PIN incorrecto. Intenta de nuevo.` Then tap `4821`: the status reads `Claude Code quedó conectado. Actúa como tú hasta el <Bogota date and time>`, 12 hours from now. Click `Listo`: back on `Teléfonos`.
-- **Page completes.** Within 3 seconds the agent session leaves for `http://localhost:8976/callback?code=…&state=s&iss=…`. Nothing listens there, so the browser shows an error page and `location.href` reads `chrome-error://chromewebdata/`: `playwright-cli -s=$VELKRA_SESSION-agent requests` lists the callback request, the proof, with its `code` URL-encoded.
-- **Agent reads.** Exchange the code and call the tool:
+- **Page completes.** Within 3 seconds the agent session leaves for `http://localhost:<port>/callback?code=…&state=…&iss=…` and reads `Login complete: return to the terminal.` `agent-login` prints that address as `callback <URL>`, then `export VELKRA_AGENT_TOKEN=<token>`: eval that last line in each shell that calls as the agent.
+- **Agent reads.** `.claude/skills/verify-velkra/scripts/agent-call oversight_review_list` prints `HTTP 200` and `{ "items": [...] }`, the same records as the phone's `Revisión`.
+- **Catalog.** `agent-call --list` names every read (`reports_period`, `catalog_list_products`, …), each `(read-only)`. Over REST:
   ```sh
-  TOKEN=$(curl -fsS $VELKRA_API_URL/oauth/token -d grant_type=authorization_code -d code=<code> \
-    -d redirect_uri=$CALLBACK -d client_id=$CLIENT -d code_verifier=$VERIFIER | jq -r .access_token)
-  curl -fsS $VELKRA_API_URL/mcp -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-    -H 'accept: application/json, text/event-stream' \
-    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oversight_review_list","arguments":{}}}' | jq .result.structuredContent
+  .claude/skills/verify-velkra/scripts/agent-call --rest catalog_list_products '{"query":"<a word of a Product on the phone>"}'
+  .claude/skills/verify-velkra/scripts/agent-call --rest reports_period '{"from":"15/12/2026","to":"2026-12-15"}'
   ```
-  It prints `{ "items": [...] }`, the same records as the phone's `Revisión`.
-- **Catalog.** With the same token, `tools/list` names every read (`reports_period`, `catalog_list_products`, …), each with `annotations.readOnlyHint: true`. Over REST:
-  ```sh
-  curl -sS -X POST $VELKRA_API_URL/api/catalog_list_products -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"query":"<a word of a Product on the phone>"}' | jq
-  curl -sS -X POST $VELKRA_API_URL/api/reports_period -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"from":"15/12/2026","to":"2026-12-15"}' -w '\n%{http_code}\n'
-  ```
-  The first lists that Product as the phone's search finds it; the second answers `400` with `InputInvalid` and the field `from`. `tools/call` with the same name and input answers the same JSON.
+  The first lists that Product as the phone's search finds it, by a serial of a unit in Stock or sold too; the second answers `HTTP 400` with `InputInvalid` and the field `from`. `agent-call <name> '<json>'` over MCP answers the same JSON, the refusal after `tool error`.
 - **Page ended.** `playwright-cli -s=$VELKRA_SESSION-agent goto $VELKRA_API_URL/authorize/<secret>` again: `Este código ya no sirve`. Typing that code on the phone again shows the wrong-code alert.
-- **Offline.** Start another login, go offline on the phone as in [Offline app](./offline-app.md), type its code and click `Continuar`: the offline alert. Back online, `Continuar` names the agent; offline again, tap `4821`: the offline alert, on the code step.
+- **Offline.** Start another `agent-login`, go offline on the phone as in [Offline app](./offline-app.md), type its code and click `Continuar`: the offline alert. Back online, `Continuar` names the agent; offline again, tap `4821`: the offline alert, on the code step.
 - **Seller.** Create a Seller under `Usuarios`, `Cambiar usuario` to them: Home has no `Teléfonos` tile, and `goto $VELKRA_APP_URL/conectar-agente` lands on Home.
 - **Proof.** Snapshot and screenshot the authorization page, the phone before and after confirming, each alert, the callback address, the ended page, and save the tool's output under the run's evidence folder.
 
