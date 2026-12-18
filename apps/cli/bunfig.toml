@@ -2,4 +2,4 @@ env = false
 
 [test]
 # The in-process API's OAuth provider imports cloudflare:workers, which Bun lacks.
-preload = ["../server/src/bun-cloudflare-workers.ts"]
+preload = ["server/src/bun-cloudflare-workers.ts"]
