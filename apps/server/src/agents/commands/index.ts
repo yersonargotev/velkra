@@ -20,6 +20,14 @@ export { refusalJson } from "./command";
 /**
  * Every command agents reach. The MCP tools and the REST routes are made
  * from it, so names, inputs, and refusals match on both.
+ *
+ * To add one: in its domain's file here, wrap the core command with `read`
+ * or `write` (./command), calling it with the arguments the phone's slice in
+ * apps/web/src/features/<domain>/ passes, as `() => listStock(ports)`. Test
+ * it as apps/server/test/agent-stock-writes.test.ts does. Name it where
+ * the docs list agent commands: README.md's command catalog paragraph,
+ * .claude/skills/verify-velkra/features/connect-agent.md, and, for a new
+ * domain, its line in that folder's README.md.
  */
 export const COMMANDS: readonly AgentCommand[] = [
   ...REPORTS,

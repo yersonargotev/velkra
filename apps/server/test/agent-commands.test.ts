@@ -20,6 +20,7 @@ import {
 import { periodReport } from "@velkra/core/reports";
 import { listStock, recordStockCount } from "@velkra/core/stock";
 
+import { COMMANDS } from "../src/agents/commands";
 import { connected, mcpClient } from "./agent-login";
 import type { InProcessApi } from "./support";
 
@@ -159,16 +160,17 @@ describe("every back-office read is reachable over MCP and REST by the same name
 
     const tools = all.filter(({ annotations }) => annotations?.readOnlyHint);
     expect(tools.map(({ name }) => name)).toEqual(READS);
-    // Every other tool is one of the catalog's, Stock's, or purchasing's writes.
-    expect(
-      all
-        .filter(({ annotations }) => !annotations?.readOnlyHint)
-        .every(({ name }) =>
-          /^catalog_(create|edit|set|deactivate)_|^stock_(record_count|confirm_count|discard_count_line|adjust)$|^purchasing_(record_purchase|complete_costs|record_supplier|edit_supplier|record_supplier_payment|apply_supplier_advance|record_supplier_return|void_purchase)$/.test(
-            name,
-          ),
-        ),
-    ).toBe(true);
+    // Every other tool is a write, with a dry run and a request id.
+    const writes = all.filter(({ annotations }) => !annotations?.readOnlyHint);
+    expect(writes.map(({ name }) => name)).toEqual(
+      COMMANDS.filter((command) => command.writes).map(({ name }) => name),
+    );
+    for (const tool of writes) {
+      expect(tool.inputSchema.properties).toMatchObject({
+        dryRun: { type: "boolean" },
+        requestId: { type: "string" },
+      });
+    }
     for (const tool of tools) {
       expect(tool.annotations).toEqual({ readOnlyHint: true });
       expect(tool.inputSchema).toMatchObject({
