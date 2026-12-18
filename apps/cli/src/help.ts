@@ -50,7 +50,7 @@ Usage:
       Log in through the browser: the Administrator approves the page's code on her phone.
       A new profile needs the Store's API URL; later logins reuse it.
   velkra logout --store <profile>
-      Forget the profile's session.
+      Forget the profile's login.
   velkra <domain> <command> --store <profile> [--<field> <value> ...] [--json]
       Run a command of the Store's catalog, its input given field by field.
   velkra --store <profile> --help

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runs the built velkra CLI for a verification run, so its login never opens
+# the person's own browser and its profiles stay out of their config.
+#
+#   cli <velkra arguments>    e.g. cli login --store verify --url "$VELKRA_API_URL"
+#
+# Profiles live in $VELKRA_CONFIG_DIR, by default .verify-artifacts/cli/<slot
+# session> under the checkout. A folder of no-op `open` and `xdg-open` goes
+# first on PATH, so `velkra login` only prints the authorization page's
+# address: open that in the agent session. Build the CLI first with
+# `bun run --cwd apps/cli build`.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../../../.." && pwd)
+velkra="$root/apps/cli/dist/velkra.js"
+if [[ ! -f $velkra ]]; then
+  echo "No CLI build: run bun run --cwd apps/cli build first." >&2
+  exit 64
+fi
+if [[ -z ${VELKRA_CONFIG_DIR:-} && -z ${VELKRA_SESSION:-} ]]; then
+  echo "Set VELKRA_CONFIG_DIR, or eval the slot's exports for its default." >&2
+  exit 64
+fi
+export VELKRA_CONFIG_DIR=${VELKRA_CONFIG_DIR:-$root/.verify-artifacts/cli/$VELKRA_SESSION}
+
+no_open="$root/.verify-artifacts/no-open"
+mkdir -p "$no_open"
+for name in open xdg-open; do
+  printf '#!/bin/sh\nexit 0\n' >"$no_open/$name"
+  chmod +x "$no_open/$name"
+done
+
+PATH="$no_open:$PATH" exec node "$velkra" "$@"

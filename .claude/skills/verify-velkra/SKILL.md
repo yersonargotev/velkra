@@ -38,8 +38,8 @@ It prints `export` lines: `VELKRA_SESSION`, `VELKRA_APP_PORT` and `VELKRA_APP_UR
    `playwright-cli -s=$VELKRA_SESSION open --device "Pixel 7" --config .claude/skills/verify-velkra/playwright-cli.json $VELKRA_APP_URL/`
    The session has an empty, in-memory profile: not enrolled, no Expenses, no service worker yet.
 5. Enroll it as in [Enroll a Device](features/enroll-device.md): issue a bootstrap code with
-   `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --cwd apps/server bootstrap-code A`
-   (it prints only the code) and redeem it on `Vincular este teléfono`. Then create the first Administrator, `Marta` with PIN `4821`, as in [Unlock a session](features/unlock-session.md).
+   `ACCESS_DATABASE_URL=file:$PWD/.verify-artifacts/<run-id>/access.db bun run --silent --cwd apps/server bootstrap-code A`
+   (`--silent` drops bun's `$ bun run …` echo, so the first line is the code, `XXXX-XXXX`; the line after it, on stderr, says when it expires) and redeem it on `Vincular este teléfono`. Then create the first Administrator, `Marta` with PIN `4821`, as in [Unlock a session](features/unlock-session.md).
 6. Usable means the database started. Run
    `playwright-cli -s=$VELKRA_SESSION eval "() => [crossOriginIsolated, Intl.DateTimeFormat().resolvedOptions().timeZone]"`
    and require `[true, "Asia/Tokyo"]`. Then the Home snapshot shows the heading `Inicio` and the region `Desde el último cierre`.
