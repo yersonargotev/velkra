@@ -41,6 +41,7 @@ const server = createServer({
   // Agents' logins last as long as the process.
   oauthKv: memoryKv(),
   origin,
+  clock,
 });
 
 export default {

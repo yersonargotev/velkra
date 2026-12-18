@@ -12,6 +12,7 @@ An AI agent such as Claude Code connects to the Store's MCP server (`$VELKRA_API
 - `agent-offline` offline, `Continuar`, or her PIN once the agent is named, leaves her on the code with the alert `Sin conexión. Conectar un agente necesita internet.`
 - `agent-page-ended` the authorization page, 5 minutes after it opened or once its login completed, reads `Este código ya no sirve` and `Vuelve a iniciar sesión desde el agente para obtener un código nuevo.`
 - `agent-read` with the token its login exchanged, the agent calls the MCP tool `oversight_review_list` and receives the Review List's items.
+- `agent-catalog` the same token lists every back-office read as a read-only MCP tool, and `POST $VELKRA_API_URL/api/<name>` answers each with the same JSON; an invalid input answers `InputInvalid` naming the field, and no Sales, Layaways, Daily Close, Customers, Opening State, or access command exists.
 
 ## How to get to it (user POV)
 
@@ -50,6 +51,12 @@ Preconditions:
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oversight_review_list","arguments":{}}}' | jq .result.structuredContent
   ```
   It prints `{ "items": [...] }`, the same records as the phone's `Revisión`.
+- **Catalog.** With the same token, `tools/list` names every read (`reports_period`, `catalog_list_products`, …), each with `annotations.readOnlyHint: true`. Over REST:
+  ```sh
+  curl -sS -X POST $VELKRA_API_URL/api/catalog_list_products -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"query":"<a word of a Product on the phone>"}' | jq
+  curl -sS -X POST $VELKRA_API_URL/api/reports_period -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"from":"15/12/2026","to":"2026-12-15"}' -w '\n%{http_code}\n'
+  ```
+  The first lists that Product as the phone's search finds it; the second answers `400` with `InputInvalid` and the field `from`. `tools/call` with the same name and input answers the same JSON.
 - **Page ended.** `playwright-cli -s=$VELKRA_SESSION-agent goto $VELKRA_API_URL/authorize/<secret>` again: `Este código ya no sirve`. Typing that code on the phone again shows the wrong-code alert.
 - **Offline.** Start another login, go offline on the phone as in [Offline app](./offline-app.md), type its code and click `Continuar`: the offline alert. Back online, `Continuar` names the agent; offline again, tap `4821`: the offline alert, on the code step.
 - **Seller.** Create a Seller under `Usuarios`, `Cambiar usuario` to them: Home has no `Teléfonos` tile, and `goto $VELKRA_APP_URL/conectar-agente` lands on Home.
@@ -61,4 +68,4 @@ Listing and revoking Agent Connections are in [Manage Devices](./manage-devices.
 
 - The page refreshes itself every 3 seconds while it waits, so a snapshot may catch it mid-load: snapshot again.
 - Restarting the API on Bun forgets every login (see README's Agents section): register and log in again.
-- `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals.
+- `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals, and `apps/server/test/agent-commands.test.ts` every read over MCP and REST.

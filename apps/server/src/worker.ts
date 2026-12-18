@@ -56,6 +56,7 @@ async function start(env: unknown, origin: string) {
     store: storeEvents(config.SYNC_URL, tokens),
     oauthKv: config.OAUTH_KV,
     origin,
+    clock,
   });
 }
 

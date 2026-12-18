@@ -1,81 +1,69 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+// The low-level Server, since McpServer answers invalid input with its own
+// error text, and agents get the same structured refusal over MCP as over REST.
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 
-import { reviewList } from "@velkra/core/oversight";
+import {
+  callCommand,
+  COMMANDS,
+  type OpenContext,
+  refusalJson,
+} from "./commands";
 
-import type { StoreEvents } from "../store/store-events";
-import { type AgentConnections, REFUSAL_MESSAGES } from "./connections";
-import { connectionId } from "./tokens";
+const INSTRUCTIONS =
+  "Velkra runs a furniture and appliance Store. These tools act as the Administrator through her Agent Connection. Reads see what the Store's phones have synced so far: an offline phone's records appear after it syncs. Amounts are whole Colombian pesos, and dates are Bogota dates, as 2026-12-15. A refused or invalid call answers a tool error whose JSON names the refusal as `error`, with its fields.";
 
-/** A tool's answer: the JSON as text, which every client reads, and as structured content. */
-function answer(value: Record<string, unknown>) {
-  // Dates and the like as JSON writes them.
-  const json: Record<string, unknown> = JSON.parse(JSON.stringify(value));
+/** Each command as an MCP tool, its input schema the one it validates. */
+const TOOLS = COMMANDS.map((command) => {
+  const { $schema: _, ...schema } = z.toJSONSchema(command.input, {
+    io: "input",
+  });
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(json) }],
-    structuredContent: json,
+    name: command.name,
+    title: command.title,
+    description: command.description,
+    inputSchema: { ...schema, type: "object" as const },
+    annotations: { readOnlyHint: !command.writes },
+  };
+});
+
+function toolResult(value: Record<string, unknown>, isError: boolean) {
+  return {
+    // The JSON as text, which every client reads, and as structured content.
+    content: [{ type: "text" as const, text: JSON.stringify(value) }],
+    structuredContent: value,
+    ...(isError ? { isError } : {}),
   };
 }
 
-function refusal(kind: string) {
-  return {
-    isError: true,
-    content: [{ type: "text" as const, text: JSON.stringify({ error: kind }) }],
-  };
-}
-
-/** The tools an agent reaches, run on the Store's events as the Administrator. */
-function agentServer(store: StoreEvents | null) {
-  const server = new McpServer({ name: "velkra", version: "1.0.0" });
-  server.registerTool(
-    "oversight_review_list",
-    {
-      title: "Review List",
-      description:
-        "The Administrator's Review List: each record flagged for her attention, why it is flagged, and whether she has marked it reviewed. It holds what phones have synced to the Store so far.",
-      annotations: { readOnlyHint: true },
-    },
-    async () => {
-      if (!store) return refusal("StoreUnavailable");
-      return answer({ items: await reviewList({ events: await store() }) });
-    },
+/** A server of its own for one request, whose tools are the command catalog. */
+function agentServer(open: OpenContext) {
+  const server = new Server(
+    { name: "velkra", version: "1.0.0" },
+    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
   );
+  server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: TOOLS }));
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+    const outcome = await callCommand(params.name, params.arguments, open);
+    return outcome.ok
+      ? toolResult(outcome.value, false)
+      : toolResult(refusalJson(outcome.error), true);
+  });
   return server;
 }
 
-/**
- * The remote MCP server, over stateless Streamable HTTP: each request is
- * answered by a server of its own, once its token's Agent Connection is
- * checked to be still active.
- */
-export function mcpHandler(
-  agents: AgentConnections,
-  store: StoreEvents | null,
-) {
-  return {
-    async fetch(request: Request, _env: unknown, context: { props?: unknown }) {
-      const active = await agents.active(connectionId(context.props));
-      if (!active.ok) {
-        const message = REFUSAL_MESSAGES[active.error.kind];
-        // An invalid token by OAuth's rules, so the client asks for a new
-        // login rather than retrying; the message says why.
-        return Response.json(
-          { error: active.error.kind, message },
-          {
-            status: 401,
-            headers: {
-              "www-authenticate": `Bearer error="invalid_token", error_description="${message}"`,
-            },
-          },
-        );
-      }
-      const server = agentServer(store);
-      const transport = new WebStandardStreamableHTTPServerTransport({
-        sessionIdGenerator: undefined,
-        enableJsonResponse: true,
-      });
-      await server.connect(transport);
-      return transport.handleRequest(request);
-    },
-  };
+/** The remote MCP server, over stateless Streamable HTTP. */
+export async function mcpAnswer(request: Request, open: OpenContext) {
+  const server = agentServer(open);
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  await server.connect(transport);
+  return transport.handleRequest(request);
 }
