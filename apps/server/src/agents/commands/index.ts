@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { CASH } from "./cash";
 import { CATALOG } from "./catalog";
 import type { AgentCommand, OpenContext } from "./command";
@@ -27,6 +29,14 @@ export const COMMANDS: readonly AgentCommand[] = [
   ...CASH,
   ...OVERSIGHT,
 ];
+
+/** A command's input as JSON Schema: what MCP, REST, and the CLI publish. */
+export function inputJsonSchema(command: AgentCommand) {
+  const { $schema: _, ...schema } = z.toJSONSchema(command.input, {
+    io: "input",
+  });
+  return { ...schema, type: "object" as const };
+}
 
 const byName = new Map(COMMANDS.map((command) => [command.name, command]));
 

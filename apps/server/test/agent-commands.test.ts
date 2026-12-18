@@ -220,6 +220,27 @@ describe("every back-office read is reachable over MCP and REST by the same name
     expect(read.status).toBe(200);
     expect(read.body).toHaveProperty("items");
   });
+
+  test("REST lists every command as MCP lists its tool, for the CLI", async () => {
+    const { api, client, tokens } = await busyStore();
+
+    const listed = await api.fetch("/api", {
+      headers: { authorization: `Bearer ${tokens.access_token}` },
+    });
+    const { tools } = await client.listTools();
+
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual({
+      commands: tools.map((tool) => ({
+        name: tool.name,
+        domain: tool.name.split("_")[0],
+        title: tool.title,
+        description: tool.description,
+        writes: tool.annotations?.readOnlyHint === false,
+        inputSchema: tool.inputSchema,
+      })),
+    });
+  });
 });
 
 describe("a representative read per domain answers what core returns for the same events", () => {

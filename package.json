@@ -1,5 +1,5 @@
 {
-  "name": "velkra",
+  "name": "velkra-monorepo",
   "private": true,
   "workspaces": {
     "packages": [
