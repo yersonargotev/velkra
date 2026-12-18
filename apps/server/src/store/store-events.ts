@@ -1,5 +1,6 @@
-import type { ArrivedEvent, EventStore } from "@velkra/core/events";
+import type { ArrivedEvent } from "@velkra/core/events";
 import {
+  type ListEventStore,
   openStoreEvents,
   type StoreCursor,
   type StoreEventLog,
@@ -12,7 +13,7 @@ import type { TokenIssuer } from "../sync/turso-tokens";
  * itself, for running core on an agent's behalf (ADR 0005). Each call opens
  * them with a current token, so none outlives the token it was opened with.
  */
-export type StoreEvents = () => Promise<EventStore>;
+export type StoreEvents = () => Promise<ListEventStore>;
 
 /**
  * By Device time, as the Store reads them. Sorting is stable, so events
@@ -53,7 +54,7 @@ export function keptLog() {
     return kept;
   }
 
-  return function view(store: StoreEventLog): EventStore {
+  return function view(store: StoreEventLog): ListEventStore {
     let snapshot: Promise<ArrivedEvent[]> | null = null;
     function events() {
       if (snapshot) return snapshot;
@@ -63,10 +64,15 @@ export function keptLog() {
     }
     return {
       async append(event) {
+        const [appended] = await this.appendAll([event]);
+        if (!appended) throw new Error("The event was not stored.");
+        return appended;
+      },
+      async appendAll(list) {
         // Read first, so a read after the append cannot see it twice.
         const log = await events();
-        const appended = await store.append(event);
-        log.push({ ...appended, arrivedAt: null });
+        const appended = await store.appendAll(list);
+        for (const event of appended) log.push({ ...event, arrivedAt: null });
         return appended;
       },
       ofType: async (type) =>

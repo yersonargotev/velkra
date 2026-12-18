@@ -18,6 +18,8 @@ async function velkra(...argv: string[]) {
     hostname: "MacBook",
     loginTimeoutMs: 0,
     configDir: "/nonexistent",
+    readFile: () => Promise.reject(new Error("The skill reads no file")),
+    readStdin: () => Promise.resolve(""),
     stdout: (text) => {
       stdout += text;
     },

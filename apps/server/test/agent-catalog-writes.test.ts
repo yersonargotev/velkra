@@ -8,8 +8,11 @@ import { connectedAgent as agent } from "./agent-login";
 /** Every catalog write agents reach, by the name both MCP and REST answer to. */
 const WRITES = [
   "catalog_create_product",
+  "catalog_create_products",
   "catalog_edit_product",
+  "catalog_edit_products",
   "catalog_set_reference_price",
+  "catalog_set_reference_prices",
   "catalog_set_product_serialized",
   "catalog_create_category",
   "catalog_edit_category",

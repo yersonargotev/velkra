@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,7 +8,11 @@ import { store } from "server/test/agent-login";
 import { API_ORIGIN } from "server/test/support";
 
 import { recordExpense } from "@velkra/core/cash";
-import { createCategory, createProduct } from "@velkra/core/catalog";
+import {
+  createCategory,
+  createProduct,
+  listProducts,
+} from "@velkra/core/catalog";
 import { recordSupplier } from "@velkra/core/purchasing";
 
 import { run } from "../src/cli";
@@ -50,10 +54,15 @@ async function computer(setup: Store) {
     await fetch(completed.headers.get("location") ?? "");
   }
 
+  /** What the next command reads from stdin. */
+  let stdin = "";
+
   async function velkra(...argv: string[]) {
     let stdout = "";
     let stderr = "";
     const code = await run(argv, {
+      readFile: (path) => readFile(path, "utf8"),
+      readStdin: async () => stdin,
       fetch: (input, init) => api.fetch(input, init),
       now: () => api.clock.now(),
       openBrowser: (url) => {
@@ -75,6 +84,9 @@ async function computer(setup: Store) {
 
   return {
     velkra,
+    pipe: (text: string) => {
+      stdin = text;
+    },
     configDir,
     approvals,
     refuseApprovals: () => {
@@ -518,6 +530,117 @@ describe("an access token lasts an hour, and the session the Agent Connection's 
       "velkra: Not logged in to staging.\nLog in again: velkra login --store staging\n",
     );
     expect(withOldToken.status).toBe(401);
+  });
+});
+
+/** A logged-in CLI on a Store with three Products without a Reference Price. */
+async function withNeveras() {
+  const setup = await loggedIn();
+  const ids: string[] = [];
+  for (const name of ["Nevera 260 L", "Nevera 310 L", "Nevera 420 L"]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one Product at a time, as the phone makes them
+    const created = await createProduct(setup.api.ports, setup.martaOnA, {
+      name,
+      brand: "Frío Andino",
+      reference: "",
+      color: "",
+      categoryId: null,
+      attributes: [],
+      photo: null,
+      serialized: null,
+      referencePrice: null,
+    });
+    if (!created.ok) throw new Error(created.error.kind);
+    ids.push(created.product.id);
+  }
+  return { ...setup, ids };
+}
+
+describe("a list write reads its list as JSON from a file or stdin", () => {
+  test("--items @<file> sets every Reference Price the file lists in one call", async () => {
+    const { velkra, api, configDir, ids } = await withNeveras();
+    const sheet = join(configDir, "prices.json");
+    await writeFile(
+      sheet,
+      JSON.stringify(
+        ids.map((productId, n) => ({ productId, price: 1_500_000 + n })),
+      ),
+    );
+    const before = (await api.ports.events.all()).length;
+
+    const repriced = await velkra(
+      "catalog",
+      "set_reference_prices",
+      "--store",
+      "staging",
+      "--items",
+      `@${sheet}`,
+      "--json",
+    );
+
+    expect(repriced.code).toBe(0);
+    expect(json(repriced.stdout)).toMatchObject({
+      dryRun: false,
+      events: ids.map((productId, n) => ({
+        type: "ReferencePriceSet",
+        payload: { productId, price: 1_500_000 + n },
+      })),
+    });
+    expect(
+      (await listProducts(api.ports)).map((p) => Number(p.referencePrice)),
+    ).toEqual([1_500_000, 1_500_001, 1_500_002]);
+    expect(await api.ports.events.all()).toHaveLength(before + 3);
+  });
+
+  test("--items @- reads the list from stdin, and a refused item names its index", async () => {
+    const { velkra, pipe, api, ids } = await withNeveras();
+    const before = await api.ports.events.all();
+    pipe(
+      JSON.stringify([
+        { productId: ids[0], price: 900_000 },
+        { productId: "no-such-product", price: 900_000 },
+      ]),
+    );
+
+    const refused = await velkra(
+      "catalog",
+      "set_reference_prices",
+      "--store",
+      "staging",
+      "--items",
+      "@-",
+    );
+
+    expect(refused.code).toBe(1);
+    expect(json(refused.stderr)).toEqual({
+      error: "ProductNotFound",
+      index: 1,
+    });
+    expect(await api.ports.events.all()).toEqual(before);
+  });
+
+  test("a file that is missing or holds no JSON is a usage mistake; --help says how to give a list", async () => {
+    const { velkra, configDir } = await loggedIn();
+    const notJson = join(configDir, "prices.txt");
+    await writeFile(notJson, "productId,price\n");
+    const args = ["catalog", "set_reference_prices", "--store", "staging"];
+
+    const missing = await velkra(...args, "--items", "@no-such-file.json");
+    const text = await velkra(...args, "--items", `@${notJson}`);
+    const help = await velkra(...args, "--help");
+
+    expect(missing.code).toBe(2);
+    expect(missing.stderr).toContain(
+      "--items: could not read no-such-file.json",
+    );
+    expect(text.code).toBe(2);
+    expect(text.stderr).toContain(`--items: ${notJson} holds no JSON.`);
+    expect(help.stdout).toMatch(
+      /--items <object\[\] as JSON> +The list, each item as `catalog_set_reference_price` takes its input/,
+    );
+    expect(help.stdout).toContain(
+      "A list or an object is JSON: inline, read from a file as @<path>, or from stdin as @-.",
+    );
   });
 });
 

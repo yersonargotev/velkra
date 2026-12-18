@@ -40,7 +40,7 @@ velkra reports period --store staging --from 2026-12-01 --to 2026-12-15
 velkra catalog list_products --store staging --query "sofá gris" --limit 10 --json
 ```
 
-- Each input field is a flag, `--<field> <value>` or `--<field>=<value>`, read as its schema types it: numbers as numbers, `true` and `false` as booleans, `null` as null where the field takes it, and arrays or objects as JSON.
+- Each input field is a flag, `--<field> <value>` or `--<field>=<value>`, read as its schema types it: numbers as numbers, `true` and `false` as booleans, `null` as null where the field takes it, and arrays or objects as JSON, given inline, read from a file as `@<path>`, or from stdin as `@-`. A list write applies a whole list in one call: `velkra catalog set_reference_prices --store staging --items @prices.json`.
 - `--json` prints the answer as JSON; without it the answer prints as indented text.
 - A refused command, or an invalid input, exits `1` and prints the API's structured refusal on stderr, as `{"error": "InputInvalid", "issues": [{"field": "from", "message": "..."}]}`. A usage mistake, such as a missing profile, exits `2`.
 - Reads see what the Store's phones have synced so far: an offline phone's records appear after it syncs.

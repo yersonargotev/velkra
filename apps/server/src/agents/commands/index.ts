@@ -23,7 +23,9 @@ export { refusalJson } from "./command";
  *
  * To add one: in its domain's file here, wrap the core command with `read`
  * or `write` (./command), calling it with the arguments the phone's slice in
- * apps/web/src/features/<domain>/ passes, as `() => listStock(ports)`. Test
+ * apps/web/src/features/<domain>/ passes, as `() => listStock(ports)`. A
+ * write that agents apply to lists too is defined once with `defineWrite`,
+ * then given to both `write` and `writeEach`, as catalog.ts does. Test
  * it as apps/server/test/agent-stock-writes.test.ts does. Name it where
  * the docs list agent commands: README.md's command catalog paragraph,
  * .claude/skills/verify-velkra/features/connect-agent.md, and, for a new

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { type Client, createClient } from "@libsql/client";
 
-import type { ArrivedEvent, Ports } from "@velkra/core/events";
+import type {
+  ArrivedEvent,
+  NewBusinessEvent,
+  Ports,
+} from "@velkra/core/events";
 import type { StoreEventLog } from "@velkra/db/store";
 
 import { openAccess } from "../src/access";
@@ -33,14 +37,30 @@ function memoryEventStore() {
   const redactions: string[] = [];
   const sequences = new Map<string, number>();
   const reads: number[] = [];
-  const store: StoreEventLog = {
-    async append(event) {
+  const appends: number[] = [];
+  /** Numbers and keeps the events, as one request to the Store does. */
+  function appendAll(events: NewBusinessEvent[]) {
+    if (
+      new Set(events.map(({ id }) => id)).size < events.length ||
+      events.some(({ id }) => stored.some((event) => event.id === id))
+    )
+      throw new Error("The Store keeps one event per id.");
+    appends.push(events.length);
+    return events.map((event) => {
       const deviceSeq = (sequences.get(event.deviceId) ?? 0) + 1;
       sequences.set(event.deviceId, deviceSeq);
       const appended = { ...event, deviceSeq };
       stored.push({ ...appended, arrivedAt: null });
       return appended;
+    });
+  }
+  const store: StoreEventLog = {
+    async append(event) {
+      const [appended] = appendAll([event]);
+      if (!appended) throw new Error("The event was not stored.");
+      return appended;
     },
+    appendAll: async (events) => appendAll(events),
     ofType: async (type) => stored.filter((event) => event.type === type),
     byId: async (id) => stored.find((event) => event.id === id) ?? null,
     all: async () => [...stored],
@@ -65,7 +85,7 @@ function memoryEventStore() {
       };
     },
   };
-  return { store, reads };
+  return { store, reads, appends };
 }
 
 /** Where the in-process API is served, as agents reach it. */
@@ -80,7 +100,7 @@ export async function inProcessApi(
 ) {
   const clock = fixedClock("2026-12-15T15:00:00Z");
   const access = await openAccess(accessDatabase, clock);
-  const { store: events, reads } = memoryEventStore();
+  const { store: events, reads, appends } = memoryEventStore();
   const view = keptLog();
   const app = createApp({
     ...access,
@@ -164,6 +184,8 @@ export async function inProcessApi(
     ports,
     /** How many events each of the API's reads of the Store returned, in order. */
     storeReads: () => [...reads],
+    /** How many events each request that appended to the Store carried, in order. */
+    storeAppends: () => [...appends],
   };
 }
 

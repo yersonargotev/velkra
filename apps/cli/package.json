@@ -1,6 +1,6 @@
 {
   "name": "velkra",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Manage a Velkra Store's back-office from the terminal, as an Agent Connection its Administrator approves.",
   "keywords": [
     "velkra",

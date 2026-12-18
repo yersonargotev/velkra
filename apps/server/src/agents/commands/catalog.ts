@@ -16,7 +16,15 @@ import {
 import { listSales } from "@velkra/core/sales";
 import { listStock, serialsByProduct } from "@velkra/core/stock";
 
-import { listed, noInput, read, write, WRITE_NOTE } from "./command";
+import {
+  defineWrite,
+  listed,
+  noInput,
+  read,
+  write,
+  WRITE_NOTE,
+  writeEach,
+} from "./command";
 
 const productId = z.string().describe("The Product's id.");
 const categoryId = z.string().describe("The Category's id.");
@@ -56,85 +64,107 @@ const categoryDetails = {
 const text = (value: string | null | undefined, current: string) =>
   value === undefined ? current : (value ?? "");
 
+const CREATE_PRODUCT = defineWrite({
+  domain: "catalog",
+  does: "create_product",
+  title: "Create a Product",
+  description: `Creates a Product, which starts as an Uncounted Product. Without a Reference Price it enters the Review List. Its id is the id of the ProductCreated event it answers.${WRITE_NOTE}`,
+  input: z.strictObject({
+    name: productDetails.name,
+    brand: productDetails.brand.default(null),
+    reference: productDetails.reference.default(null),
+    color: productDetails.color.default(null),
+    categoryId: productDetails.categoryId.default(null),
+    attributes: productDetails.attributes.default([]),
+    serialized: z
+      .boolean()
+      .nullable()
+      .default(null)
+      .describe(
+        "Whether each unit is identified by its serial; null follows its Category.",
+      ),
+    referencePrice: z
+      .number()
+      .nullable()
+      .default(null)
+      .describe("Its Reference Price in whole pesos; null for none yet."),
+  }),
+  run: ({ ports, actor }, input) =>
+    createProduct(ports, actor, {
+      ...input,
+      brand: text(input.brand, ""),
+      reference: text(input.reference, ""),
+      color: text(input.color, ""),
+      photo: null,
+    }),
+});
+
+const EDIT_PRODUCT = defineWrite({
+  domain: "catalog",
+  does: "edit_product",
+  title: "Edit a Product",
+  description: `Changes a Product's details: the fields given replace its own, and the rest stay. The earlier details stay in its history.${WRITE_NOTE}`,
+  input: z.strictObject({
+    productId,
+    name: productDetails.name.optional(),
+    brand: productDetails.brand.optional(),
+    reference: productDetails.reference.optional(),
+    color: productDetails.color.optional(),
+    categoryId: productDetails.categoryId.optional(),
+    attributes: productDetails.attributes.optional(),
+  }),
+  async run({ ports, actor }, input) {
+    const product = (await listProducts(ports)).find(
+      ({ id }) => id === input.productId,
+    );
+    if (!product) return { ok: false, error: { kind: "ProductNotFound" } };
+    const current = detailsInput(product);
+    return editProduct(ports, actor, {
+      productId: product.id,
+      name: input.name ?? current.name,
+      brand: text(input.brand, current.brand),
+      reference: text(input.reference, current.reference),
+      color: text(input.color, current.color),
+      categoryId:
+        input.categoryId === undefined ? current.categoryId : input.categoryId,
+      attributes: input.attributes ?? current.attributes,
+    });
+  },
+});
+
+const SET_REFERENCE_PRICE = defineWrite({
+  domain: "catalog",
+  does: "set_reference_price",
+  title: "Set a Reference Price",
+  description: `Sets or changes a Product's Reference Price, in whole pesos.${WRITE_NOTE}`,
+  input: z.strictObject({
+    productId,
+    price: z.number().describe("The Reference Price in whole pesos."),
+  }),
+  run: ({ ports, actor }, input) => setReferencePrice(ports, actor, input),
+});
+
 const WRITES = [
-  write({
-    domain: "catalog",
-    does: "create_product",
-    title: "Create a Product",
-    description: `Creates a Product, which starts as an Uncounted Product. Without a Reference Price it enters the Review List. Its id is the id of the ProductCreated event it answers.${WRITE_NOTE}`,
-    input: z.strictObject({
-      name: productDetails.name,
-      brand: productDetails.brand.default(null),
-      reference: productDetails.reference.default(null),
-      color: productDetails.color.default(null),
-      categoryId: productDetails.categoryId.default(null),
-      attributes: productDetails.attributes.default([]),
-      serialized: z
-        .boolean()
-        .nullable()
-        .default(null)
-        .describe(
-          "Whether each unit is identified by its serial; null follows its Category.",
-        ),
-      referencePrice: z
-        .number()
-        .nullable()
-        .default(null)
-        .describe("Its Reference Price in whole pesos; null for none yet."),
-    }),
-    run: ({ ports, actor }, input) =>
-      createProduct(ports, actor, {
-        ...input,
-        brand: text(input.brand, ""),
-        reference: text(input.reference, ""),
-        color: text(input.color, ""),
-        photo: null,
-      }),
+  write(CREATE_PRODUCT),
+  writeEach(CREATE_PRODUCT, {
+    does: "create_products",
+    title: "Create Products",
+    description:
+      "Creates a list of Products, as from a Supplier's price sheet, each as catalog_create_product does.",
   }),
-  write({
-    domain: "catalog",
-    does: "edit_product",
-    title: "Edit a Product",
-    description: `Changes a Product's details: the fields given replace its own, and the rest stay. The earlier details stay in its history.${WRITE_NOTE}`,
-    input: z.strictObject({
-      productId,
-      name: productDetails.name.optional(),
-      brand: productDetails.brand.optional(),
-      reference: productDetails.reference.optional(),
-      color: productDetails.color.optional(),
-      categoryId: productDetails.categoryId.optional(),
-      attributes: productDetails.attributes.optional(),
-    }),
-    async run({ ports, actor }, input) {
-      const product = (await listProducts(ports)).find(
-        ({ id }) => id === input.productId,
-      );
-      if (!product) return { ok: false, error: { kind: "ProductNotFound" } };
-      const current = detailsInput(product);
-      return editProduct(ports, actor, {
-        productId: product.id,
-        name: input.name ?? current.name,
-        brand: text(input.brand, current.brand),
-        reference: text(input.reference, current.reference),
-        color: text(input.color, current.color),
-        categoryId:
-          input.categoryId === undefined
-            ? current.categoryId
-            : input.categoryId,
-        attributes: input.attributes ?? current.attributes,
-      });
-    },
+  write(EDIT_PRODUCT),
+  writeEach(EDIT_PRODUCT, {
+    does: "edit_products",
+    title: "Edit Products",
+    description:
+      "Changes the details of a list of Products, each as catalog_edit_product does.",
   }),
-  write({
-    domain: "catalog",
-    does: "set_reference_price",
-    title: "Set a Reference Price",
-    description: `Sets or changes a Product's Reference Price, in whole pesos.${WRITE_NOTE}`,
-    input: z.strictObject({
-      productId,
-      price: z.number().describe("The Reference Price in whole pesos."),
-    }),
-    run: ({ ports, actor }, input) => setReferencePrice(ports, actor, input),
+  write(SET_REFERENCE_PRICE),
+  writeEach(SET_REFERENCE_PRICE, {
+    does: "set_reference_prices",
+    title: "Set Reference Prices",
+    description:
+      "Sets or changes the Reference Prices of a list of Products, as when repricing a Category, each as catalog_set_reference_price does.",
   }),
   write({
     domain: "catalog",
