@@ -12,11 +12,14 @@ An AI agent such as Claude Code connects to the Store's MCP server (`$VELKRA_API
 - `agent-offline` offline, `Continuar`, or her PIN once the agent is named, leaves her on the code with the alert `Sin conexión. Conectar un agente necesita internet.`
 - `agent-page-ended` the authorization page, 5 minutes after it opened or once its login completed, reads `Este código ya no sirve` and `Vuelve a iniciar sesión desde el agente para obtener un código nuevo.`
 - `agent-read` with the token its login exchanged, the agent calls the MCP tool `oversight_review_list` and receives the Review List's items.
+- `cli-login` `velkra login --store <profile> --url $VELKRA_API_URL` opens the same authorization page; once she approves its code, the page sends the browser to `http://127.0.0.1:<port>/callback`, which reads `Listo: vuelve a la terminal.`, and the CLI prints `Logged in to <profile> (<API origin>).` Its Agent Connection is named `Velkra CLI en <computer>`.
+- `cli-read` the logged-in CLI runs each back-office read as `velkra <domain> <command> --store <profile>`, answering what the same MCP tool answers; `--help` describes a command's input from its schema, a command without `--store` names the profiles, and a revoked connection says `Log in again: velkra login --store <profile>`.
 - `agent-catalog` the same token lists every back-office read as a read-only MCP tool, and `POST $VELKRA_API_URL/api/<name>` answers each with the same JSON; an invalid input answers `InputInvalid` naming the field, and no Sales, Layaways, Daily Close, Customers, Opening State, or access command exists.
 
 ## How to get to it (user POV)
 
 - On the computer, add the MCP server to the agent and log in (`claude mcp add --transport http velkra-staging <API>/mcp`, then `/mcp`): the agent opens the authorization page in the browser.
+- Or install the CLI (`npm install -g velkra`) and run `velkra login --store <profile> --url <API>`: it opens the authorization page in the browser.
 - On the phone, in an Administrator's session, tap `Teléfonos` on Home, then `Conectar agente`.
 
 ## Driving it with playwright-cli
@@ -40,6 +43,7 @@ Preconditions:
   .claude/skills/verify-velkra/scripts/agent-call --rest reports_period '{"from":"15/12/2026","to":"2026-12-15"}'
   ```
   The first lists that Product as the phone's search finds it, by a serial of a unit in Stock or sold too; the second answers `HTTP 400` with `InputInvalid` and the field `from`. `agent-call <name> '<json>'` over MCP answers the same JSON, the refusal after `tool error`.
+- **CLI.** Build it with `bun run --cwd apps/cli build`, and run it with its profiles under the run's evidence folder, `export VELKRA_CONFIG_DIR=$PWD/.verify-artifacts/<run-id>/cli`. Start `node apps/cli/dist/velkra.js login --store verify --url $VELKRA_API_URL` as a background task and keep its output file: it prints the authorization page's address (and opens it in the computer's browser; use the printed one). `playwright-cli -s=$VELKRA_SESSION-agent goto <that address>`, approve its code on the phone as above, and the agent session reads `Listo: vuelve a la terminal.` while the output ends `Logged in to verify (…)`. Then `node apps/cli/dist/velkra.js oversight review_list --store verify --json` prints the same items as `agent-call oversight_review_list`; `node apps/cli/dist/velkra.js reports period --store verify --from 15/12/2026 --to 2026-12-15` exits 1 with `InputInvalid` naming `from`; `node apps/cli/dist/velkra.js stock list` exits 2 naming `verify`. Revoke `Velkra CLI en …` under `Teléfonos` as in [Manage Devices](./manage-devices.md): the next command exits 1 with `connection revoked` and `Log in again: velkra login --store verify`.
 - **Page ended.** `playwright-cli -s=$VELKRA_SESSION-agent goto $VELKRA_API_URL/authorize/<secret>` again: `Este código ya no sirve`. Typing that code on the phone again shows the wrong-code alert.
 - **Offline.** Start another `agent-login`, go offline on the phone as in [Offline app](./offline-app.md), type its code and click `Continuar`: the offline alert. Back online, `Continuar` names the agent; offline again, tap `4821`: the offline alert, on the code step.
 - **Seller.** Create a Seller under `Usuarios`, `Cambiar usuario` to them: Home has no `Teléfonos` tile, and `goto $VELKRA_APP_URL/conectar-agente` lands on Home.
@@ -49,6 +53,7 @@ Listing and revoking Agent Connections are in [Manage Devices](./manage-devices.
 
 ## Gotchas
 
+- `velkra login` runs `open` (macOS) or `xdg-open` (Linux) on the authorization page, which would open the person's own browser: put a folder holding a no-op script of that name first on `PATH` for the run, and open the printed address in the agent session instead.
 - The page refreshes itself every 3 seconds while it waits, so a snapshot may catch it mid-load: snapshot again.
 - Restarting the API on Bun forgets every login (see README's Agents section): register and log in again.
 - `apps/web/e2e/agent-connection.e2e.ts` drives `agent-open` for Sellers, `agent-wrong-code`, `agent-confirm`, `agent-approve`, `agent-page-ended`, and `agent-read` on every CI build; `apps/server/test/agent-connection.test.ts` covers the API's refusals, and `apps/server/test/agent-commands.test.ts` every read over MCP and REST.
