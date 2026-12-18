@@ -41,11 +41,11 @@ async function storeWithPhone() {
   await phone.client.push();
   await stampArrivals({ url });
   await phone.client.pull();
-  const api: Ports = {
+  const api = {
     events: openStoreEvents({ url }),
     clock: fixedClock("2026-12-15T15:30:00Z"),
     ids: sequentialIds(9),
-  };
+  } satisfies Ports;
   return { url, phone, api };
 }
 
@@ -114,6 +114,61 @@ describe("an event the API records reaches phones on their next sync", () => {
         ["Recibo de luz", "device-a"],
         ["Taxi al banco", agent.deviceId],
       ]);
+  });
+});
+
+/** The Expense numbered `n`, as the API records it on `deviceId`. */
+const expense = (n: number, deviceId = agent.deviceId) => ({
+  id: `00000000-0000-4000-8999-${String(n).padStart(12, "0")}`,
+  type: "ExpenseRecorded",
+  domain: "cash",
+  payload: { ...taxi, description: `Taxi ${n}` },
+  corrects: null,
+  userId: agent.userId,
+  deviceId,
+  deviceTime: new Date("2026-12-15T15:30:00Z"),
+  authorization: null,
+});
+
+describe("the API records a list of events in one request", () => {
+  test("each event takes its Device's next sequence in order, and phones receive them all", async () => {
+    const { phone, api } = await storeWithPhone();
+    await recordExpense(api, agent, taxi);
+    const list = Array.from({ length: 600 }, (_, i) =>
+      expense(i + 1, i % 3 === 0 ? "agent-connection-2" : agent.deviceId),
+    );
+
+    const stored = await api.events.appendAll(list);
+
+    expect(stored.map(({ id }) => id)).toEqual(list.map(({ id }) => id));
+    const sequences = (deviceId: string) =>
+      stored
+        .filter((event) => event.deviceId === deviceId)
+        .map(({ deviceSeq }) => deviceSeq);
+    expect(sequences(agent.deviceId)).toEqual(
+      Array.from({ length: 400 }, (_, i) => i + 2),
+    );
+    expect(sequences("agent-connection-2")).toEqual(
+      Array.from({ length: 200 }, (_, i) => i + 1),
+    );
+    await phone.client.pull();
+    expect(await listExpenses(phone.ports)).toHaveLength(601);
+  });
+
+  test("a list the Store refuses one event of records none", async () => {
+    const { api } = await storeWithPhone();
+    await api.events.append(expense(2));
+    const before = await api.events.all();
+
+    const refused = await api.events
+      .appendAll([expense(1), expense(2), expense(3)])
+      .then(
+        () => false,
+        () => true,
+      );
+
+    expect(refused).toBe(true);
+    expect(await api.events.all()).toEqual(before);
   });
 });
 

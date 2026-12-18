@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Actor, Ports } from "@velkra/core/events";
+import type { ListEventStore } from "@velkra/db/store";
 
 import { recordedFor, recording, requestIds } from "./recording";
 
@@ -21,9 +22,16 @@ export type Refusal = { kind: string } & Record<string, unknown>;
 export type Outcome =
   { ok: true; value: Record<string, unknown> } | { ok: false; error: Refusal };
 
-/** The context a command runs in, opened once its input is valid. */
+/**
+ * The context a command runs in, opened once its input is valid: on the
+ * Store's events, which take a write's events in one request.
+ */
 export type OpenContext = () => Promise<
-  { ok: true; context: CommandContext } | { ok: false; error: Refusal }
+  | {
+      ok: true;
+      context: CommandContext & { ports: { events: ListEventStore } };
+    }
+  | { ok: false; error: Refusal }
 >;
 
 /** One command agents reach, by the same name and input over MCP and REST. */
@@ -114,12 +122,10 @@ const WRITE_OPTIONS = {
 
 const writeOptions = z.object(WRITE_OPTIONS);
 
-/**
- * A command that records Business Events. It takes a dry run and a request
- * id, and answers the events it recorded: `{ dryRun, events }`, with
- * `repeated: true` when its request id had already recorded them.
- */
-export function write<Input extends z.ZodObject>(command: {
+type Recorded = { ok: true } | { ok: false; error: Refusal };
+
+/** A command that records Business Events, as `write` takes it. */
+export type Write<Input extends z.ZodObject> = {
   domain: CommandDomain;
   /** What it does, as `create_product`; its name is its domain's, then this. */
   does: string;
@@ -127,15 +133,76 @@ export function write<Input extends z.ZodObject>(command: {
   description: string;
   destructive?: boolean;
   input: Input;
-  run(
-    context: CommandContext,
-    input: z.output<Input>,
-  ): Promise<{ ok: true } | { ok: false; error: Refusal }>;
-}): AgentCommand {
-  const { domain, does, title, description } = command;
+  run(context: CommandContext, input: z.output<Input>): Promise<Recorded>;
+};
+
+/** A write's definition, typed by its input, for `write` and `writeEach` to share. */
+export function defineWrite<Input extends z.ZodObject>(command: Write<Input>) {
+  return command;
+}
+
+/**
+ * A command that records Business Events. It takes a dry run and a request
+ * id, and answers the events it recorded: `{ dryRun, events }`, with
+ * `repeated: true` when its request id had already recorded them.
+ */
+export function write<Input extends z.ZodObject>(
+  command: Write<Input>,
+): AgentCommand {
+  const { domain, does } = command;
+  return recorder({ ...command, name: `${domain}_${does}` });
+}
+
+/** The most items one call of a list write takes. */
+export const MOST_ITEMS = 500;
+
+/**
+ * A write applied to a list in one call, named by what it does to the list,
+ * as `set_reference_prices`. Its items run through the write in order, each
+ * seeing the events the ones before it recorded, and all or nothing: a
+ * refused item records nothing, and the refusal names its `index`, from 0.
+ * The call's dry run and request id cover the whole list, and its events
+ * reach the Store in one request.
+ */
+export function writeEach<Input extends z.ZodObject>(
+  command: Write<Input>,
+  list: { does: string; title: string; description: string },
+): AgentCommand {
+  const single = `${command.domain}_${command.does}`;
+  return recorder({
+    domain: command.domain,
+    name: `${command.domain}_${list.does}`,
+    title: list.title,
+    description: `${list.description} Each item is the input of \`${single}\`, without dryRun or requestId. The items run in order, each seeing what the ones before it recorded, and all or nothing: when one is refused the call records nothing and its refusal names the item's \`index\`, from 0. Use it for bulk work: one call, one dry run, one requestId for the whole list.${WRITE_NOTE}`,
+    destructive: command.destructive ?? false,
+    input: z.strictObject({
+      items: z
+        .array(command.input)
+        .min(1)
+        .max(MOST_ITEMS)
+        .describe(
+          `The list, each item as \`${single}\` takes its input; at most ${MOST_ITEMS}.`,
+        ),
+    }),
+    async run(context, { items }) {
+      for (const [index, item] of items.entries()) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- each item sees the ones before it
+        const result = await command.run(context, item);
+        if (!result.ok) return { ok: false, error: { ...result.error, index } };
+      }
+      return { ok: true };
+    },
+  });
+}
+
+/** A command that records what `run` records, once its input is valid. */
+function recorder<Input extends z.ZodObject>(
+  command: Omit<Write<Input>, "does"> & { name: string },
+): AgentCommand {
+  const { name, domain, title, description } = command;
   const input = command.input.extend(WRITE_OPTIONS);
   return {
-    name: `${domain}_${does}`,
+    name,
     domain,
     title,
     description,

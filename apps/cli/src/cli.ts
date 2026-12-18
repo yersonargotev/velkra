@@ -17,6 +17,10 @@ import { callApi, type Http, login, type LoginDeps, revoke } from "./session";
 export type Deps = Omit<LoginDeps, "say"> & {
   /** Where profiles are kept. */
   configDir: string;
+  /** A file's text, its path as typed. */
+  readFile: (path: string) => Promise<string>;
+  /** Everything piped to the CLI. */
+  readStdin: () => Promise<string>;
   stdout: (text: string) => void;
   stderr: (text: string) => void;
 };
@@ -83,6 +87,47 @@ function coerce(value: string | true, schema: JsonSchema | undefined): unknown {
     if (typed !== value) return typed;
   }
   return value;
+}
+
+/** Whether a field takes JSON: a list or an object, alone or among other types. */
+function takesJson(schema: JsonSchema | undefined): boolean {
+  if (!schema) return false;
+  const types = new Set([schema.type ?? []].flat());
+  return (
+    types.has("array") ||
+    types.has("object") ||
+    (schema.anyOf ?? []).some(takesJson)
+  );
+}
+
+/**
+ * A JSON field's flag as `@<path>` reads its JSON from that file, and as
+ * `@-` from stdin; any other value is the flag's own text.
+ */
+async function flagText(
+  deps: Deps,
+  flag: string,
+  value: string | true,
+  schema: JsonSchema | undefined,
+) {
+  if (typeof value !== "string" || !value.startsWith("@") || !takesJson(schema))
+    return value;
+  const path = value.slice(1);
+  let text;
+  try {
+    text = path === "-" ? await deps.readStdin() : await deps.readFile(path);
+  } catch (error) {
+    throw new Failure(
+      `--${flag}: could not read ${path === "-" ? "stdin" : path}: ${error instanceof Error ? error.message : String(error)}`,
+      USAGE_EXIT,
+    );
+  }
+  if (parseJson(text) === undefined)
+    throw new Failure(
+      `--${flag}: ${path === "-" ? "stdin" : path} holds no JSON.`,
+      USAGE_EXIT,
+    );
+  return text;
 }
 
 /** The input field a flag names, written as it is or in kebab case: `--dry-run` is `dryRun`. */
@@ -255,12 +300,20 @@ async function storeCommand(
   if (extra.length)
     throw new Failure(`Unexpected arguments: ${extra.join(" ")}`, USAGE_EXIT);
 
-  const input: Record<string, unknown> = {};
-  for (const [flag, value] of flags)
-    if (!OWN_FLAGS.has(flag)) {
-      const field = fieldOf(flag);
-      input[field] = coerce(value, command.inputSchema.properties?.[field]);
-    }
+  const input = Object.fromEntries(
+    await Promise.all(
+      [...flags]
+        .filter(([flag]) => !OWN_FLAGS.has(flag))
+        .map(async ([flag, value]) => {
+          const field = fieldOf(flag);
+          const schema = command.inputSchema.properties?.[field];
+          return [
+            field,
+            coerce(await flagText(deps, flag, value, schema), schema),
+          ];
+        }),
+    ),
+  );
   const response = await call(`/api/${command.name}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

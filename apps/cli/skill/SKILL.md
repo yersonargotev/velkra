@@ -16,7 +16,7 @@ A Store is reached through its API. Staging is a rehearsal Store with sample dat
 
 Either login opens an authorization page showing a short code. Tell the person: the Administrator types that code on her own phone under **Teléfonos → Conectar agente** and confirms with her PIN. Wait until the CLI prints `Logged in to <profile>`, or the client reports the server connected. The Agent Connection lasts 12 hours, or until she revokes it under **Teléfonos**. An answer naming `connection ended` or `connection revoked` means the person logs in again; stop and tell them.
 
-Both surfaces offer the same commands with the same names and inputs: the MCP tool `purchasing_record_purchase` is `velkra purchasing record_purchase`. The command's schema is the source of truth for its input, so read it before the first call: `velkra <domain> <command> --store <profile> --help`, or the tool's input schema. `velkra --store <profile> --help` lists every command. In the CLI each input field is a flag (`--due-date 2026-12-31`), `null` is null, and a list or an object is JSON (`--lines '[...]'`).
+Both surfaces offer the same commands with the same names and inputs: the MCP tool `purchasing_record_purchase` is `velkra purchasing record_purchase`. The command's schema is the source of truth for its input, so read it before the first call: `velkra <domain> <command> --store <profile> --help`, or the tool's input schema. `velkra --store <profile> --help` lists every command. In the CLI each input field is a flag (`--due-date 2026-12-31`), `null` is null, and a list or an object is JSON (`--lines '[...]'`), or a file of JSON as `--items @prices.json`, or stdin as `--items @-`.
 
 Money is whole Colombian pesos. Dates are Bogota dates, as `2026-12-15`. Reads see what the Store's phones have synced so far: a record made on an offline phone appears once it syncs.
 
@@ -24,9 +24,11 @@ Money is whole Colombian pesos. Dates are Bogota dates, as `2026-12-15`. Reads s
 
 1. **Find the ids.** Names and ids come from reads (`catalog_list_products`, `purchasing_list_suppliers`, `cash_list_transfer_accounts`, ...). Use what exists; create a Supplier, Category, or Product only after a search finds none.
 2. **Dry run.** Call the write with `--dry-run` (`"dryRun": true` over MCP). It records nothing and answers `{"dryRun": true, "events": [...]}`, the Business Events it would record, or the refusal it would get. Check each event says what the person asked for.
-3. **Confirm when it matters.** Before recording anything the person did not spell out (an amount you computed, a Product you matched by name, a batch), show what the dry run would record and wait for her yes. For a batch, dry-run every item first and record only when all pass.
+3. **Confirm when it matters.** Before recording anything the person did not spell out (an amount you computed, a Product you matched by name, a batch), show what the dry run would record and wait for her yes.
 4. **Record** the same input without the dry run, with a `requestId`: a new UUID per write. When a call ends without an answer, retry it with the same `requestId`; an answer with `"repeated": true` means the first try had already recorded it.
 5. **Read back** what you recorded through the matching read, and report it in the Store's terms.
+
+**Bulk work** goes through a list write: `catalog_create_products`, `catalog_edit_products`, and `catalog_set_reference_prices` take `items`, each the input of the single write, up to 500 per call. One call is one dry run and one `requestId` for the whole list, and it is all or nothing: a refused item records nothing and its refusal names the item's `index`, from 0, so fix or drop that item and call again. Never loop the single write over a list.
 
 A **refusal** answers `{"error": "<kind>", ...its fields}` and exits 1 in the CLI: the same reason the Administrator's phone would show. `InputInvalid` names each field it rejects; fix the input. Any other refusal is a rule of the Store: explain it to the person, and take the path it names or ask how to go on.
 
@@ -53,11 +55,11 @@ Speak and reason in these terms, as the Store's phones and Reports do.
 
 ### Load the catalog
 
-From a list or a Supplier's price sheet: `catalog_list_categories`, then `catalog_create_category` for each missing one, with the attributes its Products are asked for. For each row, search `catalog_list_products` by name, brand, and reference to skip what exists, then `catalog_create_product` with its Category, attributes, and `referencePrice`. A new Product is an Uncounted Product, and one without a Reference Price enters the Review List. Fix details with `catalog_edit_product`, Serialized with `catalog_set_product_serialized`.
+From a list or a Supplier's price sheet: `catalog_list_categories`, then `catalog_create_category` for each missing one, with the attributes its Products are asked for. For each row, search `catalog_list_products` by name, brand, and reference to skip what exists, then create the rest with one `catalog_create_products`, each item with its Category, attributes, and `referencePrice`. A new Product is an Uncounted Product, and one without a Reference Price enters the Review List. Fix details with `catalog_edit_product`, or `catalog_edit_products` for many, Serialized with `catalog_set_product_serialized`.
 
 ### Reprice
 
-Find the Products with `catalog_list_products` (a Category's name finds its Products), compute each new Reference Price, and show the person a table of Product, current price, and new price before `catalog_set_reference_price`, one per Product.
+Find the Products with `catalog_list_products` (a Category's name finds its Products), compute each new Reference Price, and show the person a table of Product, current price, and new price, then set them all with one `catalog_set_reference_prices`.
 
 ### Receive a Purchase
 

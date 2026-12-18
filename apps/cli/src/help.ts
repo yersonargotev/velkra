@@ -53,6 +53,7 @@ Usage:
       Forget the profile's login.
   velkra <domain> <command> --store <profile> [--<field> <value> ...] [--json]
       Run a command of the Store's catalog, its input given field by field.
+      A list or an object is JSON: inline, read from a file as @<path>, or from stdin as @-.
   velkra --store <profile> --help
       List the Store's commands.
   velkra <domain> <command> --store <profile> --help
@@ -69,7 +70,7 @@ function typeOf(schema: JsonSchema): string {
   if (schema.anyOf) return schema.anyOf.map(typeOf).join("|");
   if (Array.isArray(schema.type)) return schema.type.join("|");
   if (schema.type === "array" && schema.items)
-    return `${typeOf(schema.items)}[] as JSON`;
+    return `${typeOf(schema.items).replace(/ as JSON$/, "")}[] as JSON`;
   if (schema.type === "object") return "object as JSON";
   return schema.type ?? "value";
 }
@@ -121,6 +122,14 @@ export function commandHelp(command: CatalogCommand) {
     "",
     "Input:",
     ...(fields.length ? columns(fields) : ["  none"]),
+    ...(Object.values(properties).some(
+      ({ type, items }) => type === "array" || type === "object" || items,
+    )
+      ? [
+          "",
+          "A list or an object is JSON: inline, read from a file as @<path>, or from stdin as @-.",
+        ]
+      : []),
     "",
     "Flags:",
     ...columns([

@@ -8,10 +8,10 @@ import { asc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { drizzle, type SqliteProxyExecutors } from "drizzle-orm/sqlite-proxy";
 import { tursoDatabaseCodecs } from "drizzle-orm/tursodatabase";
 
-import type { ArrivedEvent, EventStore } from "@velkra/core/events";
+import type { ArrivedEvent } from "@velkra/core/events";
 
 import { eventArrivals } from "./arrivals";
-import { createEventStore, toEvent } from "./event-store";
+import { createEventStore, type ListEventStore, toEvent } from "./event-store";
 import { execute, type StoreConnection } from "./pipeline";
 import { eventRedactions } from "./redactions";
 import { businessEvents } from "./schema";
@@ -33,8 +33,13 @@ export type StoreChanges = {
   cursor: StoreCursor | null;
 };
 
-/** The Store's EventStore, which can also say what changed since a cursor. */
-export type StoreEventLog = EventStore & {
+export type { ListEventStore } from "./event-store";
+
+/**
+ * The Store's EventStore, which appends a list of events in one request and
+ * can say what changed since a cursor.
+ */
+export type StoreEventLog = ListEventStore & {
   changes(since: StoreCursor | null): Promise<StoreChanges>;
 };
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
+import { text as streamText } from "node:stream/consumers";
 
 import { run } from "./cli";
 
@@ -29,6 +31,8 @@ process.exitCode = await run(process.argv.slice(2), {
   hostname: hostname().replace(/\.local$/, ""),
   loginTimeoutMs: 10 * 60_000,
   configDir,
+  readFile: (path) => readFile(path, "utf8"),
+  readStdin: () => streamText(process.stdin),
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
 });

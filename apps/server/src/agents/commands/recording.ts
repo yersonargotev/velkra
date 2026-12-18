@@ -5,6 +5,7 @@ import type {
   EventStore,
   IdGenerator,
 } from "@velkra/core/events";
+import type { ListEventStore } from "@velkra/db/store";
 
 /**
  * The Store's events as one write sees them: every event it appends is kept
@@ -14,18 +15,33 @@ import type {
  * commands all succeeded calls: a Purchase whose payment is refused records
  * nothing, and a dry run never commits.
  */
-export function recording(store: EventStore) {
+export function recording(store: ListEventStore) {
   const appended: BusinessEvent[] = [];
   const redactions = new Map<string, unknown>();
   const own = (match: (event: BusinessEvent) => boolean) =>
     appended.filter(match);
+  const lastStored = new Map<string, Promise<number>>();
 
   /** The sequence the Store would give the event: its Device's next. */
   async function nextSeq(deviceId: string) {
-    const seqs = [...(await store.all()), ...appended]
-      .filter((event) => event.deviceId === deviceId)
-      .map((event) => event.deviceSeq);
-    return Math.max(0, ...seqs) + 1;
+    let last = lastStored.get(deviceId);
+    if (!last) {
+      last = store
+        .all()
+        .then((all) =>
+          all.reduce(
+            (max, event) =>
+              event.deviceId === deviceId
+                ? Math.max(max, event.deviceSeq)
+                : max,
+            0,
+          ),
+        );
+      lastStored.set(deviceId, last);
+    }
+    return (
+      (await last) + own((event) => event.deviceId === deviceId).length + 1
+    );
   }
 
   const events: EventStore = {
@@ -53,12 +69,17 @@ export function recording(store: EventStore) {
     },
   };
 
-  /** Stores what the write kept, in order, and answers the events as the Store numbered them. */
+  /**
+   * Stores what the write kept, in order and in one request, and answers the
+   * events as the Store numbered them.
+   */
   async function commit() {
-    const stored: BusinessEvent[] = [];
-    for (const { deviceSeq: _, ...event } of appended)
-      // oxlint-disable-next-line eslint/no-await-in-loop -- in the order the command recorded them
-      stored.push(await store.append(event));
+    const stored = await store.appendAll(
+      appended.map((event) => {
+        const { deviceSeq: _, ...recorded } = event;
+        return recorded;
+      }),
+    );
     for (const [id, payload] of redactions)
       // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time, as the command made them
       await store.redact(id, payload);

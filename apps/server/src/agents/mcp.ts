@@ -16,7 +16,7 @@ import {
 } from "./commands";
 
 const INSTRUCTIONS =
-  "Velkra runs a furniture and appliance Store. These tools act as the Administrator through her Agent Connection. Reads see what the Store's phones have synced so far: an offline phone's records appear after it syncs. Amounts are whole Colombian pesos, and dates are Bogota dates, as 2026-12-15. Every write takes `dryRun: true`, which records nothing and answers the Business Events it would record, and an optional `requestId` you choose, so a retry records nothing twice: dry-run first, since recorded events are never deleted. A refused or invalid call answers a tool error whose JSON names the refusal as `error`, with its fields.";
+  "Velkra runs a furniture and appliance Store. These tools act as the Administrator through her Agent Connection. Reads see what the Store's phones have synced so far: an offline phone's records appear after it syncs. Amounts are whole Colombian pesos, and dates are Bogota dates, as 2026-12-15. Every write takes `dryRun: true`, which records nothing and answers the Business Events it would record, and an optional `requestId` you choose, so a retry records nothing twice: dry-run first, since recorded events are never deleted. For bulk work, the list writes (as `catalog_set_reference_prices`) apply a list of items in one call, all or nothing, a refused item named by its `index`. A refused or invalid call answers a tool error whose JSON names the refusal as `error`, with its fields.";
 
 /** Each command as an MCP tool, its input schema the one it validates. */
 const TOOLS = COMMANDS.map((command) => ({
