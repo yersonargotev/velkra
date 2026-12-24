@@ -17,8 +17,7 @@ const MESSAGES: Record<AdjustStockError["kind"], string> = {
 
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
-const field =
-  "min-h-[46px] w-full rounded-[10px] bg-sunk px-3 text-[15px] outline-0";
+const field = "field min-h-[46px] w-full px-3 text-[15px]";
 
 /**
  * The Administrator corrects a counted Product's Stock by some units, with a
@@ -62,7 +61,7 @@ export function AdjustStockForm({
       <strong className="text-sm">Ajustar Stock</strong>
       <form.Field name="direction">
         {(direction) => (
-          <fieldset className="grid grid-cols-2 gap-1 rounded-[11px] bg-sunk p-[3px]">
+          <fieldset className="grid grid-cols-2 gap-1 rounded-lg bg-sunk p-[3px]">
             <legend className="sr-only">Dirección del ajuste</legend>
             {[
               { value: -1, label: "Restar" },

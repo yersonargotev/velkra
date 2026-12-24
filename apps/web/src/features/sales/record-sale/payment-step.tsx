@@ -13,8 +13,7 @@ import {
   withAmount,
 } from "./draft";
 
-const amountBox =
-  "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3";
+const amountBox = "field flex min-h-11 min-w-0 flex-1 items-center gap-1 px-3";
 const amountInput =
   "h-11 min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-0";
 
@@ -89,12 +88,16 @@ export function PaymentStep({
   return (
     <>
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-5">
-        <p className="flex flex-col items-center rounded-2xl bg-surface px-4 py-4 text-center shadow-[0_0_0_1px_var(--color-line)]">
-          <span className="text-[13px] text-quiet">Total a cobrar</span>
-          <strong className="text-[28px] tracking-[-0.01em]">
+        <p className="flex flex-col items-center rounded-2xl bg-tag px-4 pt-3 pb-4 text-center">
+          <span
+            aria-hidden="true"
+            className="mb-2 size-3 rounded-full bg-paper"
+          />
+          <span className="text-[13px] font-medium">Total a cobrar</span>
+          <strong className="text-[44px] leading-[1.1] font-price">
             {formatPesos(total)}
           </strong>
-          <small className="text-xs text-quiet">{summary}</small>
+          <small className="text-xs">{summary}</small>
         </p>
 
         {draft.authorization ? (
@@ -114,7 +117,7 @@ export function PaymentStep({
               className="flex flex-col gap-2 rounded-xl bg-surface p-3 shadow-[0_0_0_1px_var(--color-line)]"
             >
               <legend className="sr-only">Forma de pago {index + 1}</legend>
-              <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[11px] bg-sunk p-[3px]">
+              <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-sunk p-[3px]">
                 {methods.map((method) => (
                   <button
                     key={method.id}
@@ -295,7 +298,7 @@ export function PaymentStep({
               </span>
               <select
                 aria-label="Cliente"
-                className="min-h-11 rounded-[10px] bg-sunk px-3 text-[15px] font-semibold"
+                className="min-h-11 field px-3 text-[15px] font-semibold"
                 value={draft.customerId ?? ""}
                 onChange={(event) =>
                   onDraft({ ...draft, customerId: event.target.value || null })

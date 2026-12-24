@@ -59,7 +59,7 @@ export function EnrollDevice({
               autoCapitalize="characters"
               spellCheck={false}
               placeholder="ABCD-EFGH"
-              className="min-h-[60px] w-full rounded-[10px] bg-sunk px-3 font-mono text-[24px] font-semibold tracking-[0.12em] uppercase outline-0"
+              className="min-h-[60px] w-full field px-3 font-mono text-[24px] font-semibold tracking-[0.12em] uppercase"
               value={field.state.value}
               onChange={(event) => {
                 field.handleChange(event.target.value);

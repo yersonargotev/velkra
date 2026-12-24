@@ -1,6 +1,6 @@
 # Velkra
 
-Offline-first phone POS for one Store. See the [v1 spec](https://github.com/yersonargotev/velkra/issues/16), [GLOSSARY.md](./GLOSSARY.md), and the ADRs in [docs/adr](./docs/adr).
+Offline-first phone POS for one Store. See the [v1 spec](https://github.com/yersonargotev/velkra/issues/16), [GLOSSARY.md](./GLOSSARY.md), the ADRs in [docs/adr](./docs/adr), and the [visual language](./docs/design/visual-language.md).
 
 ## Getting started
 

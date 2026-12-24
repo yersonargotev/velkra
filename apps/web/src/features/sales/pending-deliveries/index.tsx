@@ -157,7 +157,7 @@ export function PendingDeliveries({ onBack }: { onBack: () => void }) {
                     className={card}
                   >
                     <div className="flex items-start gap-3">
-                      <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
+                      <span className="grid size-[34px] flex-none place-items-center rounded-lg bg-sunk">
                         <Icon name="truck" size={18} />
                       </span>
                       <span className="min-w-0 flex-1">

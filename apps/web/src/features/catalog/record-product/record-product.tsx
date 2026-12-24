@@ -231,7 +231,7 @@ function ProductForm({
                         (opcional)
                       </span>
                     </span>
-                    <span className="flex min-h-12 items-center gap-1 rounded-[10px] bg-sunk px-3">
+                    <span className="flex min-h-12 field items-center gap-1 px-3">
                       <span className="font-semibold text-faint">$</span>
                       <input
                         aria-label="Precio de referencia"

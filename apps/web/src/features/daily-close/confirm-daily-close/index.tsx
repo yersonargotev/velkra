@@ -57,14 +57,13 @@ const card =
   "flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--color-line)]";
 const cardTitle = "text-[13px] font-semibold text-quiet";
 const banner = "flex gap-2 rounded-xl px-3.5 py-2.5 text-[13px] leading-[1.45]";
-const amountBox =
-  "flex min-h-[52px] items-center gap-1 rounded-[10px] bg-sunk px-3";
+const amountBox = "field flex min-h-[52px] items-center gap-1 px-3";
 
 /** "Cuadra exacto", "Faltan $ X", or "Sobran $ X". */
 function Difference({ amount }: { amount: number }) {
   if (amount === 0)
     return (
-      <p className="flex items-center justify-between rounded-[10px] bg-ok-soft px-3 py-2 text-[13px] font-semibold text-ok">
+      <p className="flex items-center justify-between rounded-lg bg-ok-soft px-3 py-2 text-[13px] font-semibold text-ok">
         <span>Cuadra exacto</span>
         <Icon name="check" size={18} />
       </p>
@@ -72,7 +71,7 @@ function Difference({ amount }: { amount: number }) {
   return (
     <p
       className={cn(
-        "flex items-center justify-between rounded-[10px] px-3 py-2 text-[13px] font-semibold",
+        "flex items-center justify-between rounded-lg px-3 py-2 text-[13px] font-semibold",
         amount < 0 ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn",
       )}
     >
@@ -484,7 +483,7 @@ function CloseForm({
                       {(field) => (
                         <textarea
                           aria-label="Explicación de la diferencia"
-                          className="min-h-[76px] w-full rounded-[10px] bg-sunk px-3 py-2.5 text-[15px] outline-0"
+                          className="min-h-[76px] w-full field px-3 py-2.5 text-[15px]"
                           placeholder="Ej.: un billete mal contado"
                           value={field.state.value}
                           onChange={(event) => {

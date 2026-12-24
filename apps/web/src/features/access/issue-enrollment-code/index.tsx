@@ -83,7 +83,7 @@ export function IssueEnrollmentCode({ onBack }: { onBack: () => void }) {
                 maxLength={3}
                 placeholder="B"
                 disabled={issued !== null}
-                className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] uppercase shadow-[0_0_0_1px_var(--color-line)] outline-0"
+                className="min-h-[46px] w-full field px-3 text-[15px] uppercase"
                 value={field.state.value}
                 onChange={(event) => {
                   field.handleChange(event.target.value);
@@ -105,7 +105,7 @@ export function IssueEnrollmentCode({ onBack }: { onBack: () => void }) {
         {issued ? (
           <section
             aria-label="Código de vinculación"
-            className="mt-6 rounded-[14px] bg-surface px-4 py-5 text-center shadow-[0_0_0_1px_var(--color-line)]"
+            className="mt-6 rounded-xl bg-surface px-4 py-5 text-center shadow-[0_0_0_1px_var(--color-line)]"
           >
             <p className="font-mono text-[30px] font-bold tracking-[0.12em]">
               {issued.code}

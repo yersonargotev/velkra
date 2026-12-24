@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Velkra</title>
+  <path fill="#4f1b66" d="M0 0h512v512H0z" />
+  <path
+    fill="#ffd233"
+    fill-rule="evenodd"
+    d="M120 128h90l46 118 46-118h90L306 372q-8 20-28 20h-44q-20 0-28-20zM256 312a20 20 0 1 0 0 40 20 20 0 0 0 0-40z"
+  />
+</svg>

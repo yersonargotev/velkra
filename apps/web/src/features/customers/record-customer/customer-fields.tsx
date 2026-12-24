@@ -1,8 +1,7 @@
 import type { CustomerDetailsInput } from "@velkra/core/customers";
 
 const labelClass = "mt-[18px] mb-1.5 block text-[13px] font-semibold";
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 
 const FIELDS: {
   name: keyof CustomerDetailsInput;

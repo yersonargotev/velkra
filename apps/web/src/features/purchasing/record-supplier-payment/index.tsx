@@ -40,8 +40,7 @@ const CASH = "cash";
 const fieldLabel = "mt-[18px] mb-1.5 block text-[13px] font-semibold";
 // A legend ignores margins, so it takes the same spacing as padding.
 const legendLabel = "block pt-[18px] pb-1.5 text-[13px] font-semibold";
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 const choice =
   "flex min-h-12 w-full flex-col items-start justify-center rounded-xl bg-surface px-3 py-2 text-left shadow-[0_0_0_1px_var(--color-line)] aria-pressed:shadow-[0_0_0_2px_var(--color-brand)]";
 const segment =
@@ -227,14 +226,14 @@ export function RecordSupplierPayment({
 
         <label className="block">
           <span className={fieldLabel}>Monto</span>
-          <span className="flex min-h-[60px] items-center gap-1 rounded-[10px] bg-sunk px-3">
+          <span className="flex min-h-[60px] field items-center gap-1 px-3">
             <span className="font-semibold text-faint">$</span>
             <input
               aria-label="Monto del pago"
               inputMode="numeric"
               autoComplete="off"
               placeholder="0"
-              className="h-[58px] min-w-0 flex-1 bg-transparent text-[26px] font-semibold tracking-[-0.01em] outline-0"
+              className="h-[58px] min-w-0 flex-1 bg-transparent text-[32px] font-price outline-0"
               value={formatDigits(amount)}
               onChange={(event) => {
                 // Twelve digits, up to $ 999.999.999.999, stay exact as integer pesos.
@@ -258,7 +257,7 @@ export function RecordSupplierPayment({
 
         <fieldset>
           <legend className={legendLabel}>Pagado desde</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-[11px] bg-sunk p-[3px]">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-sunk p-[3px]">
             <button
               type="button"
               aria-pressed={fromRegister}
@@ -286,7 +285,7 @@ export function RecordSupplierPayment({
         {fromRegister ? (
           <fieldset>
             <legend className={legendLabel}>Sale de</legend>
-            <div className="grid grid-cols-3 gap-1 rounded-[11px] bg-sunk p-[3px]">
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-sunk p-[3px]">
               {methods.map((option) => (
                 <button
                   key={option.id}

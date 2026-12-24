@@ -35,8 +35,8 @@ function page(title: string, body: ReturnType<typeof html>, refresh = false) {
           body {
             margin: 0;
             font-family: system-ui, sans-serif;
-            color: #1c1917;
-            background: #f5f5f4;
+            color: #1d1426;
+            background: #f2f1f5;
           }
           main {
             max-width: 28rem;
@@ -52,7 +52,7 @@ function page(title: string, body: ReturnType<typeof html>, refresh = false) {
             padding: 1.25rem;
             border-radius: 0.875rem;
             background: #fff;
-            box-shadow: 0 0 0 1px #e7e5e4;
+            box-shadow: 0 0 0 1px #dcd8e3;
             font:
               700 2rem ui-monospace,
               monospace;
@@ -60,7 +60,7 @@ function page(title: string, body: ReturnType<typeof html>, refresh = false) {
             text-align: center;
           }
           .quiet {
-            color: #78716c;
+            color: #5d5468;
             font-size: 0.875rem;
           }
         </style>

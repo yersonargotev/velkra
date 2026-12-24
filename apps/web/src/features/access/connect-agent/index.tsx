@@ -125,7 +125,7 @@ export function ConnectAgent({ onBack }: { onBack: () => void }) {
                 autoCapitalize="characters"
                 spellCheck={false}
                 placeholder="ABCD-EFGH"
-                className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 font-mono text-[18px] tracking-[0.12em] uppercase shadow-[0_0_0_1px_var(--color-line)] outline-0"
+                className="min-h-[46px] w-full field px-3 font-mono text-[18px] tracking-[0.12em] uppercase"
                 value={code}
                 onChange={(event) => {
                   setCode(event.target.value);
@@ -152,7 +152,7 @@ export function ConnectAgent({ onBack }: { onBack: () => void }) {
           <>
             <section
               aria-label="Agente por conectar"
-              className="rounded-[14px] bg-surface px-4 py-3.5 shadow-[0_0_0_1px_var(--color-line)]"
+              className="rounded-xl bg-surface px-4 py-3.5 shadow-[0_0_0_1px_var(--color-line)]"
             >
               <strong className="block text-[15px]">{login.clientName}</strong>
               <span className="block text-xs text-quiet">

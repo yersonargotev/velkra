@@ -22,7 +22,7 @@ import { VoidExpense } from "../void-expense";
 const card =
   "rounded-xl bg-surface px-3 py-[11px] shadow-[0_0_0_1px_var(--color-line)]";
 const row = `flex items-center gap-3 ${card}`;
-const badge = "grid size-[34px] flex-none place-items-center rounded-[10px]";
+const badge = "grid size-[34px] flex-none place-items-center rounded-lg";
 
 /**
  * Every Cash Movement on this Device no Daily Close covers yet, Expenses

@@ -78,7 +78,7 @@ export function DiscountLimit() {
       <div className="mt-2 flex gap-2">
         <form.Field name="percent">
           {(field) => (
-            <span className="flex min-h-12 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3">
+            <span className="flex min-h-12 min-w-0 flex-1 field items-center gap-1 px-3">
               <input
                 aria-label="Porcentaje del tope de descuento"
                 inputMode="numeric"

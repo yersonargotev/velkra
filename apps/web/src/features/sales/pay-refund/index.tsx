@@ -49,7 +49,7 @@ export function PayRefund({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-1.5 text-[13px] font-semibold">Sale de</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[11px] bg-sunk p-[3px]">
+      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-sunk p-[3px]">
         {methods.map((option) => (
           <button
             key={option.id}

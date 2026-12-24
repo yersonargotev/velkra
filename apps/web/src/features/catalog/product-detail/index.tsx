@@ -509,7 +509,7 @@ function SerializedChoice({
           ? `${category.name}: ${category.serializedByDefault ? "serializados" : "por cantidad"} por defecto`
           : "Sin categoría: por cantidad por defecto"}
       </span>
-      <div className="mt-2 grid grid-cols-3 gap-1 rounded-[11px] bg-sunk p-[3px]">
+      <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-sunk p-[3px]">
         {SERIALIZED_CHOICES.map((choice) => (
           <button
             key={choice.label}

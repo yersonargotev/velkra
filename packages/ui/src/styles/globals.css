@@ -28,7 +28,7 @@
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
 }
 
 .dark {
@@ -58,7 +58,8 @@
 }
 
 @theme inline {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans:
+    "Archivo Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -91,34 +92,85 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-/* Variant A palette, from docs/prototypes/venta-cierre-ui.html. */
+/*
+ * The Velkra palette: enamel neutrals, plum for actions, and the yellow of a
+ * showroom price tag. Yellow (`tag`) marks only a price the Customer pays.
+ */
 @theme {
-  --color-paper: #f6f2ea;
+  --color-paper: #f2f1f5;
   --color-surface: #ffffff;
-  --color-sunk: #f1ede6;
-  --color-line: #e7e1d8;
-  --color-ink: #1c1917;
-  --color-quiet: #6b645d;
-  --color-faint: #a8a29e;
-  --color-brand: #0f3d3e;
-  --color-outflow: #c45c26;
-  --color-outflow-soft: #fbe9dd;
-  --color-bad: #b91c1c;
-  --color-bad-soft: #fee2e2;
-  --color-ok: #15803d;
-  --color-ok-soft: #dcfce7;
-  --color-warn: #a15c07;
-  --color-warn-soft: #fef3c7;
+  --color-sunk: #e6e3ec;
+  --color-line: #dcd8e3;
+  --color-field: #8a8296;
+  --color-ink: #1d1426;
+  --color-quiet: #5d5468;
+  --color-faint: #736a7f;
+  --color-brand: #4f1b66;
+  --color-tag: #ffd233;
+  --color-outflow: #a8410f;
+  --color-outflow-soft: #fbe6da;
+  --color-bad: #b3152a;
+  --color-bad-soft: #fde3e4;
+  --color-ok: #12703a;
+  --color-ok-soft: #daf3e2;
+  --color-warn: #854d06;
+  --color-warn-soft: #fbebcb;
+}
+
+/* Money at a glance: Archivo's condensed, heavy cut, as on a price tag. */
+@utility font-price {
+  font-stretch: 78%;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+
+/*
+ * What a User types or picks in: an input, or the box around an input and its
+ * unit. Its edge meets 3:1 on every ground and thickens in plum on focus.
+ */
+@utility field {
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-field);
+  outline: none;
+
+  &:focus-visible,
+  &:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--color-brand);
+  }
+
+  &:is(select) {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231d1426' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background font-sans text-foreground;
+    @apply border-border;
   }
   html {
     @apply font-sans;
+  }
+  body {
+    @apply bg-paper text-ink tabular-nums;
+  }
+  h1 {
+    font-stretch: 108%;
+    letter-spacing: -0.01em;
+  }
+  ::placeholder {
+    color: var(--color-faint);
+    font-weight: 400;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  :is(a, button):active:not(:disabled) {
+    filter: brightness(0.92);
   }
 }

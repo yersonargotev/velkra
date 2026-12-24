@@ -326,8 +326,8 @@ function Item({
         <span
           className={
             reviewed
-              ? "grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk text-quiet"
-              : "grid size-[34px] flex-none place-items-center rounded-[10px] bg-bad-soft text-bad"
+              ? "grid size-[34px] flex-none place-items-center rounded-lg bg-sunk text-quiet"
+              : "grid size-[34px] flex-none place-items-center rounded-lg bg-bad-soft text-bad"
           }
         >
           <Icon name={reviewed ? "check" : "clip"} size={18} />

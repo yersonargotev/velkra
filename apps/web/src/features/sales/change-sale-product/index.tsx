@@ -74,8 +74,7 @@ const knob =
   "absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform";
 const segment =
   "min-h-10 truncate rounded-lg px-1.5 text-[13px] font-semibold aria-pressed:bg-surface aria-pressed:text-brand aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.1)]";
-const field =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const field = "field min-h-[46px] w-full px-3 text-[15px]";
 
 /**
  * A Product Change on a Sale: the Administrator replaces one line with
@@ -259,7 +258,7 @@ export function ChangeSaleProduct({
               </div>
             </section>
 
-            <label className="flex min-h-12 items-center gap-2 rounded-xl bg-surface pr-1 pl-3 shadow-[0_0_0_1px_var(--color-line)] focus-within:shadow-[0_0_0_2px_var(--color-brand)]">
+            <label className="flex min-h-12 field items-center gap-2 pr-1 pl-3">
               <span className="flex-none text-faint">
                 <Icon name="search" />
               </span>
@@ -389,7 +388,7 @@ export function ChangeSaleProduct({
                     <legend className="pb-1.5 text-[13px] font-semibold">
                       Paga con
                     </legend>
-                    <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[11px] bg-sunk p-[3px]">
+                    <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-sunk p-[3px]">
                       {[{ id: CASH, name: "Efectivo" }, ...accounts].map(
                         (option) => (
                           <button
@@ -477,7 +476,7 @@ function Hit({
   const description = (
     <span className="min-w-0 flex-1">
       <strong className="block truncate text-sm">{product.details.name}</strong>
-      <span className="mt-1 flex flex-wrap gap-1">
+      <span className="mt-1 flex flex-wrap items-center gap-1">
         <PriceBadge price={product.referencePrice} />
       </span>
     </span>

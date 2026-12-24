@@ -37,8 +37,7 @@ const MESSAGES: Record<
 
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 const fieldLabel = "mt-3 mb-1.5 block text-[13px] font-semibold";
 const pillClass = "min-h-9 rounded-full px-[13px] text-[13px] font-semibold";
 

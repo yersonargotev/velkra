@@ -223,7 +223,7 @@ export function PurchaseDetail({
                 <h2 id="payable-title" className="text-[13px] font-semibold">
                   Por pagar
                 </h2>
-                <p className="text-xl font-semibold">
+                <p className="text-[26px] font-price">
                   {formatPesos(payable?.balance ?? purchase.total ?? 0)}
                 </p>
                 {payable && (payable.paid > 0 || payable.returned > 0) ? (

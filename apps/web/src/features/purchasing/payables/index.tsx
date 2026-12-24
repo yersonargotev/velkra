@@ -84,7 +84,7 @@ export function Payables({
           <h2 id="total-title" className="text-[13px] font-semibold">
             Total por pagar
           </h2>
-          <p className="text-2xl font-semibold">
+          <p className="text-[30px] font-price">
             {formatPesos(overview.total)}
           </p>
           <button

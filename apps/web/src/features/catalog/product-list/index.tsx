@@ -5,6 +5,7 @@ import { type Product, productSearch } from "@velkra/core/catalog";
 import { findSoldSerials } from "@velkra/core/sales";
 import { serialsByProduct } from "@velkra/core/stock";
 import { Icon } from "@velkra/ui/components/icon";
+import { PriceTag } from "@velkra/ui/components/price-tag";
 import {
   formatBogotaDateTime,
   formatDigits,
@@ -75,7 +76,7 @@ export function StockBadge({
 export function PriceBadge({ price }: { price: number | null }) {
   if (price === null)
     return <span className={`${badge} bg-bad-soft text-bad`}>Sin precio</span>;
-  return <span className={`${badge} bg-sunk`}>{formatPesos(price)}</span>;
+  return <PriceTag>{formatPesos(price)}</PriceTag>;
 }
 
 /**
@@ -171,14 +172,14 @@ export function ProductList({
           ) : null}
         </div>
 
-        <label className="flex min-h-12 items-center gap-2 rounded-xl bg-surface pr-1 pl-3 shadow-[0_0_0_1px_var(--color-line)] focus-within:shadow-[0_0_0_2px_var(--color-brand)]">
+        <label className="flex min-h-12 field items-center gap-2 pr-1 pl-3">
           <span className="flex-none text-faint">
             <Icon name="search" />
           </span>
           <input
             type="search"
             aria-label="Buscar productos"
-            placeholder="Nombre, marca, referencia, color, categoría o serial"
+            placeholder="Nombre, marca, categoría o serial"
             autoComplete="off"
             enterKeyHint="search"
             className="h-[46px] min-w-0 flex-1 bg-transparent text-[15px] outline-none"
@@ -203,7 +204,7 @@ export function ProductList({
                     className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-surface px-3 py-[11px] text-left shadow-[0_0_0_1px_var(--color-line)]"
                     onClick={() => onOpenSale(sale.id)}
                   >
-                    <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
+                    <span className="grid size-[34px] flex-none place-items-center rounded-lg bg-sunk">
                       <Icon name="cart" size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -249,11 +250,8 @@ export function ProductList({
                     className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-surface px-3 py-[11px] text-left shadow-[0_0_0_1px_var(--color-line)]"
                     onClick={() => onOpen(product.id)}
                   >
-                    <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
-                      <Icon name="box" size={18} />
-                    </span>
                     <span className="min-w-0 flex-1">
-                      <strong className="block truncate text-sm">
+                      <strong className="line-clamp-2 text-[15px] leading-tight">
                         {product.details.name}
                       </strong>
                       <span className="block truncate text-xs text-quiet">
@@ -261,11 +259,11 @@ export function ProductList({
                           .filter(Boolean)
                           .join(" · ") || "Sin marca, referencia ni color"}
                       </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
+                      <span className="mt-1 flex">
                         <StockBadge quantity={quantities.get(product.id)} />
-                        <PriceBadge price={product.referencePrice} />
                       </span>
                     </span>
+                    <PriceBadge price={product.referencePrice} />
                   </button>
                 </li>
               ))}

@@ -193,7 +193,7 @@ function NewUser({ onCreated }: { onCreated: (user: User) => void }) {
             </span>
             <input
               autoComplete="off"
-              className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0"
+              className="min-h-[46px] w-full field px-3 text-[15px]"
               value={field.state.value}
               onChange={(event) => {
                 field.handleChange(event.target.value);
@@ -209,7 +209,7 @@ function NewUser({ onCreated }: { onCreated: (user: User) => void }) {
             <legend className="block pt-[18px] pb-1.5 text-[13px] font-semibold">
               Rol
             </legend>
-            <div className="grid grid-cols-2 gap-1 rounded-[11px] bg-sunk p-[3px]">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-sunk p-[3px]">
               {ROLES.map((role) => (
                 <button
                   key={role}
