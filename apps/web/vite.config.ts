@@ -52,7 +52,11 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,ico,wasm}"],
+        globPatterns: [
+          "**/*.{js,css,html,png,svg,ico,wasm}",
+          // Archivo's latin subset holds every Spanish letter.
+          "**/archivo-latin-wdth-*.woff2",
+        ],
         // Turso's WebAssembly is about 12 MB and must be cached to boot offline.
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
       },
@@ -63,8 +67,8 @@ export default defineConfig({
         lang: "es",
         display: "standalone",
         start_url: "/",
-        theme_color: "#0c0c0c",
-        background_color: "#0c0c0c",
+        theme_color: "#3e63dd",
+        background_color: "#3e63dd",
       },
       pwaAssets: { disabled: false, config: true },
     }),

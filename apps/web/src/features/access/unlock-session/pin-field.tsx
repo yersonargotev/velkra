@@ -18,7 +18,7 @@ export function PinField({
         inputMode="numeric"
         autoComplete="off"
         maxLength={PIN_LENGTH}
-        className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 font-mono text-[20px] tracking-[0.3em] shadow-[0_0_0_1px_var(--color-line)] outline-0"
+        className="min-h-[46px] w-full field px-3 font-mono text-[20px] tracking-[0.3em]"
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
       />

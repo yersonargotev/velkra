@@ -93,8 +93,7 @@ function message(
 const card =
   "flex flex-col gap-2 rounded-xl bg-surface p-3 shadow-[0_0_0_1px_var(--color-line)]";
 const cardTitle = "text-[13px] font-semibold";
-const inputClass =
-  "min-h-11 w-full min-w-0 rounded-[10px] bg-sunk px-3 text-[15px] outline-0";
+const inputClass = "field min-h-11 w-full min-w-0 px-3 text-[15px]";
 const ghostButton =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold text-brand shadow-[inset_0_0_0_1.5px_var(--color-line)]";
 const removeButton =
@@ -372,14 +371,14 @@ function OpeningForm({
           <h2 id="opening-cash" className={cardTitle}>
             1 · Efectivo en caja
           </h2>
-          <span className="flex min-h-[60px] items-center gap-1 rounded-[10px] bg-sunk px-3">
+          <span className="flex min-h-[60px] field items-center gap-1 px-3">
             <span className="font-semibold text-faint">$</span>
             <input
               aria-label="Efectivo en caja"
               inputMode="numeric"
               autoComplete="off"
               placeholder="0"
-              className="h-[58px] min-w-0 flex-1 bg-transparent text-[26px] font-semibold tracking-[-0.01em] outline-0"
+              className="h-[58px] min-w-0 flex-1 bg-transparent text-[32px] font-price outline-0"
               value={formatDigits(draft.cash)}
               onChange={(event) => {
                 const cash = digits(event.target.value);
@@ -664,7 +663,7 @@ function OpeningForm({
                       {quantity} en Stock
                     </span>
                   </span>
-                  <span className="flex min-h-10 w-[45%] flex-none items-center gap-1 rounded-[10px] bg-surface px-2.5">
+                  <span className="flex min-h-10 w-[45%] flex-none field items-center gap-1 px-2.5">
                     <span className="font-semibold text-faint">$</span>
                     <input
                       aria-label={`Costo unitario de ${name}`}

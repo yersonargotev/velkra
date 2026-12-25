@@ -5,6 +5,8 @@ import ReactDOM from "react-dom/client";
 
 import { routeTree } from "./routeTree.gen";
 
+import "@fontsource-variable/archivo/wdth.css";
+
 const queryClient = new QueryClient();
 
 const router = createRouter({

@@ -71,9 +71,11 @@ export function LayawaySummary({
           {formatPesos(layaway.paid)} de {formatPesos(layaway.total)}
         </span>
       </p>
-      <p className="flex justify-between text-[15px]">
+      <p className="flex items-baseline justify-between text-[15px]">
         <span className="text-quiet">Saldo</span>
-        <strong>{formatPesos(layaway.balance)}</strong>
+        <strong className="text-[22px] font-price">
+          {formatPesos(layaway.balance)}
+        </strong>
       </p>
       {state === "expired" ? (
         <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn">

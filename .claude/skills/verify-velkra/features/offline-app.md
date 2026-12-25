@@ -5,6 +5,7 @@ The app installs a service worker on first load and then opens Home, and every s
 ## Sub-features
 
 - `offline-boot` opens Home from the service worker cache with no network.
+- `offline-font` draws text and prices in Archivo from the service worker cache.
 - `offline-database` starts Turso's local database offline, so recording still works.
 
 ## How to get to it (user POV)
@@ -19,6 +20,7 @@ Preconditions:
 
 - **Install.** Run `playwright-cli -s=$VELKRA_SESSION eval "() => navigator.serviceWorker.controller !== null"`. It returns `true`; if `false`, `reload` once and check again.
 - **Go offline.** Run `playwright-cli -s=$VELKRA_SESSION network-state-set offline` and `playwright-cli -s=$VELKRA_SESSION reload`. The snapshot shows the heading `Inicio` and the region `Desde el último cierre`.
+- **Font offline.** After that offline reload, run `playwright-cli -s=$VELKRA_SESSION eval "() => [...document.fonts].some((f) => f.family.includes('Archivo') && f.status === 'loaded')"`. It returns `true`.
 - **Database offline.** Follow [Record an Expense](./record-expense.md) while offline. The Expense appears in the list.
 - **Proof.** Save `snapshot` and `screenshot` of Home while offline.
 

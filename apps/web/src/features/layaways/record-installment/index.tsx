@@ -98,8 +98,7 @@ function quickAmounts(balance: number) {
   ];
 }
 
-const amountBox =
-  "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3";
+const amountBox = "field flex min-h-11 min-w-0 flex-1 items-center gap-1 px-3";
 const amountInput =
   "h-11 min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-0";
 const headerButton =
@@ -366,7 +365,7 @@ export function RecordInstallment({
                   className="flex flex-col gap-2 rounded-xl bg-surface p-3 shadow-[0_0_0_1px_var(--color-line)]"
                 >
                   <legend className="sr-only">Forma de pago {index + 1}</legend>
-                  <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[11px] bg-sunk p-[3px]">
+                  <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-sunk p-[3px]">
                     {methods.map((method) => (
                       <button
                         key={method.id}

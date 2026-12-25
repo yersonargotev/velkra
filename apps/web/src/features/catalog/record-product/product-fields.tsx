@@ -5,8 +5,7 @@ import { attributeNames, type DetailsValues } from "./details-values";
 const fieldLabel = "mt-[18px] mb-1.5 block text-[13px] font-semibold";
 // A legend ignores margins, so it takes the same spacing as padding.
 const legendLabel = "block pt-[18px] pb-1.5 text-[13px] font-semibold";
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 
 const TEXT_FIELDS = [
   { name: "name", label: "Nombre", placeholder: "Ej.: Nevera Haceb 260 L" },

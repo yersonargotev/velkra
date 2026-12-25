@@ -25,7 +25,7 @@ export function SerialFields({
       autoCapitalize="characters"
       spellCheck={false}
       placeholder={placeholder}
-      className="h-10 w-full rounded-[10px] bg-sunk px-3 font-mono text-[14px] outline-0"
+      className="h-10 w-full field px-3 font-mono text-[14px]"
       value={serial}
       onChange={(event) =>
         onSerials(

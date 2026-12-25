@@ -73,7 +73,7 @@ export function CustomerList({
                     className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-surface px-3 py-[11px] text-left shadow-[0_0_0_1px_var(--color-line)]"
                     onClick={() => onOpen(customer.id)}
                   >
-                    <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-sunk">
+                    <span className="grid size-[34px] flex-none place-items-center rounded-lg bg-sunk">
                       <Icon name="customer" size={18} />
                     </span>
                     <span className="min-w-0 flex-1">

@@ -184,7 +184,7 @@ function Line({
   }
 
   return (
-    <li className="rounded-[10px] bg-sunk px-3 py-2">
+    <li className="rounded-lg bg-sunk px-3 py-2">
       <div className="flex items-start gap-2">
         <span className="min-w-0 flex-1">
           <strong className="block truncate text-[13px]">{name}</strong>
@@ -232,7 +232,7 @@ function Line({
             <input
               autoComplete="off"
               placeholder="Ej.: estaba en otra zona"
-              className="min-h-11 w-full rounded-[10px] bg-surface px-3 text-[15px] outline-0"
+              className="min-h-11 w-full field px-3 text-[15px]"
               value={reason}
               onChange={(event) => {
                 setReason(event.target.value);

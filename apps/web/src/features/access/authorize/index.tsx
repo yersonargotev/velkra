@@ -86,7 +86,7 @@ export function AuthorizationSheet({
         </span>
         <input
           autoComplete="off"
-          className="min-h-11 w-full rounded-[10px] bg-sunk px-3 text-[15px] outline-0"
+          className="min-h-11 w-full field px-3 text-[15px]"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />

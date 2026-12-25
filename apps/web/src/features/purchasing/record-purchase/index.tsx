@@ -56,8 +56,7 @@ const SERIAL_FIELDS = 50;
 
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 const badge = "rounded-full px-2 text-[11px] leading-5 font-semibold";
 
 /**
@@ -422,7 +421,7 @@ function PurchaseForm({
                         aria-label={`Cantidad de ${name}`}
                         inputMode="numeric"
                         autoComplete="off"
-                        className="h-11 w-20 flex-none rounded-[10px] bg-sunk px-3 text-center text-[16px] font-semibold outline-0"
+                        className="h-11 w-20 flex-none field px-3 text-center text-[16px] font-semibold"
                         value={line.quantity}
                         onChange={(event) =>
                           change(index, {

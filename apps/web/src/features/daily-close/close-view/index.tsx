@@ -53,7 +53,7 @@ export function Breakdown({ totals }: { totals: MethodTotals }) {
     <>
       <p className="flex items-baseline justify-between gap-3">
         <span className="text-[13px] text-quiet">Esperado</span>
-        <strong className="text-[22px] tracking-[-0.01em]">
+        <strong className="text-[26px] font-price">
           {formatPesos(totals.expected)}
         </strong>
       </p>

@@ -144,7 +144,7 @@ export function ChangeLayawayProduct({
               </span>
             </section>
 
-            <label className="flex min-h-12 items-center gap-2 rounded-xl bg-surface pr-1 pl-3 shadow-[0_0_0_1px_var(--color-line)] focus-within:shadow-[0_0_0_2px_var(--color-brand)]">
+            <label className="flex min-h-12 field items-center gap-2 pr-1 pl-3">
               <span className="flex-none text-faint">
                 <Icon name="search" />
               </span>
@@ -302,7 +302,7 @@ function Hit({
   const description = (
     <span className="min-w-0 flex-1">
       <strong className="block truncate text-sm">{product.details.name}</strong>
-      <span className="mt-1 flex flex-wrap gap-1">
+      <span className="mt-1 flex flex-wrap items-center gap-1">
         <PriceBadge price={referencePrice} />
       </span>
     </span>

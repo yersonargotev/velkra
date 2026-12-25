@@ -20,8 +20,7 @@ import {
 /** How many search results show at once; typing narrows the rest. */
 const HITS = 6;
 
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 const fieldLabel = "mb-1.5 block text-[13px] font-semibold";
 const resultButton =
   "flex min-h-12 w-full items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left shadow-[0_0_0_1px_var(--color-line)]";
@@ -154,7 +153,7 @@ export function OpeningLayawayForm({
           </h2>
           <select
             aria-label="Cliente"
-            className="min-h-11 rounded-[10px] bg-sunk px-3 text-[15px] font-semibold"
+            className="min-h-11 field px-3 text-[15px] font-semibold"
             value={customerId}
             onChange={(event) => {
               setCustomerId(event.target.value);
@@ -320,7 +319,7 @@ export function OpeningLayawayForm({
                         <Icon name="plus" size={16} />
                       </button>
                     </span>
-                    <span className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3">
+                    <span className="flex min-h-11 min-w-0 flex-1 field items-center gap-1 px-3">
                       <span className="font-semibold text-faint">$</span>
                       <input
                         aria-label={`Precio guardado de ${line.name}`}
@@ -345,7 +344,7 @@ export function OpeningLayawayForm({
 
         <label className="block">
           <span className={fieldLabel}>Total abonado hasta hoy</span>
-          <span className="flex min-h-[46px] items-center gap-1 rounded-[10px] bg-surface px-3 shadow-[0_0_0_1px_var(--color-line)]">
+          <span className="flex min-h-[46px] field items-center gap-1 px-3">
             <span className="font-semibold text-faint">$</span>
             <input
               aria-label="Total abonado hasta hoy"

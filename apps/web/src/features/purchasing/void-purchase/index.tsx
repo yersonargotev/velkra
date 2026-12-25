@@ -81,7 +81,7 @@ export function VoidPurchase({
             <input
               autoComplete="off"
               placeholder="Ej.: los costos estaban errados"
-              className="min-h-[46px] w-full rounded-[10px] bg-sunk px-3 text-[15px] outline-0"
+              className="min-h-[46px] w-full field px-3 text-[15px]"
               value={field.state.value}
               onChange={(event) => {
                 field.handleChange(event.target.value);

@@ -113,14 +113,14 @@ export function RecordExpense({
           {(field) => (
             <label className="block">
               <span className={cn(fieldLabel, "mt-1")}>Monto</span>
-              <span className="flex min-h-[60px] items-center gap-1 rounded-[10px] bg-sunk px-3">
+              <span className="flex min-h-[60px] field items-center gap-1 px-3">
                 <span className="font-semibold text-faint">$</span>
                 <input
                   aria-label="Monto del gasto"
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder="0"
-                  className="h-[58px] min-w-0 flex-1 bg-transparent text-[26px] font-semibold tracking-[-0.01em] outline-0"
+                  className="h-[58px] min-w-0 flex-1 bg-transparent text-[32px] font-price outline-0"
                   value={formatDigits(field.state.value)}
                   onChange={(event) => {
                     // Twelve digits, up to $ 999.999.999.999, stay exact as integer pesos.
@@ -170,7 +170,7 @@ export function RecordExpense({
           {(field) => (
             <fieldset>
               <legend className={legendLabel}>Pagado con</legend>
-              <div className="grid grid-cols-3 gap-1 rounded-[11px] bg-sunk p-[3px]">
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-sunk p-[3px]">
                 {[{ id: CASH, name: "Efectivo" }, ...accounts].map((method) => (
                   <button
                     key={method.id}
@@ -195,7 +195,7 @@ export function RecordExpense({
             <label className="block">
               <span className={fieldLabel}>Descripción</span>
               <input
-                className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0"
+                className="min-h-[46px] w-full field px-3 text-[15px]"
                 placeholder="Ej.: recibo de luz"
                 value={field.state.value}
                 onChange={(event) => {

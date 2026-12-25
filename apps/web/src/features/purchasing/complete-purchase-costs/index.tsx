@@ -29,8 +29,7 @@ const MESSAGES: Record<CompleteCostsError["kind"], string> = {
 
 const alertClass =
   "rounded-xl bg-bad-soft px-3.5 py-2.5 text-[13px] font-medium text-bad";
-const inputClass =
-  "min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0";
+const inputClass = "field min-h-[46px] w-full px-3 text-[15px]";
 
 /**
  * The Administrator completes a Purchase a Seller received without costs:

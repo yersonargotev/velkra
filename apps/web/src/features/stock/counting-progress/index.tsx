@@ -36,7 +36,7 @@ export function CountingProgress({
         <div>
           <h2
             id="counting-title"
-            className="text-[11px] font-semibold tracking-wide text-quiet uppercase"
+            className="text-[13px] font-semibold text-quiet"
           >
             Conteo de Stock
           </h2>

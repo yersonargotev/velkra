@@ -72,7 +72,7 @@ export function FiscalDocumentReference({
       <div className="mt-2 flex gap-2">
         <input
           id="fiscal-document-reference"
-          className="h-11 min-w-0 flex-1 rounded-[10px] bg-sunk px-3 text-[16px] outline-0"
+          className="h-11 min-w-0 flex-1 field px-3 text-[16px]"
           placeholder="Ej.: FE-1043"
           autoComplete="off"
           maxLength={FISCAL_DOCUMENT_REFERENCE_MAX}

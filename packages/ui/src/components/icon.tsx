@@ -3,6 +3,7 @@ const PATHS = {
   bank: "M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-6 10 6z",
   backspace: "M21 5H8l-6 7 6 7h13zM17 9l-6 6M11 9l6 6",
   clip: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12l2 2 4-4",
+  flag: "M5 21V4M5 4h13l-3 4.5 3 4.5H5",
   history: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   customer:
@@ -30,8 +31,10 @@ const PATHS = {
   cart: "M3 4h2l3 12h11l2-8H7M9 20h.01M18 20h.01",
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
   printer: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
+  register: "M4 13h16v7H4zM6 13l2-6h8l2 6M9 7V3h6v4M10 17h4",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   share: "M4 12v8h16v-8M12 3v12M7 8l5-5 5 5",
+  tag: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01",
   truck:
     "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
 } as const;

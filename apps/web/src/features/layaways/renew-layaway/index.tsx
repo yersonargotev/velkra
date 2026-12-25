@@ -257,7 +257,7 @@ export function RenewLayaway({
                         {line.quantity > 1 ? `${line.quantity} x ` : ""}
                         {line.name}
                       </strong>
-                      <span className="mt-2 flex min-h-11 items-center gap-1 rounded-[10px] bg-sunk px-3">
+                      <span className="mt-2 flex min-h-11 field items-center gap-1 px-3">
                         <span className="font-semibold text-faint">$</span>
                         <input
                           aria-label={`Nuevo precio de ${line.name}`}

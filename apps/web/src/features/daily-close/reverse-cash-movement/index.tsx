@@ -70,7 +70,7 @@ export function ReverseCashMovement({
         <input
           autoComplete="off"
           placeholder="Ej.: se registró por error"
-          className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0"
+          className="min-h-[46px] w-full field px-3 text-[15px]"
           value={reason}
           onChange={(event) => {
             setReason(event.target.value);

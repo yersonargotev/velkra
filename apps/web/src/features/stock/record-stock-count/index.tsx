@@ -193,7 +193,7 @@ export function RecordStockCount({
             type="search"
             autoComplete="off"
             placeholder="Nombre, marca, referencia o color"
-            className="min-h-[46px] w-full rounded-[10px] bg-surface px-3 text-[15px] shadow-[0_0_0_1px_var(--color-line)] outline-0"
+            className="min-h-[46px] w-full field px-3 text-[15px]"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -281,7 +281,7 @@ export function RecordStockCount({
                         inputMode="numeric"
                         autoComplete="off"
                         placeholder="—"
-                        className="h-11 w-20 flex-none rounded-[10px] bg-sunk px-3 text-center text-[16px] font-semibold outline-0"
+                        className="h-11 w-20 flex-none field px-3 text-center text-[16px] font-semibold"
                         value={line.counted}
                         onChange={(event) => {
                           const digits = event.target.value

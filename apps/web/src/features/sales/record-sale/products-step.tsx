@@ -142,7 +142,7 @@ export function ProductsStep({
   return (
     <>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-5">
-        <label className="flex min-h-12 items-center gap-2 rounded-xl bg-surface pr-1 pl-3 shadow-[0_0_0_1px_var(--color-line)] focus-within:shadow-[0_0_0_2px_var(--color-brand)]">
+        <label className="flex min-h-12 field items-center gap-2 pr-1 pl-3">
           <span className="flex-none text-faint">
             <Icon name="search" />
           </span>
@@ -227,7 +227,9 @@ export function ProductsStep({
               {unitsLabel(unitCount(lines))}
               {discounts ? ` · desc. ${formatPesos(discounts)}` : ""}
             </span>
-            <strong className="text-lg">{formatPesos(total)}</strong>
+            <strong className="text-[26px] leading-tight font-price">
+              {formatPesos(total)}
+            </strong>
           </p>
           <button
             type="button"
@@ -275,7 +277,7 @@ function Hit({
           Serial {serial} en Stock
         </span>
       ) : null}
-      <span className="mt-1 flex flex-wrap gap-1">
+      <span className="mt-1 flex flex-wrap items-center gap-1">
         <StockBadge quantity={quantity} />
         <PriceBadge price={referencePrice} />
       </span>
@@ -377,7 +379,7 @@ function Line({
             <Icon name="plus" size={16} />
           </button>
         </span>
-        <span className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3">
+        <span className="flex min-h-11 min-w-0 flex-1 field items-center gap-1 px-3">
           <span className="font-semibold text-faint">$</span>
           <input
             aria-label={`Precio acordado de ${line.name}`}

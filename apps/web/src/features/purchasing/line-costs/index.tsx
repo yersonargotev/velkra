@@ -1,7 +1,6 @@
 import { formatDigits, formatPesos } from "@velkra/ui/lib/format";
 
-const moneyClass =
-  "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-[10px] bg-sunk px-3";
+const moneyClass = "field flex min-h-11 min-w-0 flex-1 items-center gap-1 px-3";
 
 /** Digits only, at most twelve, which stay exact as integer pesos. */
 function digits(typed: string, max = 12) {
