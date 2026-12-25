@@ -20,7 +20,7 @@ const group =
   "grid gap-px overflow-hidden rounded-xl bg-line shadow-[0_0_0_1px_var(--color-line)]";
 const groupTitle = "mb-2 text-[13px] font-semibold text-quiet";
 const tile =
-  "flex min-h-[84px] flex-col items-center justify-center gap-1.5 bg-surface px-1 text-center text-[13px] leading-tight font-semibold focus-visible:-outline-offset-2 [&_svg]:text-brand";
+  "flex min-h-[84px] flex-col items-center justify-center gap-1.5 bg-surface px-1 text-center text-[13px] leading-tight font-semibold focus-visible:-outline-offset-2";
 
 function HomeComponent() {
   const navigate = Route.useNavigate();

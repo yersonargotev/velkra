@@ -93,31 +93,32 @@
 }
 
 /*
- * The Velkra palette: enamel neutrals, plum for actions, and the yellow of a
- * showroom price tag. Yellow (`tag`) marks only a price the Customer pays.
+ * The Velkra palette: Radix Colors, slate neutrals and indigo for actions.
+ * `ok`, `warn`, and `outflow` are darker than Radix's step 11, which misses
+ * 4.5:1 on its own step 3.
  */
 @theme {
-  --color-paper: #f2f1f5;
+  --color-paper: #f9f9fb;
   --color-surface: #ffffff;
-  --color-sunk: #e6e3ec;
-  --color-line: #dcd8e3;
-  --color-field: #8a8296;
-  --color-ink: #1d1426;
-  --color-quiet: #5d5468;
-  --color-faint: #736a7f;
-  --color-brand: #4f1b66;
-  --color-tag: #ffd233;
+  --color-sunk: #f0f0f3;
+  --color-line: #e0e1e6;
+  --color-field: #80838d;
+  --color-ink: #1c2024;
+  --color-quiet: #60646c;
+  --color-faint: #60646c;
+  --color-brand: #3e63dd;
+  --color-brand-soft: #edf2fe;
   --color-outflow: #a8410f;
-  --color-outflow-soft: #fbe6da;
-  --color-bad: #b3152a;
-  --color-bad-soft: #fde3e4;
+  --color-outflow-soft: #ffefd6;
+  --color-bad: #ce2c31;
+  --color-bad-soft: #feebec;
   --color-ok: #12703a;
-  --color-ok-soft: #daf3e2;
+  --color-ok-soft: #e6f6eb;
   --color-warn: #854d06;
-  --color-warn-soft: #fbebcb;
+  --color-warn-soft: #fff7c2;
 }
 
-/* Money at a glance: Archivo's condensed, heavy cut, as on a price tag. */
+/* Money at a glance: Archivo's condensed, heavy cut. */
 @utility font-price {
   font-stretch: 78%;
   font-weight: 750;
@@ -126,7 +127,7 @@
 
 /*
  * What a User types or picks in: an input, or the box around an input and its
- * unit. Its edge meets 3:1 on every ground and thickens in plum on focus.
+ * unit. Its edge meets 3:1 on every ground and thickens in indigo on focus.
  */
 @utility field {
   border-radius: var(--radius-lg);
@@ -142,7 +143,7 @@
   &:is(select) {
     appearance: none;
     padding-right: 2.25rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231d1426' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231c2024' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
     background-position: right 0.75rem center;
     background-repeat: no-repeat;
   }
@@ -159,7 +160,6 @@
     @apply bg-paper text-ink tabular-nums;
   }
   h1 {
-    font-stretch: 108%;
     letter-spacing: -0.01em;
   }
   ::placeholder {

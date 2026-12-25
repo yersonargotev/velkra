@@ -5,7 +5,6 @@ import { type Product, productSearch } from "@velkra/core/catalog";
 import { findSoldSerials } from "@velkra/core/sales";
 import { serialsByProduct } from "@velkra/core/stock";
 import { Icon } from "@velkra/ui/components/icon";
-import { PriceTag } from "@velkra/ui/components/price-tag";
 import {
   formatBogotaDateTime,
   formatDigits,
@@ -76,7 +75,11 @@ export function StockBadge({
 export function PriceBadge({ price }: { price: number | null }) {
   if (price === null)
     return <span className={`${badge} bg-bad-soft text-bad`}>Sin precio</span>;
-  return <PriceTag>{formatPesos(price)}</PriceTag>;
+  return (
+    <span className="flex-none text-[17px] font-price whitespace-nowrap">
+      {formatPesos(price)}
+    </span>
+  );
 }
 
 /**

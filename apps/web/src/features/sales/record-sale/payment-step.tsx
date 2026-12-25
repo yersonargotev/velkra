@@ -88,11 +88,7 @@ export function PaymentStep({
   return (
     <>
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-5">
-        <p className="flex flex-col items-center rounded-2xl bg-tag px-4 pt-3 pb-4 text-center">
-          <span
-            aria-hidden="true"
-            className="mb-2 size-3 rounded-full bg-paper"
-          />
+        <p className="flex flex-col items-center rounded-2xl bg-brand-soft px-4 py-4 text-center">
           <span className="text-[13px] font-medium">Total a cobrar</span>
           <strong className="text-[44px] leading-[1.1] font-price">
             {formatPesos(total)}
